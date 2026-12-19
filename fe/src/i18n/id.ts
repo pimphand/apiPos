@@ -200,7 +200,7 @@ export default {
     customerName: 'Nama (opsional)',
     customerNamePlaceholder: 'Nama Anda',
     notes: 'Catatan (opsional)',
-    notesPlaceholder: 'mis. kurang manis, tanpa es',
+    notesPlaceholder: 'mis. tanpa gula, tanpa es',
     submitOrder: 'Kirim Pesanan',
     submitting: 'Mengirim...',
     payNow: 'Bayar Sekarang',

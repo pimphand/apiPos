@@ -143,7 +143,7 @@ async function submitOrder() {
   submitting.value = true;
   try {
     order.value = await selfOrderService.createOrder({
-      table_token: props.tableToken ?? '',
+      table_token: resolveToken(),
       items: cart.value.map((i) => ({
         product_id: i.product_id,
         product_sku_id: i.sku_id,

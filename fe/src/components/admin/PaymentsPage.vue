@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue';
+import { ref, watch } from 'vue';
 import { paymentService } from '@/services/payment';
 import { useUiStore } from '@/stores/ui';
 import { useLocaleStore } from '@/stores/locale';
 import { usePageGuard } from '@/composables/usePageGuard';
 import { apiMessage } from '@/lib/apiError';
-import { can } from '@/lib/rbac';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
 import type { Payment, PaymentSummary } from '@/types';
 import DashboardShell from '@/components/layout/DashboardShell.vue';
@@ -15,15 +14,11 @@ import Label from '@/components/ui/label/Label.vue';
 import Badge from '@/components/ui/badge/Badge.vue';
 import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import PaginationBar from '@/components/ui/PaginationBar.vue';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
-const { isReady, allowed, authStore } = usePageGuard('payments.read');
-const canDelete = computed(() => can(authStore.currentUser, 'payments.delete'));
-// Hide the Actions column entirely when the user has no mutating permissions.
-const showActions = computed(() => canDelete.value);
+const { isReady, allowed } = usePageGuard('payments.read');
 const ui = useUiStore();
 const t = useLocaleStore().t;
 
@@ -40,9 +35,6 @@ const summaryOpen = ref(false);
 const summarySaleId = ref('');
 const summary = ref<PaymentSummary | null>(null);
 const summaryLoading = ref(false);
-
-const deleteTarget = ref<Payment | null>(null);
-const deleting = ref(false);
 
 const methodBadgeVariant = (m: string) => {
   if (m === 'CASH') return 'default' as const;
@@ -99,21 +91,6 @@ async function openSummary(saleId: string) {
   }
 }
 
-async function deletePayment() {
-  if (!deleteTarget.value) return;
-  deleting.value = true;
-  try {
-    await paymentService.delete(deleteTarget.value.id);
-    ui.addToast('success', t('admin.payments.toastDeleted'));
-    deleteTarget.value = null;
-    load();
-  } catch (err) {
-    ui.addToast('error', apiMessage(err));
-  } finally {
-    deleting.value = false;
-  }
-}
-
 watch(isReady, (r) => { if (r) load(); }, { immediate: true });
 </script>
 
@@ -164,16 +141,15 @@ watch(isReady, (r) => { if (r) load(); }, { immediate: true });
                 <TableHead class="text-right">{{ t('admin.payments.amount') }}</TableHead>
                 <TableHead>{{ t('admin.payments.reference') }}</TableHead>
                 <TableHead>{{ t('admin.payments.paidAt') }}</TableHead>
-                <TableHead v-if="showActions" class="text-right">{{ t('admin.shared.actions') }}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               <TableRow v-if="loading">
-                <TableCell :colspan="showActions ? 6 : 5" class="text-center py-8 text-muted-foreground">{{ t('admin.shared.loading') }}</TableCell>
+                <TableCell colspan="5" class="text-center py-8 text-muted-foreground">{{ t('admin.shared.loading') }}</TableCell>
               </TableRow>
               <template v-else>
                 <TableRow v-if="payments.length === 0">
-                  <TableCell :colspan="showActions ? 6 : 5" class="text-center py-8 text-muted-foreground">{{ t('admin.payments.noData') }}</TableCell>
+                  <TableCell colspan="5" class="text-center py-8 text-muted-foreground">{{ t('admin.payments.noData') }}</TableCell>
                 </TableRow>
                 <TableRow v-for="p in payments" :key="p.id">
                   <TableCell class="font-mono text-xs">
@@ -185,23 +161,6 @@ watch(isReady, (r) => { if (r) load(); }, { immediate: true });
                   <TableCell class="text-right font-medium tabular-nums">{{ formatCurrency(p.amount) }}</TableCell>
                   <TableCell class="text-muted-foreground">{{ p.reference || '—' }}</TableCell>
                   <TableCell class="text-muted-foreground whitespace-nowrap">{{ formatDateTime(p.paid_at || p.created_at) }}</TableCell>
-                  <TableCell v-if="showActions" class="text-right">
-                    <AlertDialog v-if="canDelete">
-                      <AlertDialogTrigger as-child>
-                        <Button variant="destructive" size="sm">{{ t('admin.shared.delete') }}</Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>{{ t('admin.payments.deleteTitle') }}</AlertDialogTitle>
-                          <AlertDialogDescription>{{ t('admin.payments.deleteDescription') }}</AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>{{ t('admin.shared.cancel') }}</AlertDialogCancel>
-                          <AlertDialogAction @click="deleteTarget = p; deletePayment()">{{ t('admin.shared.delete') }}</AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  </TableCell>
                 </TableRow>
               </template>
             </TableBody>
@@ -214,13 +173,17 @@ watch(isReady, (r) => { if (r) load(); }, { immediate: true });
 
       <!-- Payment Summary Dialog -->
       <Dialog v-model:open="summaryOpen">
-        <DialogContent class="sm:max-w-md">
+        <DialogContent class="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{{ t('admin.payments.summaryTitle') }}</DialogTitle>
             <DialogDescription>{{ t('admin.payments.summaryDescription') }}</DialogDescription>
           </DialogHeader>
           <div v-if="summaryLoading" class="text-center py-8 text-muted-foreground">{{ t('admin.shared.loading') }}</div>
           <template v-else-if="summary">
+            <div class="rounded-md border px-3 py-2">
+              <div class="text-xs text-muted-foreground">{{ t('admin.payments.saleId') }}</div>
+              <div class="font-mono text-xs break-all">{{ summary.sale_id || summarySaleId }}</div>
+            </div>
             <div class="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
               <div>
                 <div class="text-muted-foreground">{{ t('admin.payments.grandTotal') }}</div>
@@ -252,6 +215,7 @@ watch(isReady, (r) => { if (r) load(); }, { immediate: true });
                   <TableRow>
                     <TableHead>{{ t('admin.payments.method') }}</TableHead>
                     <TableHead class="text-right">{{ t('admin.payments.amount') }}</TableHead>
+                    <TableHead>{{ t('admin.payments.reference') }}</TableHead>
                     <TableHead>{{ t('admin.payments.paidAt') }}</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -261,7 +225,8 @@ watch(isReady, (r) => { if (r) load(); }, { immediate: true });
                       <Badge :variant="methodBadgeVariant(pay.payment_method)">{{ methodLabel(pay.payment_method) }}</Badge>
                     </TableCell>
                     <TableCell class="text-right font-medium">{{ formatCurrency(pay.amount) }}</TableCell>
-                    <TableCell class="text-muted-foreground">{{ formatDateTime(pay.paid_at) }}</TableCell>
+                    <TableCell class="text-muted-foreground">{{ pay.reference || '—' }}</TableCell>
+                    <TableCell class="text-muted-foreground whitespace-nowrap">{{ formatDateTime(pay.paid_at || pay.created_at) }}</TableCell>
                   </TableRow>
                 </TableBody>
               </Table>
