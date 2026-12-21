@@ -48,6 +48,7 @@ function normalizeTransaction(raw: Record<string, unknown>): InventoryTransactio
   return {
     id: str(raw.id ?? raw.id),
     product_id: str(raw.product_id ?? raw.productId),
+    product_sku_id: str(raw.product_sku_id ?? raw.productSkuId) || undefined,
     product_name:
       raw.product_name !== undefined
         ? str(raw.product_name)
@@ -154,6 +155,7 @@ export const inventoryService = {
 
   async adjustStock(data: {
     product_id: string;
+    product_sku_id?: string;
     store_id: string;
     direction: 'INCREASE' | 'DECREASE';
     quantity: number;

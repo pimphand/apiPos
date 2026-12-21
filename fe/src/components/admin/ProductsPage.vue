@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { reactive, ref, computed, watch, onMounted, onUnmounted } from 'vue';
-import { productService } from '@/services/product';
+import { productService, type SKURecipe } from '@/services/product';
 import { categoryService } from '@/services/category';
 import { useUiStore } from '@/stores/ui';
 import { useLocaleStore } from '@/stores/locale';
@@ -54,6 +54,95 @@ const skuRows = ref<
 >([]);
 
 const initialSKUsLoading = ref(false);
+const recipeOpen = ref(false);
+const recipeLoading = ref(false);
+const recipeSaving = ref(false);
+const recipeTarget = ref<ProductSKU | null>(null);
+const recipeCurrent = ref<SKURecipe | null>(null);
+const recipeRows = ref<Array<{ ingredient_sku_id: string; quantity: number }>>([]);
+const ingredientOptions = ref<Array<ProductSKU & { product_name: string }>>([]);
+
+async function openRecipe(sku: ProductSKU) {
+  if (!sku.id) return;
+  recipeTarget.value = sku;
+  recipeCurrent.value = null;
+  recipeRows.value = [];
+  recipeOpen.value = true;
+  recipeLoading.value = true;
+  try {
+    const [recipe, firstPage] = await Promise.all([
+      productService.getRecipe(sku.id),
+      productService.list({ is_active: 'true', get_sku: true, page: 1, per_page: 100 }),
+    ]);
+    recipeCurrent.value = recipe.ingredients.length > 0 ? recipe : null;
+    recipeRows.value = recipe.ingredients.map((item) => ({
+      ingredient_sku_id: item.ingredient_sku_id,
+      quantity: item.quantity,
+    }));
+    const allProducts = [...firstPage.products];
+    const pageCount = Math.ceil(firstPage.total_count / 100);
+    for (let nextPage = 2; nextPage <= pageCount; nextPage += 1) {
+      const next = await productService.list({ is_active: 'true', get_sku: true, page: nextPage, per_page: 100 });
+      allProducts.push(...next.products);
+    }
+    ingredientOptions.value = allProducts.flatMap((product) =>
+      (product.skus ?? [])
+        .filter((item) => item.stock_tracking_mode === 'DIRECT' && ['g', 'ml', 'pcs'].includes(item.unit))
+        .map((item) => ({ ...item, product_name: product.name })),
+    );
+    if (recipeRows.value.length === 0) recipeRows.value = [{ ingredient_sku_id: '', quantity: 1 }];
+  } catch (err) {
+    ui.addToast('error', apiMessage(err));
+  } finally {
+    recipeLoading.value = false;
+  }
+}
+
+function addRecipeRow() {
+  recipeRows.value.push({ ingredient_sku_id: '', quantity: 1 });
+}
+
+async function saveRecipe() {
+  const sku = recipeTarget.value;
+  if (!sku) return;
+  const ingredients = recipeRows.value.filter((item) => item.ingredient_sku_id);
+  if (ingredients.length === 0 || ingredients.some((item) => !Number.isInteger(item.quantity) || item.quantity <= 0)) {
+    ui.addToast('error', t('admin.products.recipeInvalid'));
+    return;
+  }
+  recipeSaving.value = true;
+  try {
+    const recipe = await productService.replaceRecipe(sku.id, ingredients);
+    sku.stock_tracking_mode = 'RECIPE';
+    sku.stock = recipe.available_stock;
+    recipeCurrent.value = recipe;
+    recipeOpen.value = false;
+    ui.addToast('success', t('admin.products.recipeSaved'));
+    load();
+  } catch (err) {
+    ui.addToast('error', apiMessage(err));
+  } finally {
+    recipeSaving.value = false;
+  }
+}
+
+async function deleteRecipe() {
+  const sku = recipeTarget.value;
+  if (!sku) return;
+  recipeSaving.value = true;
+  try {
+    const result = await productService.deleteRecipe(sku.id);
+    sku.stock_tracking_mode = 'DIRECT';
+    sku.stock = result.available_stock;
+    recipeOpen.value = false;
+    ui.addToast('success', t('admin.products.recipeRemoved'));
+    load();
+  } catch (err) {
+    ui.addToast('error', apiMessage(err));
+  } finally {
+    recipeSaving.value = false;
+  }
+}
 
 async function loadCategories() {
   try {
@@ -117,6 +206,7 @@ function newSkuRow(partial: Partial<ProductSKU> = {}): ProductSKU & { _isNew?: b
     cost_price: partial.cost_price ?? 0,
     selling_price: partial.selling_price ?? 0,
     stock: 0,
+    stock_tracking_mode: 'DIRECT',
     minimum_stock: 0,
     weight: 0,
     volume: 0,
@@ -571,7 +661,12 @@ onUnmounted(() => {
               </span>
               <div>
                 <Button v-if="sku._deleted" variant="outline" size="sm" @click="undoDelete(sku)">{{ t('admin.products.undo') }}</Button>
-                <Button v-else variant="ghost" size="sm" @click="removeSkuRow(idx)">{{ t('admin.products.remove') }}</Button>
+                <div v-else class="flex items-center gap-2">
+                  <Button v-if="sku.id" variant="outline" size="sm" @click="openRecipe(sku)">
+                    {{ sku.stock_tracking_mode === 'RECIPE' ? t('admin.products.editRecipe') : t('admin.products.setRecipe') }}
+                  </Button>
+                  <Button variant="ghost" size="sm" @click="removeSkuRow(idx)">{{ t('admin.products.remove') }}</Button>
+                </div>
               </div>
             </div>
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -609,7 +704,8 @@ onUnmounted(() => {
               </div>
               <div class="space-y-1">
                 <Label class="text-xs">{{ t('admin.products.stock') }}</Label>
-                <Input v-model.number="sku.stock" type="number" min="0" />
+                <Input v-model.number="sku.stock" type="number" min="0" :disabled="sku.stock_tracking_mode === 'RECIPE'" />
+                <p v-if="sku.stock_tracking_mode === 'RECIPE'" class="text-xs text-muted-foreground">{{ t('admin.products.recipeStockHint') }}</p>
               </div>
               <div class="space-y-1">
                 <Label class="text-xs">{{ t('admin.products.minStock') }}</Label>
@@ -642,6 +738,46 @@ onUnmounted(() => {
         <DialogFooter>
           <Button variant="outline" @click="formOpen = false">{{ t('admin.shared.cancel') }}</Button>
           <Button :disabled="saving" @click="save">{{ saving ? t('admin.shared.saving') : t('admin.shared.save') }}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog v-model:open="recipeOpen">
+      <DialogContent class="sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>{{ t('admin.products.recipeTitle') }} · {{ recipeTarget?.sku }}</DialogTitle>
+          <DialogDescription>{{ t('admin.products.recipeDescription') }}</DialogDescription>
+        </DialogHeader>
+        <div v-if="recipeLoading" class="py-6 text-center text-muted-foreground">{{ t('admin.shared.loading') }}</div>
+        <div v-else class="space-y-3">
+          <div v-for="(ingredient, index) in recipeRows" :key="index" class="grid grid-cols-[minmax(0,1fr)_7rem_auto] items-end gap-2">
+            <div class="space-y-1">
+              <Label class="text-xs">{{ t('admin.products.recipeIngredient') }}</Label>
+              <Select v-model="ingredient.ingredient_sku_id">
+                <SelectTrigger class="w-full"><SelectValue :placeholder="t('admin.products.recipeSelectIngredient')" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem v-for="item in ingredientOptions.filter((option) => option.id !== recipeTarget?.id)" :key="item.id" :value="item.id">
+                    {{ item.product_name }} · {{ item.sku }}<span v-if="item.variant"> / {{ item.variant }}</span> ({{ item.unit }})
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div class="space-y-1">
+              <Label class="text-xs">{{ t('admin.products.recipeQuantity') }}</Label>
+              <Input v-model.number="ingredient.quantity" type="number" min="1" step="1" />
+            </div>
+            <Button variant="ghost" size="sm" :aria-label="t('admin.products.remove')" @click="recipeRows.splice(index, 1)">×</Button>
+          </div>
+          <p v-if="ingredientOptions.length === 0" class="text-sm text-muted-foreground">{{ t('admin.products.recipeUnitHint') }}</p>
+          <div v-if="recipeCurrent" class="text-sm text-muted-foreground">
+            {{ t('admin.products.recipeAvailable') }}: <strong class="text-foreground">{{ recipeCurrent.available_stock }}</strong>
+          </div>
+          <Button variant="outline" size="sm" @click="addRecipeRow">{{ t('admin.products.addIngredient') }}</Button>
+        </div>
+        <DialogFooter>
+          <Button v-if="recipeCurrent" variant="destructive" :disabled="recipeSaving || recipeLoading" @click="deleteRecipe">{{ t('admin.products.removeRecipe') }}</Button>
+          <Button variant="outline" :disabled="recipeSaving" @click="recipeOpen = false">{{ t('admin.shared.cancel') }}</Button>
+          <Button :disabled="recipeSaving || recipeLoading" @click="saveRecipe">{{ recipeSaving ? t('admin.shared.saving') : t('admin.shared.save') }}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

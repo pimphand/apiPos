@@ -20,6 +20,7 @@ type InventoryRepository interface {
 	// (SELECT ... FOR UPDATE) and returns the before/after stock. A negative
 	// delta (decrease) is rejected when it would drive stock below zero.
 	AdjustProductStock(ctx context.Context, productID uuid.UUID, delta int32) (beforeStock, afterStock int32, err error)
+	AdjustProductSKUStock(ctx context.Context, productID, productSKUID, storeID uuid.UUID, delta int32, txn *gormdb.InventoryTransaction) error
 }
 
 // ErrInsufficientStockAtRepo is returned by AdjustProductStock when a decrease
@@ -135,4 +136,36 @@ func (r *InventoryRepo) AdjustProductStock(ctx context.Context, productID uuid.U
 	}
 
 	return before, after, nil
+}
+
+// AdjustProductSKUStock changes an ingredient SKU and writes its ledger row atomically.
+func (r *InventoryRepo) AdjustProductSKUStock(ctx context.Context, productID, productSKUID, storeID uuid.UUID, delta int32, txn *gormdb.InventoryTransaction) error {
+	return r.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var sku gormdb.ProductSKU
+		if err := tx.Raw("SELECT * FROM product_skus WHERE id = ? AND product_id = ? AND store_id = ? FOR UPDATE", productSKUID, productID, storeID).Scan(&sku).Error; err != nil {
+			return err
+		}
+		if sku.ID == uuid.Nil {
+			return gorm.ErrRecordNotFound
+		}
+		if sku.StockTrackingMode != "DIRECT" {
+			return ErrRecipeManagedStock
+		}
+		after := sku.Stock + delta
+		if after < 0 {
+			return ErrInsufficientStockAtRepo
+		}
+		if err := tx.Model(&gormdb.ProductSKU{}).Where("id = ?", productSKUID).Update("stock", after).Error; err != nil {
+			return err
+		}
+		txn.ProductID = productID
+		txn.ProductSKUID = &productSKUID
+		txn.StoreID = storeID
+		txn.BeforeStock = sku.Stock
+		txn.AfterStock = after
+		if err := tx.Create(txn).Error; err != nil {
+			return err
+		}
+		return RecomputeProductStocksForSKUs(tx, []uuid.UUID{productSKUID}, productID)
+	})
 }

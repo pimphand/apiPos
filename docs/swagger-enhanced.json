@@ -2002,6 +2002,48 @@
         }
       }
     },
+    "/api/v1/product-skus/{sku_id}/recipe": {
+      "get": {
+        "tags": ["Product SKUs"],
+        "summary": "Get SKU Recipe",
+        "description": "Get recipe ingredients and the number of menu items currently available from ingredient stock.",
+        "operationId": "productsku_get_recipe",
+        "security": [{"BearerAuth": []}],
+        "parameters": [{"name": "sku_id", "in": "path", "type": "string", "required": true}],
+        "responses": {
+          "200": {"description": "SKU recipe", "schema": {"$ref": "#/definitions/RecipeResponse"}},
+          "404": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      },
+      "put": {
+        "tags": ["Product SKUs"],
+        "summary": "Replace SKU Recipe",
+        "description": "Replace all ingredients and quantities for one output SKU. Quantities use the ingredient SKU's base unit.",
+        "operationId": "productsku_replace_recipe",
+        "security": [{"BearerAuth": []}],
+        "parameters": [
+          {"name": "sku_id", "in": "path", "type": "string", "required": true},
+          {"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/ReplaceRecipeRequest"}}
+        ],
+        "responses": {
+          "200": {"description": "Updated SKU recipe", "schema": {"$ref": "#/definitions/RecipeResponse"}},
+          "400": {"$ref": "#/definitions/ErrorResponse"},
+          "404": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      },
+      "delete": {
+        "tags": ["Product SKUs"],
+        "summary": "Delete SKU Recipe",
+        "description": "Remove recipe tracking and set the SKU's direct stock to its currently available recipe count.",
+        "operationId": "productsku_delete_recipe",
+        "security": [{"BearerAuth": []}],
+        "parameters": [{"name": "sku_id", "in": "path", "type": "string", "required": true}],
+        "responses": {
+          "200": {"description": "Recipe removed", "schema": {"$ref": "#/definitions/RecipeResponse"}},
+          "404": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      }
+    },
     "/api/v1/inventory/transactions": {
       "post": {
         "tags": [
@@ -2903,7 +2945,7 @@
           "Payments"
         ],
         "summary": "Delete Payment",
-        "description": "Delete a payment.",
+        "description": "Payment records cannot be permanently deleted. Use the sale cancellation or refund flow instead.",
         "operationId": "payment_delete",
         "security": [
           {
@@ -2919,11 +2961,11 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Payment deleted",
-            "schema": {
-              "$ref": "#/definitions/DeletePaymentResponse"
-            }
+          "400": {
+            "$ref": "#/definitions/ErrorResponse"
+          },
+          "404": {
+            "$ref": "#/definitions/ErrorResponse"
           }
         }
       }
@@ -5205,6 +5247,10 @@
         "unit": {
           "type": "string"
         },
+        "stock_tracking_mode": {
+          "type": "string",
+          "enum": ["DIRECT", "RECIPE"]
+        },
         "cost_price": {
           "type": "number",
           "format": "double"
@@ -5456,6 +5502,50 @@
         }
       }
     },
+    "ReplaceRecipeRequest": {
+      "type": "object",
+      "required": ["ingredients"],
+      "properties": {
+        "ingredients": {
+          "type": "array",
+          "items": {"$ref": "#/definitions/RecipeIngredientInput"}
+        }
+      },
+      "example": {
+        "ingredients": [
+          {"ingredient_sku_id": "a8b6a705-c43f-4789-8841-418f850ea5c0", "quantity": 100},
+          {"ingredient_sku_id": "941b1fba-679c-40d8-bf20-fdd50db90a64", "quantity": 50}
+        ]
+      }
+    },
+    "RecipeIngredientInput": {
+      "type": "object",
+      "required": ["ingredient_sku_id", "quantity"],
+      "properties": {
+        "ingredient_sku_id": {"type": "string", "example": "a8b6a705-c43f-4789-8841-418f850ea5c0"},
+        "quantity": {"type": "integer", "format": "int32", "minimum": 1, "example": 100}
+      }
+    },
+    "RecipeResponse": {
+      "type": "object",
+      "properties": {
+        "sku_id": {"type": "string"},
+        "ingredients": {"type": "array", "items": {"$ref": "#/definitions/RecipeIngredient"}},
+        "available_stock": {"type": "integer", "format": "int32", "description": "Minimum whole number of menu items supported by current ingredient stocks."}
+      }
+    },
+    "RecipeIngredient": {
+      "type": "object",
+      "properties": {
+        "ingredient_sku_id": {"type": "string"},
+        "product_name": {"type": "string"},
+        "sku": {"type": "string"},
+        "variant": {"type": "string"},
+        "unit": {"type": "string", "enum": ["g", "ml", "pcs"]},
+        "quantity": {"type": "integer", "format": "int32"},
+        "stock": {"type": "integer", "format": "int32"}
+      }
+    },
     "CreateTransactionRequest": {
       "type": "object",
       "required": [
@@ -5468,6 +5558,10 @@
         "product_id": {
           "type": "string",
           "description": "Product UUID"
+        },
+        "product_sku_id": {
+          "type": "string",
+          "description": "Optional direct-stock SKU UUID; recipe-managed SKUs cannot be adjusted directly"
         },
         "store_id": {
           "type": "string",
@@ -5517,6 +5611,10 @@
           "type": "string",
           "description": "Product UUID"
         },
+        "product_sku_id": {
+          "type": "string",
+          "description": "Optional direct-stock SKU UUID; recipe-managed SKUs cannot be adjusted directly"
+        },
         "store_id": {
           "type": "string",
           "description": "Store UUID"
@@ -5560,6 +5658,10 @@
         },
         "product_id": {
           "type": "string"
+        },
+        "product_sku_id": {
+          "type": "string",
+          "description": "SKU whose stock changed; ingredient SKU for recipe-driven sales"
         },
         "product_name": {
           "type": "string"

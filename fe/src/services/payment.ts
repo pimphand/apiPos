@@ -34,10 +34,6 @@ export const paymentService = {
     return response.data;
   },
 
-  async delete(id: string): Promise<void> {
-    await http.delete(`/v1/payments/${id}`);
-  },
-
   async getSummary(saleId: string): Promise<PaymentSummary> {
     const response = await http.get<PaymentSummary>(
       `/v1/sales/${saleId}/payment-summary`

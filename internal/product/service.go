@@ -424,17 +424,7 @@ func (s *Service) UpdateProduct(ctx context.Context, req UpdateProductRequest) (
 	// Keep the aggregate product stock in sync with its SKUs after any
 	// create/update/delete above.
 	if db := s.repos.DB(); db != nil {
-		var aggStock int64
-		if err := db.WithContext(ctx).
-			Model(&gormdb.ProductSKU{}).
-			Where("product_id = ?", product.ID).
-			Select("COALESCE(SUM(stock), 0)").
-			Scan(&aggStock).Error; err == nil {
-			_ = db.WithContext(ctx).
-				Model(&gormdb.Product{}).
-				Where("id = ?", product.ID).
-				Update("stock", aggStock)
-		}
+		_ = repository.RecomputeProductStock(db.WithContext(ctx), product.ID)
 	}
 
 	realtime.PublishFromContext(ctx, realtime.Event{

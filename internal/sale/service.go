@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -107,6 +108,11 @@ func (s *Service) CreateSale(ctx context.Context, req CreateSaleRequest) (*SaleD
 	if len(req.Items) == 0 {
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Sale must have at least one item", nil)
 	}
+	for _, item := range req.Items {
+		if !isValidUUID(item.ProductID) || item.Quantity <= 0 || (item.SKUID != "" && !isValidUUID(item.SKUID)) {
+			return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Sale items require valid product/SKU IDs and a positive quantity", nil)
+		}
+	}
 
 	storeID, _ := uuid.Parse(req.StoreID)
 	cashierID, _ := uuid.Parse(req.CreatedBy)
@@ -198,6 +204,10 @@ func (s *Service) CreateSale(ctx context.Context, req CreateSaleRequest) (*SaleD
 		}
 
 		// 2. Create sale items and decrease stock
+		recipeStocks, err := consumeRecipeMaterials(tx, storeID, cashierID, sale.ID, req.Items)
+		if err != nil {
+			return err
+		}
 		var saleItems []gormdb.SaleItem
 		var shiftItems []gormdb.ShiftItem // per-item OUT ledger rows (B9)
 		for _, item := range req.Items {
@@ -218,6 +228,7 @@ func (s *Service) CreateSale(ctx context.Context, req CreateSaleRequest) (*SaleD
 
 			// Ledger snapshot fields for this line (B9).
 			lineType := "PRODUCT"
+			lineRecipeManaged := false
 			var lineSkuID *uuid.UUID
 			lineSkuCode := ""
 			lineVariant := ""
@@ -246,39 +257,32 @@ func (s *Service) CreateSale(ctx context.Context, req CreateSaleRequest) (*SaleD
 						fmt.Sprintf("Product SKU %s does not belong to product %s", item.SKUID, item.ProductID), nil)
 				}
 
-				// Validate against the SKU stock
-				if sku.Stock < item.Quantity {
+				if sku.StockTrackingMode == "RECIPE" {
+					lineRecipeManaged = true
+					beforeStock = recipeStocks[skuID]
+					afterStock = beforeStock - item.Quantity
+				} else if sku.Stock < item.Quantity {
 					return apperror.Wrap(apperror.ErrInsufficientStock,
 						fmt.Sprintf("Insufficient stock for SKU %s. Available: %d, Requested: %d", sku.SKU, sku.Stock, item.Quantity), nil)
 				}
 
-				// Decrease SKU stock atomically
-				if err := tx.Model(&gormdb.ProductSKU{}).
-					Where("id = ?", skuID).
-					Update("stock", gorm.Expr("stock - ?", item.Quantity)).Error; err != nil {
-					return apperror.Wrap(apperror.ErrInternal, "Failed to update SKU stock", err)
-				}
-
-				// Recompute product stock as the sum of its SKU stocks so the
-				// aggregate never drifts from the variants.
-				var aggStock int64
-				if err := tx.Model(&gormdb.ProductSKU{}).
-					Where("product_id = ?", productID).
-					Select("COALESCE(SUM(stock), 0)").
-					Scan(&aggStock).Error; err != nil {
-					return apperror.Wrap(apperror.ErrInternal, "Failed to recompute product stock", err)
-				}
-				if err := tx.Model(&gormdb.Product{}).
-					Where("id = ?", productID).
-					Update("stock", aggStock).Error; err != nil {
-					return apperror.Wrap(apperror.ErrInternal, "Failed to update product stock", err)
+				if sku.StockTrackingMode != "RECIPE" {
+					if err := tx.Model(&gormdb.ProductSKU{}).
+						Where("id = ?", skuID).
+						Update("stock", gorm.Expr("stock - ?", item.Quantity)).Error; err != nil {
+						return apperror.Wrap(apperror.ErrInternal, "Failed to update SKU stock", err)
+					}
+					if err := repository.RecomputeProductStocksForSKUs(tx, []uuid.UUID{skuID}, productID); err != nil {
+						return apperror.Wrap(apperror.ErrInternal, "Failed to update product stock", err)
+					}
+					beforeStock = sku.Stock
+					afterStock = sku.Stock - item.Quantity
 				}
 				lineType = "SKU"
 				skuIDCopy := skuID
 				lineSkuID = &skuIDCopy
 				lineSkuCode = sku.SKU
 				lineVariant = skuVariantLabel(sku)
-				afterStock = int32(aggStock)
 			} else {
 				// No variant selected: validate against the product stock.
 				if product.Stock < item.Quantity {
@@ -317,20 +321,19 @@ func (s *Service) CreateSale(ctx context.Context, req CreateSaleRequest) (*SaleD
 
 			saleItems = append(saleItems, *saleItem)
 
-			// Create inventory transaction
-			inventoryTxn := &gormdb.InventoryTransaction{
-				ProductID:     productID,
-				StoreID:       storeID,
-				Type:          "SALE",
-				Quantity:      item.Quantity,
-				ReferenceType: "SALE",
-				ReferenceID:   sale.ID,
-				BeforeStock:   beforeStock,
-				AfterStock:    afterStock,
-				CreatedBy:     cashierID,
-			}
-			if err := tx.Create(inventoryTxn).Error; err != nil {
-				return apperror.Wrap(apperror.ErrInternal, "Failed to create inventory transaction", err)
+			// Recipe sales already wrote ingredient ledger rows in this transaction.
+			if !lineRecipeManaged {
+				inventoryTxn := &gormdb.InventoryTransaction{
+					ProductID: productID, StoreID: storeID, Type: "SALE", Quantity: item.Quantity,
+					ReferenceType: "SALE", ReferenceID: sale.ID, BeforeStock: beforeStock,
+					AfterStock: afterStock, CreatedBy: cashierID,
+				}
+				if lineSkuID != nil {
+					inventoryTxn.ProductSKUID = lineSkuID
+				}
+				if err := tx.Create(inventoryTxn).Error; err != nil {
+					return apperror.Wrap(apperror.ErrInternal, "Failed to create inventory transaction", err)
+				}
 			}
 
 			// B9: per-item OUT ledger row, written in this same transaction so
@@ -446,6 +449,155 @@ func (s *Service) CreateSale(ctx context.Context, req CreateSaleRequest) (*SaleD
 	})
 
 	return &saleDetail, nil
+}
+
+// consumeRecipeMaterials locks recipe SKUs and ingredients in stable ID order,
+// then consumes the materials and writes their ledger rows in checkout's transaction.
+func consumeRecipeMaterials(tx *gorm.DB, storeID, cashierID, saleID uuid.UUID, saleItems []SaleItemInput) (map[uuid.UUID]int32, error) {
+	outputIDs := make([]uuid.UUID, 0, len(saleItems))
+	seen := make(map[uuid.UUID]bool, len(saleItems))
+	for _, item := range saleItems {
+		if item.SKUID == "" {
+			continue
+		}
+		id, _ := uuid.Parse(item.SKUID)
+		if !seen[id] {
+			seen[id] = true
+			outputIDs = append(outputIDs, id)
+		}
+	}
+	result := make(map[uuid.UUID]int32)
+	if len(outputIDs) == 0 {
+		return result, nil
+	}
+
+	var outputs []gormdb.ProductSKU
+	if err := tx.Raw("SELECT * FROM product_skus WHERE id IN ? AND store_id = ? ORDER BY id FOR UPDATE", outputIDs, storeID).Scan(&outputs).Error; err != nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to lock sale SKUs", err)
+	}
+	outputByID := make(map[uuid.UUID]gormdb.ProductSKU, len(outputs))
+	recipeIDs := make([]uuid.UUID, 0)
+	for _, output := range outputs {
+		outputByID[output.ID] = output
+		if output.StockTrackingMode == "RECIPE" {
+			recipeIDs = append(recipeIDs, output.ID)
+		}
+	}
+	if len(recipeIDs) == 0 {
+		return result, nil
+	}
+
+	var recipeItems []gormdb.ProductSKURecipeItem
+	if err := tx.Where("store_id = ? AND output_sku_id IN ?", storeID, recipeIDs).
+		Order("ingredient_sku_id").Find(&recipeItems).Error; err != nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to load sale recipes", err)
+	}
+	byOutput := make(map[uuid.UUID][]gormdb.ProductSKURecipeItem)
+	for _, item := range recipeItems {
+		byOutput[item.OutputSKUID] = append(byOutput[item.OutputSKUID], item)
+	}
+
+	outputQuantity := make(map[uuid.UUID]int64)
+	ingredientNeed := make(map[uuid.UUID]int64)
+	for _, item := range saleItems {
+		if item.SKUID == "" {
+			continue
+		}
+		outputID, _ := uuid.Parse(item.SKUID)
+		if outputByID[outputID].StockTrackingMode != "RECIPE" {
+			continue
+		}
+		components := byOutput[outputID]
+		if len(components) == 0 {
+			return nil, apperror.Wrap(apperror.ErrFailedPrecondition, "Recipe SKU has no ingredients", nil)
+		}
+		outputQuantity[outputID] += int64(item.Quantity)
+		for _, component := range components {
+			ingredientNeed[component.IngredientSKUID] += int64(item.Quantity) * int64(component.Quantity)
+		}
+	}
+	if len(ingredientNeed) == 0 {
+		return result, nil
+	}
+
+	ingredientIDs := make([]uuid.UUID, 0, len(ingredientNeed))
+	for id := range ingredientNeed {
+		ingredientIDs = append(ingredientIDs, id)
+	}
+	sort.Slice(ingredientIDs, func(i, j int) bool { return ingredientIDs[i].String() < ingredientIDs[j].String() })
+	var ingredients []gormdb.ProductSKU
+	if err := tx.Raw("SELECT * FROM product_skus WHERE id IN ? AND store_id = ? ORDER BY id FOR UPDATE", ingredientIDs, storeID).Scan(&ingredients).Error; err != nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to lock recipe ingredients", err)
+	}
+	if len(ingredients) != len(ingredientIDs) {
+		return nil, apperror.Wrap(apperror.ErrNotFound, "Recipe ingredient not found in this store", nil)
+	}
+	ingredientByID := make(map[uuid.UUID]gormdb.ProductSKU, len(ingredients))
+	for _, ingredient := range ingredients {
+		if ingredient.StockTrackingMode != "DIRECT" {
+			return nil, apperror.Wrap(apperror.ErrFailedPrecondition, "Recipe ingredients must use direct stock", nil)
+		}
+		ingredientByID[ingredient.ID] = ingredient
+	}
+
+	for outputID, components := range byOutput {
+		if outputByID[outputID].StockTrackingMode != "RECIPE" {
+			continue
+		}
+		available := int64(-1)
+		for _, component := range components {
+			ingredient := ingredientByID[component.IngredientSKUID]
+			limit := int64(ingredient.Stock / component.Quantity)
+			if available < 0 || limit < available {
+				available = limit
+			}
+		}
+		result[outputID] = int32(available)
+		if outputQuantity[outputID] > available {
+			return nil, apperror.Wrap(apperror.ErrInsufficientStock,
+				fmt.Sprintf("Insufficient ingredients for SKU %s. Available: %d, Requested: %d", outputByID[outputID].SKU, available, outputQuantity[outputID]), nil)
+		}
+	}
+
+	for _, id := range ingredientIDs {
+		ingredient := ingredientByID[id]
+		needed := ingredientNeed[id]
+		if needed > int64(ingredient.Stock) {
+			return nil, apperror.Wrap(apperror.ErrInsufficientStock,
+				fmt.Sprintf("Insufficient stock for ingredient SKU %s. Available: %d, Requested: %d", ingredient.SKU, ingredient.Stock, needed), nil)
+		}
+		after := ingredient.Stock - int32(needed)
+		if err := tx.Model(&gormdb.ProductSKU{}).Where("id = ?", id).Update("stock", after).Error; err != nil {
+			return nil, apperror.Wrap(apperror.ErrInternal, "Failed to decrease recipe ingredient stock", err)
+		}
+		inventoryTxn := &gormdb.InventoryTransaction{
+			ProductID: ingredient.ProductID, ProductSKUID: &id, StoreID: storeID,
+			Type: "SALE", Quantity: int32(needed), ReferenceType: "SALE", ReferenceID: saleID,
+			BeforeStock: ingredient.Stock, AfterStock: after, CreatedBy: cashierID,
+		}
+		if err := tx.Create(inventoryTxn).Error; err != nil {
+			return nil, apperror.Wrap(apperror.ErrInternal, "Failed to create recipe ingredient transaction", err)
+		}
+	}
+	affectedProducts := make(map[uuid.UUID]bool)
+	changedSKUs := make([]uuid.UUID, 0, len(outputQuantity)+len(ingredientIDs))
+	for outputID := range outputQuantity {
+		changedSKUs = append(changedSKUs, outputID)
+		affectedProducts[outputByID[outputID].ProductID] = true
+	}
+	for _, ingredient := range ingredients {
+		changedSKUs = append(changedSKUs, ingredient.ID)
+		affectedProducts[ingredient.ProductID] = true
+	}
+	productIDs := make([]uuid.UUID, 0, len(affectedProducts))
+	for id := range affectedProducts {
+		productIDs = append(productIDs, id)
+	}
+	sort.Slice(productIDs, func(i, j int) bool { return productIDs[i].String() < productIDs[j].String() })
+	if err := repository.RecomputeProductStocksForSKUs(tx, changedSKUs, productIDs...); err != nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to update product stock", err)
+	}
+	return result, nil
 }
 
 func parseOptionalCheckoutUUID(value string) (*uuid.UUID, error) {
@@ -657,6 +809,16 @@ func (s *Service) RefundSale(ctx context.Context, id, actorID, storeID string) e
 
 	// Restore stock in a transaction
 	err = s.repos.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("id = ? AND store_id = ?", sale.ID, sale.StoreID).First(sale).Error; err != nil {
+			return err
+		}
+		if sale.Status == StatusRefunded {
+			return apperror.Wrap(apperror.ErrInvalidRequest, "Sale is already refunded", nil)
+		}
+		if sale.Status == StatusCancelled {
+			return apperror.Wrap(apperror.ErrInvalidRequest, "Cannot refund a cancelled sale", nil)
+		}
 		// Get sale items
 		var items []gormdb.SaleItem
 		if err := tx.Where("sale_id = ?", sale.ID).Find(&items).Error; err != nil {
@@ -736,6 +898,10 @@ func (s *Service) restoreSaleIntoShift(ctx context.Context, tx *gorm.DB, sale *g
 	if err != nil {
 		return nil, err
 	}
+	restoredFromLedger, err := s.restoreStockFromSaleLedger(tx, sale, actorID, referenceType)
+	if err != nil {
+		return nil, err
+	}
 
 	for _, item := range items {
 		// Load the product row (also supplies the snapshot name below).
@@ -744,51 +910,41 @@ func (s *Service) restoreSaleIntoShift(ctx context.Context, tx *gorm.DB, sale *g
 			return nil, apperror.Wrap(apperror.ErrNotFound, "Product not found", err)
 		}
 
-		// Restore stock at the exact level it was taken from: SKU sales
-		// decremented product_skus.stock (products.stock is their sum), while
-		// product-level sales decremented products.stock directly.
-		if item.ProductSKUID != nil {
-			if err := tx.Model(&gormdb.ProductSKU{}).
-				Where("id = ?", *item.ProductSKUID).
-				Update("stock", gorm.Expr("stock + ?", item.Quantity)).Error; err != nil {
-				return nil, apperror.Wrap(apperror.ErrInternal, "Failed to restore SKU stock", err)
+		// Legacy sales without SKU-level inventory rows need their stock restored
+		// from sale items. New SKU and recipe sales replay their exact ledger rows.
+		if !restoredFromLedger {
+			// Restore stock at the exact level it was taken from: SKU sales
+			// decremented product_skus.stock (products.stock is their sum), while
+			// product-level sales decremented products.stock directly.
+			if item.ProductSKUID != nil {
+				if err := tx.Model(&gormdb.ProductSKU{}).
+					Where("id = ?", *item.ProductSKUID).
+					Update("stock", gorm.Expr("stock + ?", item.Quantity)).Error; err != nil {
+					return nil, apperror.Wrap(apperror.ErrInternal, "Failed to restore SKU stock", err)
+				}
+
+				// Recompute the aggregate so products.stock never drifts.
+				if err := repository.RecomputeProductStocksForSKUs(tx, []uuid.UUID{*item.ProductSKUID}, product.ID); err != nil {
+					return nil, apperror.Wrap(apperror.ErrInternal, "Failed to update product stock", err)
+				}
+			} else {
+				if err := tx.Model(&gormdb.Product{}).
+					Where("id = ?", item.ProductID).
+					Update("stock", gorm.Expr("stock + ?", item.Quantity)).Error; err != nil {
+					return nil, apperror.Wrap(apperror.ErrInternal, "Failed to restore stock", err)
+				}
 			}
 
-			// Recompute the aggregate so products.stock never drifts.
-			var aggStock int64
-			if err := tx.Model(&gormdb.ProductSKU{}).
-				Where("product_id = ?", product.ID).
-				Select("COALESCE(SUM(stock), 0)").
-				Scan(&aggStock).Error; err != nil {
-				return nil, apperror.Wrap(apperror.ErrInternal, "Failed to recompute product stock", err)
+			inventoryTxn := &gormdb.InventoryTransaction{
+				ProductID: item.ProductID, StoreID: sale.StoreID, Type: "RETURN", Quantity: item.Quantity,
+				ReferenceType: referenceType, ReferenceID: sale.ID, CreatedBy: actorID,
 			}
-			if err := tx.Model(&gormdb.Product{}).
-				Where("id = ?", product.ID).
-				Update("stock", aggStock).Error; err != nil {
-				return nil, apperror.Wrap(apperror.ErrInternal, "Failed to update product stock", err)
+			if item.ProductSKUID != nil {
+				inventoryTxn.ProductSKUID = item.ProductSKUID
 			}
-		} else {
-			if err := tx.Model(&gormdb.Product{}).
-				Where("id = ?", item.ProductID).
-				Update("stock", gorm.Expr("stock + ?", item.Quantity)).Error; err != nil {
-				return nil, apperror.Wrap(apperror.ErrInternal, "Failed to restore stock", err)
+			if err := tx.Create(inventoryTxn).Error; err != nil {
+				return nil, apperror.Wrap(apperror.ErrInternal, "Failed to create inventory transaction", err)
 			}
-		}
-
-		// Create inventory transaction
-		inventoryTxn := &gormdb.InventoryTransaction{
-			ProductID:     item.ProductID,
-			StoreID:       sale.StoreID,
-			Type:          "RETURN",
-			Quantity:      item.Quantity,
-			ReferenceType: referenceType,
-			ReferenceID:   sale.ID,
-			BeforeStock:   0,
-			AfterStock:    0,
-			CreatedBy:     actorID,
-		}
-		if err := tx.Create(inventoryTxn).Error; err != nil {
-			return nil, apperror.Wrap(apperror.ErrInternal, "Failed to create inventory transaction", err)
 		}
 
 		// IN ledger row on the actor's open shift (SKU-level when known).
@@ -832,6 +988,65 @@ func (s *Service) restoreSaleIntoShift(ctx context.Context, tx *gorm.DB, sale *g
 	}
 
 	return shift, nil
+}
+
+func (s *Service) restoreStockFromSaleLedger(tx *gorm.DB, sale *gormdb.Sale, actorID uuid.UUID, referenceType string) (bool, error) {
+	var movements []gormdb.InventoryTransaction
+	if err := tx.Where("type = ? AND reference_type = ? AND reference_id = ?", "SALE", "SALE", sale.ID).
+		Order("created_at, id").Find(&movements).Error; err != nil {
+		return false, apperror.Wrap(apperror.ErrInternal, "Failed to load sale inventory ledger", err)
+	}
+	usesSKULedger := false
+	for _, movement := range movements {
+		usesSKULedger = usesSKULedger || movement.ProductSKUID != nil
+	}
+	if !usesSKULedger {
+		return false, nil
+	}
+	for _, movement := range movements {
+		if movement.ProductSKUID != nil {
+			var sku gormdb.ProductSKU
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+				Where("id = ? AND product_id = ? AND store_id = ?", *movement.ProductSKUID, movement.ProductID, sale.StoreID).
+				First(&sku).Error; err != nil {
+				return false, apperror.Wrap(apperror.ErrNotFound, "Sale inventory SKU not found", err)
+			}
+			before := sku.Stock
+			after := before + movement.Quantity
+			if err := tx.Model(&gormdb.ProductSKU{}).Where("id = ?", sku.ID).Update("stock", after).Error; err != nil {
+				return false, apperror.Wrap(apperror.ErrInternal, "Failed to restore SKU stock", err)
+			}
+			if err := repository.RecomputeProductStocksForSKUs(tx, []uuid.UUID{sku.ID}, movement.ProductID); err != nil {
+				return false, apperror.Wrap(apperror.ErrInternal, "Failed to update product stock", err)
+			}
+			returnTxn := &gormdb.InventoryTransaction{
+				ProductID: movement.ProductID, ProductSKUID: movement.ProductSKUID, StoreID: sale.StoreID,
+				Type: "RETURN", Quantity: movement.Quantity, ReferenceType: referenceType,
+				ReferenceID: sale.ID, BeforeStock: before, AfterStock: after, CreatedBy: actorID,
+			}
+			if err := tx.Create(returnTxn).Error; err != nil {
+				return false, apperror.Wrap(apperror.ErrInternal, "Failed to create return transaction", err)
+			}
+		} else {
+			var product gormdb.Product
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND store_id = ?", movement.ProductID, sale.StoreID).First(&product).Error; err != nil {
+				return false, apperror.Wrap(apperror.ErrNotFound, "Sale inventory product not found", err)
+			}
+			after := product.Stock + movement.Quantity
+			if err := tx.Model(&gormdb.Product{}).Where("id = ?", product.ID).Update("stock", after).Error; err != nil {
+				return false, apperror.Wrap(apperror.ErrInternal, "Failed to restore product stock", err)
+			}
+			returnTxn := &gormdb.InventoryTransaction{
+				ProductID: product.ID, StoreID: sale.StoreID, Type: "RETURN", Quantity: movement.Quantity,
+				ReferenceType: referenceType, ReferenceID: sale.ID, BeforeStock: product.Stock,
+				AfterStock: after, CreatedBy: actorID,
+			}
+			if err := tx.Create(returnTxn).Error; err != nil {
+				return false, apperror.Wrap(apperror.ErrInternal, "Failed to create return transaction", err)
+			}
+		}
+	}
+	return true, nil
 }
 
 // reverseSaleJournal mirrors the PAID sale's journal (idempotent).

@@ -15,6 +15,7 @@ type Repositories struct {
 	RolePermission RolePermissionRepository
 	Product        ProductRepository
 	ProductSKU     ProductSKURepository
+	Recipe         RecipeRepository
 	Category       CategoryRepository
 	Customer       CustomerRepository
 	Sale           SaleRepository
@@ -48,6 +49,7 @@ func New(db *gorm.DB) *Repositories {
 		RolePermission: NewRolePermissionRepository(db),
 		Product:        NewProductRepository(db),
 		ProductSKU:     NewProductSKURepository(db),
+		Recipe:         NewRecipeRepository(db),
 		Category:       NewCategoryRepository(db),
 		Customer:       NewCustomerRepository(db),
 		Sale:           NewSaleRepository(db),

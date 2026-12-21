@@ -34,6 +34,7 @@ function normalizeSKU(raw: Record<string, unknown>): ProductSKU {
     cost_price: num(raw.cost_price ?? raw.costPrice),
     selling_price: num(raw.selling_price ?? raw.sellingPrice),
     stock: num(raw.stock),
+    stock_tracking_mode: String(raw.stock_tracking_mode ?? raw.stockTrackingMode ?? 'DIRECT') === 'RECIPE' ? 'RECIPE' : 'DIRECT',
     minimum_stock: num(raw.minimum_stock ?? raw.minimumStock),
     weight: num(raw.weight),
     volume: num(raw.volume),
@@ -82,6 +83,39 @@ function normalizeList(data: Record<string, unknown>): ListProductsResponse {
     total_count: num(data.total_count ?? data.totalCount),
     page: num(data.page),
     per_page: num(data.per_page ?? data.perPage),
+  };
+}
+
+export interface RecipeIngredient {
+  ingredient_sku_id: string;
+  product_name: string;
+  sku: string;
+  variant: string;
+  unit: string;
+  quantity: number;
+  stock: number;
+}
+
+export interface SKURecipe {
+  sku_id: string;
+  ingredients: RecipeIngredient[];
+  available_stock: number;
+}
+
+function normalizeRecipe(raw: Record<string, unknown>): SKURecipe {
+  const ingredients = (raw.ingredients ?? []) as Record<string, unknown>[];
+  return {
+    sku_id: String(raw.sku_id ?? raw.skuId ?? ''),
+    available_stock: num(raw.available_stock ?? raw.availableStock),
+    ingredients: ingredients.map((item) => ({
+      ingredient_sku_id: String(item.ingredient_sku_id ?? item.ingredientSkuId ?? ''),
+      product_name: String(item.product_name ?? item.productName ?? ''),
+      sku: String(item.sku ?? ''),
+      variant: String(item.variant ?? ''),
+      unit: String(item.unit ?? ''),
+      quantity: num(item.quantity),
+      stock: num(item.stock),
+    })),
   };
 }
 
@@ -211,5 +245,20 @@ export const productService = {
       product_skus: raw.map(normalizeSKU),
       total_count: num(data.total_count ?? data.totalCount),
     };
+  },
+
+  async getRecipe(skuId: string): Promise<SKURecipe> {
+    const response = await http.get<Record<string, unknown>>(`/v1/product-skus/${skuId}/recipe`);
+    return normalizeRecipe((response.data?.recipe ?? response.data) as Record<string, unknown>);
+  },
+
+  async replaceRecipe(skuId: string, ingredients: Array<{ ingredient_sku_id: string; quantity: number }>): Promise<SKURecipe> {
+    const response = await http.put<Record<string, unknown>>(`/v1/product-skus/${skuId}/recipe`, { sku_id: skuId, ingredients });
+    return normalizeRecipe((response.data?.recipe ?? response.data) as Record<string, unknown>);
+  },
+
+  async deleteRecipe(skuId: string): Promise<SKURecipe> {
+    const response = await http.delete<Record<string, unknown>>(`/v1/product-skus/${skuId}/recipe`);
+    return normalizeRecipe((response.data?.recipe ?? response.data) as Record<string, unknown>);
   },
 };

@@ -39,6 +39,7 @@ func NewService(repos *repository.Repositories) *Service {
 // CreateTransactionRequest represents the request to create an inventory transaction
 type CreateTransactionRequest struct {
 	ProductID     string
+	ProductSKUID  string
 	StoreID       string
 	Type          string
 	Quantity      int32
@@ -50,13 +51,14 @@ type CreateTransactionRequest struct {
 
 // AdjustStockRequest represents the request to adjust stock
 type AdjustStockRequest struct {
-	ProductID   string
-	StoreID     string
-	Direction   string // INCREASE or DECREASE
-	Quantity    int32
-	Reason      string
-	Description string
-	CreatedBy   string
+	ProductID    string
+	ProductSKUID string
+	StoreID      string
+	Direction    string // INCREASE or DECREASE
+	Quantity     int32
+	Reason       string
+	Description  string
+	CreatedBy    string
 }
 
 // PaginationResult holds pagination metadata
@@ -150,25 +152,12 @@ func (s *Service) CreateTransaction(ctx context.Context, req CreateTransactionRe
 		delta = -req.Quantity
 	}
 
-	// Atomically lock + adjust stock and capture before/after for the ledger.
-	beforeStock, afterStock, err := s.repos.Inventory.AdjustProductStock(ctx, productID, delta)
-	if err != nil {
-		if errors.Is(err, repository.ErrInsufficientStockAtRepo) {
-			return nil, apperror.Wrap(apperror.ErrInsufficientStock,
-				fmt.Sprintf("Insufficient stock. Available: %d, Requested: %d", beforeStock, req.Quantity), nil)
-		}
-		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to adjust stock", err)
-	}
-
-	// Create inventory transaction
 	transaction := &gormdb.InventoryTransaction{
 		ProductID:     productID,
 		StoreID:       storeID,
 		Type:          req.Type,
 		Quantity:      req.Quantity,
 		ReferenceType: req.ReferenceType,
-		BeforeStock:   beforeStock,
-		AfterStock:    afterStock,
 		CreatedBy:     createdBy,
 	}
 
@@ -180,8 +169,38 @@ func (s *Service) CreateTransaction(ctx context.Context, req CreateTransactionRe
 		}
 	}
 
-	if err := s.repos.Inventory.CreateTransaction(ctx, transaction); err != nil {
-		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to create inventory transaction", err)
+	if req.ProductSKUID != "" {
+		skuID, err := uuid.Parse(req.ProductSKUID)
+		if err != nil {
+			return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid product SKU ID", err)
+		}
+		if err := s.repos.Inventory.AdjustProductSKUStock(ctx, productID, skuID, storeID, delta, transaction); err != nil {
+			if errors.Is(err, repository.ErrInsufficientStockAtRepo) {
+				return nil, apperror.Wrap(apperror.ErrInsufficientStock, "Insufficient SKU stock", nil)
+			}
+			if errors.Is(err, repository.ErrRecipeManagedStock) {
+				return nil, apperror.Wrap(apperror.ErrFailedPrecondition, "Recipe-managed stock is calculated from ingredients", err)
+			}
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil, apperror.Wrap(apperror.ErrNotFound, "Product SKU not found in this store", err)
+			}
+			return nil, apperror.Wrap(apperror.ErrInternal, "Failed to adjust SKU stock", err)
+		}
+	} else {
+		// Atomically lock + adjust product stock and capture before/after.
+		beforeStock, afterStock, err := s.repos.Inventory.AdjustProductStock(ctx, productID, delta)
+		if err != nil {
+			if errors.Is(err, repository.ErrInsufficientStockAtRepo) {
+				return nil, apperror.Wrap(apperror.ErrInsufficientStock,
+					fmt.Sprintf("Insufficient stock. Available: %d, Requested: %d", beforeStock, req.Quantity), nil)
+			}
+			return nil, apperror.Wrap(apperror.ErrInternal, "Failed to adjust stock", err)
+		}
+		transaction.BeforeStock = beforeStock
+		transaction.AfterStock = afterStock
+		if err := s.repos.Inventory.CreateTransaction(ctx, transaction); err != nil {
+			return nil, apperror.Wrap(apperror.ErrInternal, "Failed to create inventory transaction", err)
+		}
 	}
 
 	// Accounting: post PURCHASE / ADJUSTMENT / DAMAGE journals.
@@ -204,11 +223,12 @@ func (s *Service) CreateTransaction(ctx context.Context, req CreateTransactionRe
 		Resource:   "inventory_transactions",
 		ResourceID: transaction.ID.String(),
 		Data: map[string]any{
-			"product_id":   req.ProductID,
-			"type":         req.Type,
-			"quantity":     req.Quantity,
-			"before_stock": beforeStock,
-			"after_stock":  afterStock,
+			"product_id":     req.ProductID,
+			"product_sku_id": req.ProductSKUID,
+			"type":           req.Type,
+			"quantity":       req.Quantity,
+			"before_stock":   transaction.BeforeStock,
+			"after_stock":    transaction.AfterStock,
 		},
 	})
 
@@ -247,6 +267,29 @@ func (s *Service) AdjustStock(ctx context.Context, req AdjustStockRequest) (*gor
 		delta = req.Quantity
 	} else {
 		delta = -req.Quantity
+	}
+	if req.ProductSKUID != "" {
+		skuID, err := uuid.Parse(req.ProductSKUID)
+		if err != nil {
+			return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid product SKU ID", err)
+		}
+		transaction := &gormdb.InventoryTransaction{
+			Type: TypeAdjustment, Quantity: req.Quantity, ReferenceType: "MANUAL", CreatedBy: createdBy,
+		}
+		if err := s.repos.Inventory.AdjustProductSKUStock(ctx, productID, skuID, storeID, delta, transaction); err != nil {
+			if errors.Is(err, repository.ErrInsufficientStockAtRepo) {
+				return nil, apperror.Wrap(apperror.ErrInsufficientStock, "Insufficient SKU stock", nil)
+			}
+			if errors.Is(err, repository.ErrRecipeManagedStock) {
+				return nil, apperror.Wrap(apperror.ErrFailedPrecondition, "Recipe-managed stock is calculated from ingredients", err)
+			}
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil, apperror.Wrap(apperror.ErrNotFound, "Product SKU not found in this store", err)
+			}
+			return nil, apperror.Wrap(apperror.ErrInternal, "Failed to adjust SKU stock", err)
+		}
+		realtime.PublishFromContext(ctx, realtime.Event{Event: realtime.EventInventoryAdjusted, Resource: "inventory_transactions", ResourceID: transaction.ID.String(), Data: map[string]any{"product_id": req.ProductID, "product_sku_id": req.ProductSKUID, "quantity": req.Quantity, "before_stock": transaction.BeforeStock, "after_stock": transaction.AfterStock}})
+		return transaction, nil
 	}
 
 	beforeStock, afterStock, err := s.repos.Inventory.AdjustProductStock(ctx, productID, delta)
@@ -375,8 +418,9 @@ func (s *Service) GetStockSummary(ctx context.Context, productID, storeID string
 	}
 
 	// Get SKUs
-	var skus []gormdb.ProductSKU
-	if err := db.WithContext(ctx).Where("product_id = ?", productID).Find(&skus).Error; err != nil {
+	productSKUID, _ := uuid.Parse(productID)
+	skus, _, err := s.repos.ProductSKU.List(ctx, productSKUID, "", "", "", "", nil, 1, 100)
+	if err != nil {
 		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to get SKUs", err)
 	}
 

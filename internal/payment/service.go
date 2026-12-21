@@ -293,18 +293,21 @@ func (s *Service) ListPayments(ctx context.Context, saleID, paymentMethod string
 	}, nil
 }
 
-// DeletePayment deletes a payment
+// DeletePayment preserves payment history by rejecting permanent deletion.
 func (s *Service) DeletePayment(ctx context.Context, id string) error {
 	if !isValidUUID(id) {
 		return apperror.Wrap(apperror.ErrInvalidRequest, "Invalid payment ID", nil)
 	}
 
-	_, err := s.repos.Payment.GetByID(ctx, id)
-	if err != nil {
+	if _, err := s.repos.Payment.GetByID(ctx, id); err != nil {
 		return apperror.Wrap(apperror.ErrNotFound, "Payment not found", err)
 	}
 
-	return s.repos.Payment.Delete(ctx, id)
+	return apperror.Wrap(
+		apperror.ErrFailedPrecondition,
+		"Payments cannot be deleted; cancel or refund the sale instead",
+		nil,
+	)
 }
 
 // GetPaymentSummary gets payment summary for a sale

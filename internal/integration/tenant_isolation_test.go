@@ -247,6 +247,7 @@ func newTestDB(t *testing.T, dsn string) *gorm.DB {
 		&gormdb.Category{},
 		&gormdb.Product{},
 		&gormdb.ProductSKU{},
+		&gormdb.ProductSKURecipeItem{},
 		&gormdb.Customer{},
 		&gormdb.Sale{},
 		&gormdb.SaleItem{},

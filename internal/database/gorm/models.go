@@ -142,6 +142,7 @@ type ProductSKU struct {
 	Color        string         `gorm:"type:varchar(100)" json:"color"`
 	Size         string         `gorm:"type:varchar(50)" json:"size"`
 	Unit         string         `gorm:"type:varchar(50);default:'pcs'" json:"unit"`
+	StockTrackingMode string    `gorm:"type:varchar(20);not null;default:'DIRECT'" json:"stock_tracking_mode"`
 	CostPrice    float64        `gorm:"type:numeric(15,2);default:0" json:"cost_price"`
 	SellingPrice float64        `gorm:"type:numeric(15,2);default:0" json:"selling_price"`
 	Stock        int32          `gorm:"default:0" json:"stock"`
@@ -276,6 +277,7 @@ func (Payment) TableName() string {
 type InventoryTransaction struct {
 	ID            uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
 	ProductID     uuid.UUID `gorm:"type:uuid;not null" json:"product_id"`
+	ProductSKUID  *uuid.UUID `gorm:"type:uuid;index" json:"product_sku_id,omitempty"`
 	StoreID       uuid.UUID `gorm:"type:uuid;not null" json:"store_id"`
 	Type          string    `gorm:"type:varchar(20);not null" json:"type"`
 	Quantity      int32     `gorm:"not null" json:"quantity"`
@@ -298,6 +300,20 @@ type InventoryTransaction struct {
 func (InventoryTransaction) TableName() string {
 	return "inventory_transactions"
 }
+
+// ProductSKURecipeItem describes material consumption for one sellable SKU.
+type ProductSKURecipeItem struct {
+	ID              uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID         uuid.UUID  `gorm:"type:uuid;not null;index:idx_product_sku_recipe_items_store_id" json:"store_id"`
+	OutputSKUID     uuid.UUID  `gorm:"type:uuid;not null;uniqueIndex:uq_recipe_output_ingredient,priority:1" json:"output_sku_id"`
+	IngredientSKUID uuid.UUID  `gorm:"type:uuid;not null;uniqueIndex:uq_recipe_output_ingredient,priority:2;index:idx_product_sku_recipe_items_ingredient" json:"ingredient_sku_id"`
+	Quantity        int32      `gorm:"not null;check:quantity > 0" json:"quantity"`
+	CreatedAt       time.Time  `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt       time.Time  `gorm:"autoUpdateTime" json:"updated_at"`
+	IngredientSKU   ProductSKU `gorm:"foreignKey:IngredientSKUID" json:"ingredient_sku,omitempty"`
+}
+
+func (ProductSKURecipeItem) TableName() string { return "product_sku_recipe_items" }
 
 // CashierShift represents the cashier_shifts table
 type CashierShift struct {

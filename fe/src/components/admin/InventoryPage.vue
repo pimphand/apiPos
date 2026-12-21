@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref, watch, onMounted, onUnmounted } from 'vue';
+import { computed, reactive, ref, watch, onMounted, onUnmounted } from 'vue';
 import axios from 'axios';
 import { inventoryService, type LowStockProduct } from '@/services/inventory';
 import { productService } from '@/services/product';
@@ -45,11 +45,32 @@ const productsLoading = ref(false);
 
 const adjustForm = reactive({
   product_id: '',
+  product_sku_id: '',
   direction: 'INCREASE' as 'INCREASE' | 'DECREASE',
   quantity: 1,
   reason: 'ADJUSTMENT',
   description: '',
 });
+
+const skuOptions = computed(() => products.value.flatMap((product) =>
+  (product.skus ?? [])
+    .filter((sku) => sku.is_active && sku.stock_tracking_mode === 'DIRECT')
+    .map((sku) => ({ product, sku })),
+));
+const adjustSelection = computed({
+  get: () => adjustForm.product_sku_id ? `sku:${adjustForm.product_sku_id}` : adjustForm.product_id ? `product:${adjustForm.product_id}` : '',
+  set: (value: string) => {
+    if (value.startsWith('sku:')) {
+      const sku = skuOptions.value.find((option) => option.sku.id === value.slice(4));
+      adjustForm.product_sku_id = value.slice(4);
+      adjustForm.product_id = sku?.product.id ?? '';
+    } else {
+      adjustForm.product_sku_id = '';
+      adjustForm.product_id = value.startsWith('product:') ? value.slice(8) : '';
+    }
+  },
+});
+const selectedUnit = computed(() => skuOptions.value.find((option) => option.sku.id === adjustForm.product_sku_id)?.sku.unit ?? '');
 
 const typeLabels: Record<string, string> = {
   PURCHASE: 'admin.inventory.typePurchase',
@@ -164,6 +185,7 @@ async function loadLowStock() {
 
 async function openAdjust() {
   adjustForm.product_id = '';
+  adjustForm.product_sku_id = '';
   adjustForm.direction = 'INCREASE';
   adjustForm.quantity = 1;
   adjustForm.reason = 'ADJUSTMENT';
@@ -172,7 +194,7 @@ async function openAdjust() {
   if (products.value.length === 0) {
     productsLoading.value = true;
     try {
-      const res = await productService.list({ is_active: 'true', page: 1, per_page: 100 });
+      const res = await productService.list({ is_active: 'true', get_sku: true, page: 1, per_page: 100 });
       products.value = res.products ?? [];
     } catch {
       products.value = [];
@@ -200,6 +222,7 @@ async function saveAdjust() {
   try {
     await inventoryService.adjustStock({
       product_id: adjustForm.product_id,
+      product_sku_id: adjustForm.product_sku_id || undefined,
       store_id: storeId,
       direction: adjustForm.direction,
       quantity: adjustForm.quantity,
@@ -378,13 +401,16 @@ onUnmounted(() => {
 
         <div class="grid gap-4">
           <div class="space-y-2">
-            <Label>{{ t('admin.inventory.productLabel') }}</Label>
-            <Select v-model="adjustForm.product_id">
+            <Label>{{ t('admin.inventory.adjustStockItem') }}</Label>
+            <Select v-model="adjustSelection">
               <SelectTrigger class="w-full"><SelectValue :placeholder="t('admin.inventory.selectProduct')" /></SelectTrigger>
               <SelectContent>
                 <SelectItem v-if="productsLoading" value="__loading" disabled>{{ t('admin.inventory.loadingProducts') }}</SelectItem>
-                <SelectItem v-for="p in products" :key="p.id" :value="p.id">
+                <SelectItem v-for="p in products.filter((item) => !item.skus?.length)" :key="`product:${p.id}`" :value="`product:${p.id}`">
                   {{ p.name }} (stock: {{ p.stock }})
+                </SelectItem>
+                <SelectItem v-for="option in skuOptions" :key="`sku:${option.sku.id}`" :value="`sku:${option.sku.id}`">
+                  {{ option.product.name }} · {{ option.sku.sku }}<span v-if="option.sku.variant"> / {{ option.sku.variant }}</span> ({{ option.sku.stock }} {{ option.sku.unit }})
                 </SelectItem>
               </SelectContent>
             </Select>
@@ -400,7 +426,7 @@ onUnmounted(() => {
             </Select>
           </div>
           <div class="space-y-2">
-            <Label>{{ t('admin.inventory.quantity') }}</Label>
+            <Label>{{ t('admin.inventory.quantity') }}<span v-if="selectedUnit"> ({{ selectedUnit }})</span></Label>
             <Input v-model.number="adjustForm.quantity" type="number" min="0" :step="1" />
           </div>
           <div class="space-y-2">

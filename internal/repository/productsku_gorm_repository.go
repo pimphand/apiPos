@@ -2,10 +2,12 @@ package repository
 
 import (
 	"context"
+	"sort"
 	"time"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	gormdb "apiPos/internal/database/gorm"
 )
@@ -37,13 +39,21 @@ func (r *productSKURepository) Create(ctx context.Context, productSKU *gormdb.Pr
 	productSKU.ID = uuid.New()
 	productSKU.CreatedAt = time.Now()
 	productSKU.UpdatedAt = time.Now()
-	return r.WithContext(ctx).Create(productSKU).Error
+	return r.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(productSKU).Error; err != nil {
+			return err
+		}
+		return RecomputeProductStocksForSKUs(tx, []uuid.UUID{productSKU.ID}, productSKU.ProductID)
+	})
 }
 
 func (r *productSKURepository) GetByID(ctx context.Context, id uuid.UUID) (*gormdb.ProductSKU, error) {
 	var productSKU gormdb.ProductSKU
 	err := r.WithContext(ctx).Where("id = ?", id).First(&productSKU).Error
 	if err != nil {
+		return nil, err
+	}
+	if err := r.applyRecipeStocks(ctx, []gormdb.ProductSKU{productSKU}); err != nil {
 		return nil, err
 	}
 	return &productSKU, nil
@@ -55,6 +65,9 @@ func (r *productSKURepository) GetByBarcode(ctx context.Context, barcode string)
 	if err != nil {
 		return nil, err
 	}
+	if err := r.applyRecipeStocks(ctx, []gormdb.ProductSKU{productSKU}); err != nil {
+		return nil, err
+	}
 	return &productSKU, nil
 }
 
@@ -64,6 +77,9 @@ func (r *productSKURepository) GetBySKU(ctx context.Context, sku string) (*gormd
 	if err != nil {
 		return nil, err
 	}
+	if err := r.applyRecipeStocks(ctx, []gormdb.ProductSKU{productSKU}); err != nil {
+		return nil, err
+	}
 	return &productSKU, nil
 }
 
@@ -71,6 +87,9 @@ func (r *productSKURepository) GetBySKUInStore(ctx context.Context, sku string, 
 	var productSKU gormdb.ProductSKU
 	err := r.WithContext(ctx).Where("sku = ? AND store_id = ?", sku, storeID).First(&productSKU).Error
 	if err != nil {
+		return nil, err
+	}
+	if err := r.applyRecipeStocks(ctx, []gormdb.ProductSKU{productSKU}); err != nil {
 		return nil, err
 	}
 	return &productSKU, nil
@@ -114,6 +133,9 @@ func (r *productSKURepository) List(ctx context.Context, productID uuid.UUID, se
 	offset := (page - 1) * perPage
 	err = query.Offset(offset).Limit(perPage).Order("created_at DESC").Find(&productSKUs).Error
 	if err != nil {
+		return nil, 0, err
+	}
+	if err := r.applyRecipeStocks(ctx, productSKUs); err != nil {
 		return nil, 0, err
 	}
 
@@ -160,17 +182,136 @@ func (r *productSKURepository) ListAll(ctx context.Context, search, variant, col
 	if err != nil {
 		return nil, 0, err
 	}
+	if err := r.applyRecipeStocks(ctx, productSKUs); err != nil {
+		return nil, 0, err
+	}
 
 	return productSKUs, totalCount, nil
 }
 
+func (r *productSKURepository) applyRecipeStocks(ctx context.Context, skus []gormdb.ProductSKU) error {
+	byStore := make(map[uuid.UUID][]uuid.UUID)
+	for _, sku := range skus {
+		if sku.StockTrackingMode == "RECIPE" {
+			byStore[sku.StoreID] = append(byStore[sku.StoreID], sku.ID)
+		}
+	}
+	for storeID, skuIDs := range byStore {
+		var rows []struct {
+			OutputSKUID uuid.UUID `gorm:"column:output_sku_id"`
+			Stock       int32     `gorm:"column:stock"`
+		}
+		if err := r.WithContext(ctx).Raw(`
+			SELECT recipe.output_sku_id, COALESCE(MIN(ingredient.stock / recipe.quantity), 0)::integer AS stock
+			FROM product_sku_recipe_items recipe
+			JOIN product_skus ingredient ON ingredient.id = recipe.ingredient_sku_id AND ingredient.store_id = recipe.store_id
+			WHERE recipe.store_id = ? AND recipe.output_sku_id IN ?
+			GROUP BY recipe.output_sku_id`, storeID, skuIDs).Scan(&rows).Error; err != nil {
+			return err
+		}
+		for i := range skus {
+			if skus[i].StoreID == storeID && skus[i].StockTrackingMode == "RECIPE" {
+				skus[i].Stock = 0
+			}
+		}
+		for _, row := range rows {
+			for i := range skus {
+				if skus[i].ID == row.OutputSKUID {
+					skus[i].Stock = row.Stock
+					break
+				}
+			}
+		}
+	}
+	return nil
+}
+
 func (r *productSKURepository) Update(ctx context.Context, productSKU *gormdb.ProductSKU) error {
 	productSKU.UpdatedAt = time.Now()
-	return r.WithContext(ctx).Save(productSKU).Error
+	return r.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var err error
+		if productSKU.StockTrackingMode == "RECIPE" {
+			err = tx.Omit("stock").Save(productSKU).Error
+		} else {
+			err = tx.Save(productSKU).Error
+		}
+		if err != nil {
+			return err
+		}
+		return RecomputeProductStocksForSKUs(tx, []uuid.UUID{productSKU.ID}, productSKU.ProductID)
+	})
 }
 
 func (r *productSKURepository) Delete(ctx context.Context, id uuid.UUID) error {
-	return r.WithContext(ctx).Where("id = ?", id).Delete(&gormdb.ProductSKU{}).Error
+	return r.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var sku gormdb.ProductSKU
+		if err := tx.Where("id = ?", id).First(&sku).Error; err != nil {
+			return err
+		}
+		if err := tx.Delete(&sku).Error; err != nil {
+			return err
+		}
+		return RecomputeProductStocksForSKUs(tx, []uuid.UUID{id}, sku.ProductID)
+	})
+}
+
+func RecomputeProductStocksForSKUs(tx *gorm.DB, skuIDs []uuid.UUID, productIDs ...uuid.UUID) error {
+	targets := make(map[uuid.UUID]bool, len(productIDs))
+	for _, id := range productIDs {
+		if id != uuid.Nil {
+			targets[id] = true
+		}
+	}
+	if len(skuIDs) > 0 {
+		var dependent []uuid.UUID
+		if err := tx.Raw(`
+			SELECT DISTINCT output.product_id
+			FROM product_sku_recipe_items recipe
+			JOIN product_skus output ON output.id = recipe.output_sku_id AND output.store_id = recipe.store_id
+			WHERE recipe.ingredient_sku_id IN ?`, skuIDs).Scan(&dependent).Error; err != nil {
+			return err
+		}
+		for _, id := range dependent {
+			targets[id] = true
+		}
+	}
+	ordered := make([]uuid.UUID, 0, len(targets))
+	for id := range targets {
+		ordered = append(ordered, id)
+	}
+	sort.Slice(ordered, func(i, j int) bool { return ordered[i].String() < ordered[j].String() })
+	for _, id := range ordered {
+		if err := RecomputeProductStock(tx, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// RecomputeProductStock keeps a product aggregate aligned with its direct and
+// recipe-tracked SKU quantities inside the caller's transaction.
+func RecomputeProductStock(tx *gorm.DB, productID uuid.UUID) error {
+	var product gormdb.Product
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id = ?", productID).First(&product).Error; err != nil {
+		return err
+	}
+	var total int64
+	err := tx.Raw(`
+		SELECT COALESCE(SUM(CASE WHEN output.stock_tracking_mode = 'RECIPE' THEN
+			COALESCE((
+				SELECT MIN(ingredient.stock / recipe.quantity)
+				FROM product_sku_recipe_items recipe
+				JOIN product_skus ingredient
+				  ON ingredient.id = recipe.ingredient_sku_id AND ingredient.store_id = recipe.store_id
+				WHERE recipe.output_sku_id = output.id AND recipe.store_id = output.store_id
+			), 0)
+			ELSE output.stock END), 0)
+		FROM product_skus output
+		WHERE output.product_id = ?`, productID).Scan(&total).Error
+	if err != nil {
+		return err
+	}
+	return tx.Model(&gormdb.Product{}).Where("id = ?", productID).Update("stock", total).Error
 }
 
 // CountByProductIDs counts SKUs for multiple product IDs in a single query

@@ -27,6 +27,9 @@ const (
 	ProductServiceSKUService_ListAllProductSKUs_FullMethodName     = "/productsku.v1.ProductServiceSKUService/ListAllProductSKUs"
 	ProductServiceSKUService_UpdateProductSKU_FullMethodName       = "/productsku.v1.ProductServiceSKUService/UpdateProductSKU"
 	ProductServiceSKUService_DeleteProductSKU_FullMethodName       = "/productsku.v1.ProductServiceSKUService/DeleteProductSKU"
+	ProductServiceSKUService_GetRecipe_FullMethodName              = "/productsku.v1.ProductServiceSKUService/GetRecipe"
+	ProductServiceSKUService_ReplaceRecipe_FullMethodName          = "/productsku.v1.ProductServiceSKUService/ReplaceRecipe"
+	ProductServiceSKUService_DeleteRecipe_FullMethodName           = "/productsku.v1.ProductServiceSKUService/DeleteRecipe"
 )
 
 // ProductServiceSKUServiceClient is the client API for ProductServiceSKUService service.
@@ -43,6 +46,9 @@ type ProductServiceSKUServiceClient interface {
 	ListAllProductSKUs(ctx context.Context, in *ListProductSKUsRequest, opts ...grpc.CallOption) (*ListProductSKUsResponse, error)
 	UpdateProductSKU(ctx context.Context, in *UpdateProductSKURequest, opts ...grpc.CallOption) (*ProductSKUResponse, error)
 	DeleteProductSKU(ctx context.Context, in *DeleteProductSKURequest, opts ...grpc.CallOption) (*DeleteProductSKUResponse, error)
+	GetRecipe(ctx context.Context, in *GetRecipeRequest, opts ...grpc.CallOption) (*RecipeResponse, error)
+	ReplaceRecipe(ctx context.Context, in *ReplaceRecipeRequest, opts ...grpc.CallOption) (*RecipeResponse, error)
+	DeleteRecipe(ctx context.Context, in *DeleteRecipeRequest, opts ...grpc.CallOption) (*RecipeResponse, error)
 }
 
 type productServiceSKUServiceClient struct {
@@ -133,6 +139,36 @@ func (c *productServiceSKUServiceClient) DeleteProductSKU(ctx context.Context, i
 	return out, nil
 }
 
+func (c *productServiceSKUServiceClient) GetRecipe(ctx context.Context, in *GetRecipeRequest, opts ...grpc.CallOption) (*RecipeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecipeResponse)
+	err := c.cc.Invoke(ctx, ProductServiceSKUService_GetRecipe_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *productServiceSKUServiceClient) ReplaceRecipe(ctx context.Context, in *ReplaceRecipeRequest, opts ...grpc.CallOption) (*RecipeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecipeResponse)
+	err := c.cc.Invoke(ctx, ProductServiceSKUService_ReplaceRecipe_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *productServiceSKUServiceClient) DeleteRecipe(ctx context.Context, in *DeleteRecipeRequest, opts ...grpc.CallOption) (*RecipeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecipeResponse)
+	err := c.cc.Invoke(ctx, ProductServiceSKUService_DeleteRecipe_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ProductServiceSKUServiceServer is the server API for ProductServiceSKUService service.
 // All implementations must embed UnimplementedProductServiceSKUServiceServer
 // for forward compatibility.
@@ -147,6 +183,9 @@ type ProductServiceSKUServiceServer interface {
 	ListAllProductSKUs(context.Context, *ListProductSKUsRequest) (*ListProductSKUsResponse, error)
 	UpdateProductSKU(context.Context, *UpdateProductSKURequest) (*ProductSKUResponse, error)
 	DeleteProductSKU(context.Context, *DeleteProductSKURequest) (*DeleteProductSKUResponse, error)
+	GetRecipe(context.Context, *GetRecipeRequest) (*RecipeResponse, error)
+	ReplaceRecipe(context.Context, *ReplaceRecipeRequest) (*RecipeResponse, error)
+	DeleteRecipe(context.Context, *DeleteRecipeRequest) (*RecipeResponse, error)
 	mustEmbedUnimplementedProductServiceSKUServiceServer()
 }
 
@@ -180,6 +219,15 @@ func (UnimplementedProductServiceSKUServiceServer) UpdateProductSKU(context.Cont
 }
 func (UnimplementedProductServiceSKUServiceServer) DeleteProductSKU(context.Context, *DeleteProductSKURequest) (*DeleteProductSKUResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteProductSKU not implemented")
+}
+func (UnimplementedProductServiceSKUServiceServer) GetRecipe(context.Context, *GetRecipeRequest) (*RecipeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetRecipe not implemented")
+}
+func (UnimplementedProductServiceSKUServiceServer) ReplaceRecipe(context.Context, *ReplaceRecipeRequest) (*RecipeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReplaceRecipe not implemented")
+}
+func (UnimplementedProductServiceSKUServiceServer) DeleteRecipe(context.Context, *DeleteRecipeRequest) (*RecipeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteRecipe not implemented")
 }
 func (UnimplementedProductServiceSKUServiceServer) mustEmbedUnimplementedProductServiceSKUServiceServer() {
 }
@@ -347,6 +395,60 @@ func _ProductServiceSKUService_DeleteProductSKU_Handler(srv interface{}, ctx con
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ProductServiceSKUService_GetRecipe_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetRecipeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProductServiceSKUServiceServer).GetRecipe(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProductServiceSKUService_GetRecipe_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProductServiceSKUServiceServer).GetRecipe(ctx, req.(*GetRecipeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProductServiceSKUService_ReplaceRecipe_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReplaceRecipeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProductServiceSKUServiceServer).ReplaceRecipe(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProductServiceSKUService_ReplaceRecipe_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProductServiceSKUServiceServer).ReplaceRecipe(ctx, req.(*ReplaceRecipeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProductServiceSKUService_DeleteRecipe_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteRecipeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProductServiceSKUServiceServer).DeleteRecipe(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProductServiceSKUService_DeleteRecipe_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProductServiceSKUServiceServer).DeleteRecipe(ctx, req.(*DeleteRecipeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ProductServiceSKUService_ServiceDesc is the grpc.ServiceDesc for ProductServiceSKUService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -385,6 +487,18 @@ var ProductServiceSKUService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteProductSKU",
 			Handler:    _ProductServiceSKUService_DeleteProductSKU_Handler,
+		},
+		{
+			MethodName: "GetRecipe",
+			Handler:    _ProductServiceSKUService_GetRecipe_Handler,
+		},
+		{
+			MethodName: "ReplaceRecipe",
+			Handler:    _ProductServiceSKUService_ReplaceRecipe_Handler,
+		},
+		{
+			MethodName: "DeleteRecipe",
+			Handler:    _ProductServiceSKUService_DeleteRecipe_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

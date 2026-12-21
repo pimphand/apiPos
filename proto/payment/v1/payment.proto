@@ -36,7 +36,8 @@ service PaymentService {
     };
   }
 
-  // DeletePayment deletes a payment
+  // DeletePayment is retained for compatibility, but payment records cannot be permanently deleted.
+  // Use the sale cancellation or refund flow instead.
   rpc DeletePayment(DeletePaymentRequest) returns (DeletePaymentResponse) {
     option (google.api.http) = {
       delete: "/api/v1/payments/{id}"

@@ -26,31 +26,32 @@ const (
 
 // ProductSKU represents a product variant/SKU item
 type ProductSKU struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	ProductId     string                 `protobuf:"bytes,2,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
-	Sku           string                 `protobuf:"bytes,3,opt,name=sku,proto3" json:"sku,omitempty"`
-	Barcode       string                 `protobuf:"bytes,4,opt,name=barcode,proto3" json:"barcode,omitempty"`
-	Variant       string                 `protobuf:"bytes,5,opt,name=variant,proto3" json:"variant,omitempty"`
-	Color         string                 `protobuf:"bytes,6,opt,name=color,proto3" json:"color,omitempty"`
-	Size          string                 `protobuf:"bytes,7,opt,name=size,proto3" json:"size,omitempty"`
-	Unit          string                 `protobuf:"bytes,8,opt,name=unit,proto3" json:"unit,omitempty"`
-	CostPrice     float64                `protobuf:"fixed64,9,opt,name=cost_price,json=costPrice,proto3" json:"cost_price,omitempty"`
-	SellingPrice  float64                `protobuf:"fixed64,10,opt,name=selling_price,json=sellingPrice,proto3" json:"selling_price,omitempty"`
-	Stock         int32                  `protobuf:"varint,11,opt,name=stock,proto3" json:"stock,omitempty"`
-	MinimumStock  int32                  `protobuf:"varint,12,opt,name=minimum_stock,json=minimumStock,proto3" json:"minimum_stock,omitempty"`
-	Weight        float64                `protobuf:"fixed64,13,opt,name=weight,proto3" json:"weight,omitempty"`
-	Volume        float64                `protobuf:"fixed64,14,opt,name=volume,proto3" json:"volume,omitempty"`
-	ExpiryDate    *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=expiry_date,json=expiryDate,proto3" json:"expiry_date,omitempty"`
-	BatchNumber   string                 `protobuf:"bytes,16,opt,name=batch_number,json=batchNumber,proto3" json:"batch_number,omitempty"`
-	Location      string                 `protobuf:"bytes,17,opt,name=location,proto3" json:"location,omitempty"`
-	ImageUrl      string                 `protobuf:"bytes,18,opt,name=image_url,json=imageUrl,proto3" json:"image_url,omitempty"`
-	IsActive      bool                   `protobuf:"varint,19,opt,name=is_active,json=isActive,proto3" json:"is_active,omitempty"`
-	Metadata      map[string]string      `protobuf:"bytes,20,rep,name=metadata,proto3" json:"metadata,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,21,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,22,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Id                string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ProductId         string                 `protobuf:"bytes,2,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	Sku               string                 `protobuf:"bytes,3,opt,name=sku,proto3" json:"sku,omitempty"`
+	Barcode           string                 `protobuf:"bytes,4,opt,name=barcode,proto3" json:"barcode,omitempty"`
+	Variant           string                 `protobuf:"bytes,5,opt,name=variant,proto3" json:"variant,omitempty"`
+	Color             string                 `protobuf:"bytes,6,opt,name=color,proto3" json:"color,omitempty"`
+	Size              string                 `protobuf:"bytes,7,opt,name=size,proto3" json:"size,omitempty"`
+	Unit              string                 `protobuf:"bytes,8,opt,name=unit,proto3" json:"unit,omitempty"`
+	CostPrice         float64                `protobuf:"fixed64,9,opt,name=cost_price,json=costPrice,proto3" json:"cost_price,omitempty"`
+	SellingPrice      float64                `protobuf:"fixed64,10,opt,name=selling_price,json=sellingPrice,proto3" json:"selling_price,omitempty"`
+	Stock             int32                  `protobuf:"varint,11,opt,name=stock,proto3" json:"stock,omitempty"`
+	MinimumStock      int32                  `protobuf:"varint,12,opt,name=minimum_stock,json=minimumStock,proto3" json:"minimum_stock,omitempty"`
+	Weight            float64                `protobuf:"fixed64,13,opt,name=weight,proto3" json:"weight,omitempty"`
+	Volume            float64                `protobuf:"fixed64,14,opt,name=volume,proto3" json:"volume,omitempty"`
+	ExpiryDate        *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=expiry_date,json=expiryDate,proto3" json:"expiry_date,omitempty"`
+	BatchNumber       string                 `protobuf:"bytes,16,opt,name=batch_number,json=batchNumber,proto3" json:"batch_number,omitempty"`
+	Location          string                 `protobuf:"bytes,17,opt,name=location,proto3" json:"location,omitempty"`
+	ImageUrl          string                 `protobuf:"bytes,18,opt,name=image_url,json=imageUrl,proto3" json:"image_url,omitempty"`
+	IsActive          bool                   `protobuf:"varint,19,opt,name=is_active,json=isActive,proto3" json:"is_active,omitempty"`
+	Metadata          map[string]string      `protobuf:"bytes,20,rep,name=metadata,proto3" json:"metadata,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	CreatedAt         *timestamppb.Timestamp `protobuf:"bytes,21,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt         *timestamppb.Timestamp `protobuf:"bytes,22,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	StockTrackingMode string                 `protobuf:"bytes,23,opt,name=stock_tracking_mode,json=stockTrackingMode,proto3" json:"stock_tracking_mode,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ProductSKU) Reset() {
@@ -235,6 +236,13 @@ func (x *ProductSKU) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *ProductSKU) GetStockTrackingMode() string {
+	if x != nil {
+		return x.StockTrackingMode
+	}
+	return ""
 }
 
 // CreateProductSKURequest is the request for creating a product SKU
@@ -1073,11 +1081,355 @@ func (x *ProductSKUResponse) GetProductSku() *ProductSKU {
 	return nil
 }
 
+type GetRecipeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SkuId         string                 `protobuf:"bytes,1,opt,name=sku_id,json=skuId,proto3" json:"sku_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetRecipeRequest) Reset() {
+	*x = GetRecipeRequest{}
+	mi := &file_productsku_v1_product_sku_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRecipeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRecipeRequest) ProtoMessage() {}
+
+func (x *GetRecipeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_productsku_v1_product_sku_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRecipeRequest.ProtoReflect.Descriptor instead.
+func (*GetRecipeRequest) Descriptor() ([]byte, []int) {
+	return file_productsku_v1_product_sku_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *GetRecipeRequest) GetSkuId() string {
+	if x != nil {
+		return x.SkuId
+	}
+	return ""
+}
+
+type DeleteRecipeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SkuId         string                 `protobuf:"bytes,1,opt,name=sku_id,json=skuId,proto3" json:"sku_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteRecipeRequest) Reset() {
+	*x = DeleteRecipeRequest{}
+	mi := &file_productsku_v1_product_sku_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteRecipeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteRecipeRequest) ProtoMessage() {}
+
+func (x *DeleteRecipeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_productsku_v1_product_sku_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteRecipeRequest.ProtoReflect.Descriptor instead.
+func (*DeleteRecipeRequest) Descriptor() ([]byte, []int) {
+	return file_productsku_v1_product_sku_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *DeleteRecipeRequest) GetSkuId() string {
+	if x != nil {
+		return x.SkuId
+	}
+	return ""
+}
+
+type ReplaceRecipeRequest struct {
+	state         protoimpl.MessageState   `protogen:"open.v1"`
+	SkuId         string                   `protobuf:"bytes,1,opt,name=sku_id,json=skuId,proto3" json:"sku_id,omitempty"`
+	Ingredients   []*RecipeIngredientInput `protobuf:"bytes,2,rep,name=ingredients,proto3" json:"ingredients,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReplaceRecipeRequest) Reset() {
+	*x = ReplaceRecipeRequest{}
+	mi := &file_productsku_v1_product_sku_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReplaceRecipeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReplaceRecipeRequest) ProtoMessage() {}
+
+func (x *ReplaceRecipeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_productsku_v1_product_sku_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReplaceRecipeRequest.ProtoReflect.Descriptor instead.
+func (*ReplaceRecipeRequest) Descriptor() ([]byte, []int) {
+	return file_productsku_v1_product_sku_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ReplaceRecipeRequest) GetSkuId() string {
+	if x != nil {
+		return x.SkuId
+	}
+	return ""
+}
+
+func (x *ReplaceRecipeRequest) GetIngredients() []*RecipeIngredientInput {
+	if x != nil {
+		return x.Ingredients
+	}
+	return nil
+}
+
+type RecipeIngredientInput struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	IngredientSkuId string                 `protobuf:"bytes,1,opt,name=ingredient_sku_id,json=ingredientSkuId,proto3" json:"ingredient_sku_id,omitempty"`
+	Quantity        int32                  `protobuf:"varint,2,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *RecipeIngredientInput) Reset() {
+	*x = RecipeIngredientInput{}
+	mi := &file_productsku_v1_product_sku_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecipeIngredientInput) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecipeIngredientInput) ProtoMessage() {}
+
+func (x *RecipeIngredientInput) ProtoReflect() protoreflect.Message {
+	mi := &file_productsku_v1_product_sku_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecipeIngredientInput.ProtoReflect.Descriptor instead.
+func (*RecipeIngredientInput) Descriptor() ([]byte, []int) {
+	return file_productsku_v1_product_sku_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *RecipeIngredientInput) GetIngredientSkuId() string {
+	if x != nil {
+		return x.IngredientSkuId
+	}
+	return ""
+}
+
+func (x *RecipeIngredientInput) GetQuantity() int32 {
+	if x != nil {
+		return x.Quantity
+	}
+	return 0
+}
+
+type RecipeResponse struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	SkuId          string                 `protobuf:"bytes,1,opt,name=sku_id,json=skuId,proto3" json:"sku_id,omitempty"`
+	Ingredients    []*RecipeIngredient    `protobuf:"bytes,2,rep,name=ingredients,proto3" json:"ingredients,omitempty"`
+	AvailableStock int32                  `protobuf:"varint,3,opt,name=available_stock,json=availableStock,proto3" json:"available_stock,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *RecipeResponse) Reset() {
+	*x = RecipeResponse{}
+	mi := &file_productsku_v1_product_sku_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecipeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecipeResponse) ProtoMessage() {}
+
+func (x *RecipeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_productsku_v1_product_sku_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecipeResponse.ProtoReflect.Descriptor instead.
+func (*RecipeResponse) Descriptor() ([]byte, []int) {
+	return file_productsku_v1_product_sku_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *RecipeResponse) GetSkuId() string {
+	if x != nil {
+		return x.SkuId
+	}
+	return ""
+}
+
+func (x *RecipeResponse) GetIngredients() []*RecipeIngredient {
+	if x != nil {
+		return x.Ingredients
+	}
+	return nil
+}
+
+func (x *RecipeResponse) GetAvailableStock() int32 {
+	if x != nil {
+		return x.AvailableStock
+	}
+	return 0
+}
+
+type RecipeIngredient struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	IngredientSkuId string                 `protobuf:"bytes,1,opt,name=ingredient_sku_id,json=ingredientSkuId,proto3" json:"ingredient_sku_id,omitempty"`
+	ProductName     string                 `protobuf:"bytes,2,opt,name=product_name,json=productName,proto3" json:"product_name,omitempty"`
+	Sku             string                 `protobuf:"bytes,3,opt,name=sku,proto3" json:"sku,omitempty"`
+	Variant         string                 `protobuf:"bytes,4,opt,name=variant,proto3" json:"variant,omitempty"`
+	Unit            string                 `protobuf:"bytes,5,opt,name=unit,proto3" json:"unit,omitempty"`
+	Quantity        int32                  `protobuf:"varint,6,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	Stock           int32                  `protobuf:"varint,7,opt,name=stock,proto3" json:"stock,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *RecipeIngredient) Reset() {
+	*x = RecipeIngredient{}
+	mi := &file_productsku_v1_product_sku_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecipeIngredient) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecipeIngredient) ProtoMessage() {}
+
+func (x *RecipeIngredient) ProtoReflect() protoreflect.Message {
+	mi := &file_productsku_v1_product_sku_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecipeIngredient.ProtoReflect.Descriptor instead.
+func (*RecipeIngredient) Descriptor() ([]byte, []int) {
+	return file_productsku_v1_product_sku_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *RecipeIngredient) GetIngredientSkuId() string {
+	if x != nil {
+		return x.IngredientSkuId
+	}
+	return ""
+}
+
+func (x *RecipeIngredient) GetProductName() string {
+	if x != nil {
+		return x.ProductName
+	}
+	return ""
+}
+
+func (x *RecipeIngredient) GetSku() string {
+	if x != nil {
+		return x.Sku
+	}
+	return ""
+}
+
+func (x *RecipeIngredient) GetVariant() string {
+	if x != nil {
+		return x.Variant
+	}
+	return ""
+}
+
+func (x *RecipeIngredient) GetUnit() string {
+	if x != nil {
+		return x.Unit
+	}
+	return ""
+}
+
+func (x *RecipeIngredient) GetQuantity() int32 {
+	if x != nil {
+		return x.Quantity
+	}
+	return 0
+}
+
+func (x *RecipeIngredient) GetStock() int32 {
+	if x != nil {
+		return x.Stock
+	}
+	return 0
+}
+
 var File_productsku_v1_product_sku_proto protoreflect.FileDescriptor
 
 const file_productsku_v1_product_sku_proto_rawDesc = "" +
 	"\n" +
-	"\x1fproductsku/v1/product_sku.proto\x12\rproductsku.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a google/protobuf/field_mask.proto\x1a\x1cgoogle/api/annotations.proto\"\x9c\x06\n" +
+	"\x1fproductsku/v1/product_sku.proto\x12\rproductsku.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a google/protobuf/field_mask.proto\x1a\x1cgoogle/api/annotations.proto\"\xcc\x06\n" +
 	"\n" +
 	"ProductSKU\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
@@ -1107,7 +1459,8 @@ const file_productsku_v1_product_sku_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x15 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x1a;\n" +
+	"updated_at\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12.\n" +
+	"\x13stock_tracking_mode\x18\x17 \x01(\tR\x11stockTrackingMode\x1a;\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x94\x05\n" +
@@ -1195,7 +1548,29 @@ const file_productsku_v1_product_sku_proto_rawDesc = "" +
 	"\amessage\x18\x02 \x01(\tR\amessage\"P\n" +
 	"\x12ProductSKUResponse\x12:\n" +
 	"\vproduct_sku\x18\x01 \x01(\v2\x19.productsku.v1.ProductSKUR\n" +
-	"productSku2\xf7\b\n" +
+	"productSku\")\n" +
+	"\x10GetRecipeRequest\x12\x15\n" +
+	"\x06sku_id\x18\x01 \x01(\tR\x05skuId\",\n" +
+	"\x13DeleteRecipeRequest\x12\x15\n" +
+	"\x06sku_id\x18\x01 \x01(\tR\x05skuId\"u\n" +
+	"\x14ReplaceRecipeRequest\x12\x15\n" +
+	"\x06sku_id\x18\x01 \x01(\tR\x05skuId\x12F\n" +
+	"\vingredients\x18\x02 \x03(\v2$.productsku.v1.RecipeIngredientInputR\vingredients\"_\n" +
+	"\x15RecipeIngredientInput\x12*\n" +
+	"\x11ingredient_sku_id\x18\x01 \x01(\tR\x0fingredientSkuId\x12\x1a\n" +
+	"\bquantity\x18\x02 \x01(\x05R\bquantity\"\x93\x01\n" +
+	"\x0eRecipeResponse\x12\x15\n" +
+	"\x06sku_id\x18\x01 \x01(\tR\x05skuId\x12A\n" +
+	"\vingredients\x18\x02 \x03(\v2\x1f.productsku.v1.RecipeIngredientR\vingredients\x12'\n" +
+	"\x0favailable_stock\x18\x03 \x01(\x05R\x0eavailableStock\"\xd3\x01\n" +
+	"\x10RecipeIngredient\x12*\n" +
+	"\x11ingredient_sku_id\x18\x01 \x01(\tR\x0fingredientSkuId\x12!\n" +
+	"\fproduct_name\x18\x02 \x01(\tR\vproductName\x12\x10\n" +
+	"\x03sku\x18\x03 \x01(\tR\x03sku\x12\x18\n" +
+	"\avariant\x18\x04 \x01(\tR\avariant\x12\x12\n" +
+	"\x04unit\x18\x05 \x01(\tR\x04unit\x12\x1a\n" +
+	"\bquantity\x18\x06 \x01(\x05R\bquantity\x12\x14\n" +
+	"\x05stock\x18\a \x01(\x05R\x05stock2\xfa\v\n" +
 	"\x18ProductServiceSKUService\x12\x8c\x01\n" +
 	"\x10CreateProductSKU\x12&.productsku.v1.CreateProductSKURequest\x1a!.productsku.v1.ProductSKUResponse\"-\x82\xd3\xe4\x93\x02':\x01*\"\"/api/v1/products/{product_id}/skus\x12z\n" +
 	"\rGetProductSKU\x12#.productsku.v1.GetProductSKURequest\x1a!.productsku.v1.ProductSKUResponse\"!\x82\xd3\xe4\x93\x02\x1b\x12\x19/api/v1/product-skus/{id}\x12\x99\x01\n" +
@@ -1204,7 +1579,10 @@ const file_productsku_v1_product_sku_proto_rawDesc = "" +
 	"\x0fListProductSKUs\x12%.productsku.v1.ListProductSKUsRequest\x1a&.productsku.v1.ListProductSKUsResponse\"*\x82\xd3\xe4\x93\x02$\x12\"/api/v1/products/{product_id}/skus\x12\x81\x01\n" +
 	"\x12ListAllProductSKUs\x12%.productsku.v1.ListProductSKUsRequest\x1a&.productsku.v1.ListProductSKUsResponse\"\x1c\x82\xd3\xe4\x93\x02\x16\x12\x14/api/v1/product-skus\x12\x83\x01\n" +
 	"\x10UpdateProductSKU\x12&.productsku.v1.UpdateProductSKURequest\x1a!.productsku.v1.ProductSKUResponse\"$\x82\xd3\xe4\x93\x02\x1e:\x01*\x1a\x19/api/v1/product-skus/{id}\x12\x86\x01\n" +
-	"\x10DeleteProductSKU\x12&.productsku.v1.DeleteProductSKURequest\x1a'.productsku.v1.DeleteProductSKUResponse\"!\x82\xd3\xe4\x93\x02\x1b*\x19/api/v1/product-skus/{id}B'Z%apiPos/gen/productsku/v1;productskuv1b\x06proto3"
+	"\x10DeleteProductSKU\x12&.productsku.v1.DeleteProductSKURequest\x1a'.productsku.v1.DeleteProductSKUResponse\"!\x82\xd3\xe4\x93\x02\x1b*\x19/api/v1/product-skus/{id}\x12y\n" +
+	"\tGetRecipe\x12\x1f.productsku.v1.GetRecipeRequest\x1a\x1d.productsku.v1.RecipeResponse\",\x82\xd3\xe4\x93\x02&\x12$/api/v1/product-skus/{sku_id}/recipe\x12\x84\x01\n" +
+	"\rReplaceRecipe\x12#.productsku.v1.ReplaceRecipeRequest\x1a\x1d.productsku.v1.RecipeResponse\"/\x82\xd3\xe4\x93\x02):\x01*\x1a$/api/v1/product-skus/{sku_id}/recipe\x12\x7f\n" +
+	"\fDeleteRecipe\x12\".productsku.v1.DeleteRecipeRequest\x1a\x1d.productsku.v1.RecipeResponse\",\x82\xd3\xe4\x93\x02&*$/api/v1/product-skus/{sku_id}/recipeB'Z%apiPos/gen/productsku/v1;productskuv1b\x06proto3"
 
 var (
 	file_productsku_v1_product_sku_proto_rawDescOnce sync.Once
@@ -1218,7 +1596,7 @@ func file_productsku_v1_product_sku_proto_rawDescGZIP() []byte {
 	return file_productsku_v1_product_sku_proto_rawDescData
 }
 
-var file_productsku_v1_product_sku_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_productsku_v1_product_sku_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_productsku_v1_product_sku_proto_goTypes = []any{
 	(*ProductSKU)(nil),                    // 0: productsku.v1.ProductSKU
 	(*CreateProductSKURequest)(nil),       // 1: productsku.v1.CreateProductSKURequest
@@ -1231,43 +1609,57 @@ var file_productsku_v1_product_sku_proto_goTypes = []any{
 	(*DeleteProductSKURequest)(nil),       // 8: productsku.v1.DeleteProductSKURequest
 	(*DeleteProductSKUResponse)(nil),      // 9: productsku.v1.DeleteProductSKUResponse
 	(*ProductSKUResponse)(nil),            // 10: productsku.v1.ProductSKUResponse
-	nil,                                   // 11: productsku.v1.ProductSKU.MetadataEntry
-	nil,                                   // 12: productsku.v1.CreateProductSKURequest.MetadataEntry
-	nil,                                   // 13: productsku.v1.UpdateProductSKURequest.MetadataEntry
-	(*timestamppb.Timestamp)(nil),         // 14: google.protobuf.Timestamp
-	(*fieldmaskpb.FieldMask)(nil),         // 15: google.protobuf.FieldMask
+	(*GetRecipeRequest)(nil),              // 11: productsku.v1.GetRecipeRequest
+	(*DeleteRecipeRequest)(nil),           // 12: productsku.v1.DeleteRecipeRequest
+	(*ReplaceRecipeRequest)(nil),          // 13: productsku.v1.ReplaceRecipeRequest
+	(*RecipeIngredientInput)(nil),         // 14: productsku.v1.RecipeIngredientInput
+	(*RecipeResponse)(nil),                // 15: productsku.v1.RecipeResponse
+	(*RecipeIngredient)(nil),              // 16: productsku.v1.RecipeIngredient
+	nil,                                   // 17: productsku.v1.ProductSKU.MetadataEntry
+	nil,                                   // 18: productsku.v1.CreateProductSKURequest.MetadataEntry
+	nil,                                   // 19: productsku.v1.UpdateProductSKURequest.MetadataEntry
+	(*timestamppb.Timestamp)(nil),         // 20: google.protobuf.Timestamp
+	(*fieldmaskpb.FieldMask)(nil),         // 21: google.protobuf.FieldMask
 }
 var file_productsku_v1_product_sku_proto_depIdxs = []int32{
-	14, // 0: productsku.v1.ProductSKU.expiry_date:type_name -> google.protobuf.Timestamp
-	11, // 1: productsku.v1.ProductSKU.metadata:type_name -> productsku.v1.ProductSKU.MetadataEntry
-	14, // 2: productsku.v1.ProductSKU.created_at:type_name -> google.protobuf.Timestamp
-	14, // 3: productsku.v1.ProductSKU.updated_at:type_name -> google.protobuf.Timestamp
-	12, // 4: productsku.v1.CreateProductSKURequest.metadata:type_name -> productsku.v1.CreateProductSKURequest.MetadataEntry
+	20, // 0: productsku.v1.ProductSKU.expiry_date:type_name -> google.protobuf.Timestamp
+	17, // 1: productsku.v1.ProductSKU.metadata:type_name -> productsku.v1.ProductSKU.MetadataEntry
+	20, // 2: productsku.v1.ProductSKU.created_at:type_name -> google.protobuf.Timestamp
+	20, // 3: productsku.v1.ProductSKU.updated_at:type_name -> google.protobuf.Timestamp
+	18, // 4: productsku.v1.CreateProductSKURequest.metadata:type_name -> productsku.v1.CreateProductSKURequest.MetadataEntry
 	0,  // 5: productsku.v1.ListProductSKUsResponse.product_skus:type_name -> productsku.v1.ProductSKU
-	15, // 6: productsku.v1.UpdateProductSKURequest.update_mask:type_name -> google.protobuf.FieldMask
-	13, // 7: productsku.v1.UpdateProductSKURequest.metadata:type_name -> productsku.v1.UpdateProductSKURequest.MetadataEntry
+	21, // 6: productsku.v1.UpdateProductSKURequest.update_mask:type_name -> google.protobuf.FieldMask
+	19, // 7: productsku.v1.UpdateProductSKURequest.metadata:type_name -> productsku.v1.UpdateProductSKURequest.MetadataEntry
 	0,  // 8: productsku.v1.ProductSKUResponse.product_sku:type_name -> productsku.v1.ProductSKU
-	1,  // 9: productsku.v1.ProductServiceSKUService.CreateProductSKU:input_type -> productsku.v1.CreateProductSKURequest
-	2,  // 10: productsku.v1.ProductServiceSKUService.GetProductSKU:input_type -> productsku.v1.GetProductSKURequest
-	3,  // 11: productsku.v1.ProductServiceSKUService.GetProductSKUByBarcode:input_type -> productsku.v1.GetProductSKUByBarcodeRequest
-	4,  // 12: productsku.v1.ProductServiceSKUService.GetProductSKUBySKUCode:input_type -> productsku.v1.GetProductSKUBySKUCodeRequest
-	5,  // 13: productsku.v1.ProductServiceSKUService.ListProductSKUs:input_type -> productsku.v1.ListProductSKUsRequest
-	5,  // 14: productsku.v1.ProductServiceSKUService.ListAllProductSKUs:input_type -> productsku.v1.ListProductSKUsRequest
-	7,  // 15: productsku.v1.ProductServiceSKUService.UpdateProductSKU:input_type -> productsku.v1.UpdateProductSKURequest
-	8,  // 16: productsku.v1.ProductServiceSKUService.DeleteProductSKU:input_type -> productsku.v1.DeleteProductSKURequest
-	10, // 17: productsku.v1.ProductServiceSKUService.CreateProductSKU:output_type -> productsku.v1.ProductSKUResponse
-	10, // 18: productsku.v1.ProductServiceSKUService.GetProductSKU:output_type -> productsku.v1.ProductSKUResponse
-	10, // 19: productsku.v1.ProductServiceSKUService.GetProductSKUByBarcode:output_type -> productsku.v1.ProductSKUResponse
-	10, // 20: productsku.v1.ProductServiceSKUService.GetProductSKUBySKUCode:output_type -> productsku.v1.ProductSKUResponse
-	6,  // 21: productsku.v1.ProductServiceSKUService.ListProductSKUs:output_type -> productsku.v1.ListProductSKUsResponse
-	6,  // 22: productsku.v1.ProductServiceSKUService.ListAllProductSKUs:output_type -> productsku.v1.ListProductSKUsResponse
-	10, // 23: productsku.v1.ProductServiceSKUService.UpdateProductSKU:output_type -> productsku.v1.ProductSKUResponse
-	9,  // 24: productsku.v1.ProductServiceSKUService.DeleteProductSKU:output_type -> productsku.v1.DeleteProductSKUResponse
-	17, // [17:25] is the sub-list for method output_type
-	9,  // [9:17] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	14, // 9: productsku.v1.ReplaceRecipeRequest.ingredients:type_name -> productsku.v1.RecipeIngredientInput
+	16, // 10: productsku.v1.RecipeResponse.ingredients:type_name -> productsku.v1.RecipeIngredient
+	1,  // 11: productsku.v1.ProductServiceSKUService.CreateProductSKU:input_type -> productsku.v1.CreateProductSKURequest
+	2,  // 12: productsku.v1.ProductServiceSKUService.GetProductSKU:input_type -> productsku.v1.GetProductSKURequest
+	3,  // 13: productsku.v1.ProductServiceSKUService.GetProductSKUByBarcode:input_type -> productsku.v1.GetProductSKUByBarcodeRequest
+	4,  // 14: productsku.v1.ProductServiceSKUService.GetProductSKUBySKUCode:input_type -> productsku.v1.GetProductSKUBySKUCodeRequest
+	5,  // 15: productsku.v1.ProductServiceSKUService.ListProductSKUs:input_type -> productsku.v1.ListProductSKUsRequest
+	5,  // 16: productsku.v1.ProductServiceSKUService.ListAllProductSKUs:input_type -> productsku.v1.ListProductSKUsRequest
+	7,  // 17: productsku.v1.ProductServiceSKUService.UpdateProductSKU:input_type -> productsku.v1.UpdateProductSKURequest
+	8,  // 18: productsku.v1.ProductServiceSKUService.DeleteProductSKU:input_type -> productsku.v1.DeleteProductSKURequest
+	11, // 19: productsku.v1.ProductServiceSKUService.GetRecipe:input_type -> productsku.v1.GetRecipeRequest
+	13, // 20: productsku.v1.ProductServiceSKUService.ReplaceRecipe:input_type -> productsku.v1.ReplaceRecipeRequest
+	12, // 21: productsku.v1.ProductServiceSKUService.DeleteRecipe:input_type -> productsku.v1.DeleteRecipeRequest
+	10, // 22: productsku.v1.ProductServiceSKUService.CreateProductSKU:output_type -> productsku.v1.ProductSKUResponse
+	10, // 23: productsku.v1.ProductServiceSKUService.GetProductSKU:output_type -> productsku.v1.ProductSKUResponse
+	10, // 24: productsku.v1.ProductServiceSKUService.GetProductSKUByBarcode:output_type -> productsku.v1.ProductSKUResponse
+	10, // 25: productsku.v1.ProductServiceSKUService.GetProductSKUBySKUCode:output_type -> productsku.v1.ProductSKUResponse
+	6,  // 26: productsku.v1.ProductServiceSKUService.ListProductSKUs:output_type -> productsku.v1.ListProductSKUsResponse
+	6,  // 27: productsku.v1.ProductServiceSKUService.ListAllProductSKUs:output_type -> productsku.v1.ListProductSKUsResponse
+	10, // 28: productsku.v1.ProductServiceSKUService.UpdateProductSKU:output_type -> productsku.v1.ProductSKUResponse
+	9,  // 29: productsku.v1.ProductServiceSKUService.DeleteProductSKU:output_type -> productsku.v1.DeleteProductSKUResponse
+	15, // 30: productsku.v1.ProductServiceSKUService.GetRecipe:output_type -> productsku.v1.RecipeResponse
+	15, // 31: productsku.v1.ProductServiceSKUService.ReplaceRecipe:output_type -> productsku.v1.RecipeResponse
+	15, // 32: productsku.v1.ProductServiceSKUService.DeleteRecipe:output_type -> productsku.v1.RecipeResponse
+	22, // [22:33] is the sub-list for method output_type
+	11, // [11:22] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_productsku_v1_product_sku_proto_init() }
@@ -1281,7 +1673,7 @@ func file_productsku_v1_product_sku_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_productsku_v1_product_sku_proto_rawDesc), len(file_productsku_v1_product_sku_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   14,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

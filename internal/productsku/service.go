@@ -2,9 +2,11 @@ package productsku
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 
 	"apiPos/internal/apperror"
 	gormdb "apiPos/internal/database/gorm"
@@ -15,36 +17,61 @@ import (
 // Service handles product SKU business logic
 type Service struct {
 	productSKURepo repository.ProductSKURepository
+	recipeRepo     repository.RecipeRepository
 }
 
 // NewService creates a new product SKU service
-func NewService(productSKURepo repository.ProductSKURepository) *Service {
-	return &Service{
-		productSKURepo: productSKURepo,
+func NewService(productSKURepo repository.ProductSKURepository, recipeRepos ...repository.RecipeRepository) *Service {
+	s := &Service{productSKURepo: productSKURepo}
+	if len(recipeRepos) > 0 {
+		s.recipeRepo = recipeRepos[0]
 	}
+	return s
+}
+
+type RecipeIngredientInput struct {
+	IngredientSKUID string
+	Quantity        int32
+}
+
+type RecipeIngredient struct {
+	IngredientSKUID string
+	ProductName     string
+	SKU             string
+	Variant         string
+	Unit            string
+	Quantity        int32
+	Stock           int32
+}
+
+type Recipe struct {
+	SKUID          string
+	Ingredients    []RecipeIngredient
+	AvailableStock int32
 }
 
 // CreateProductSKU creates a new product SKU
 func (s *Service) CreateProductSKU(ctx context.Context, productID, sku, barcode, variant, color, size, unit string, costPrice, sellingPrice float64, stock, minimumStock int32, weight, volume float64, expiryDate *time.Time, batchNumber, location, imageURL string, isActive bool, metadata map[string]string) (*gormdb.ProductSKU, error) {
 	productSKU := &gormdb.ProductSKU{
-		ProductID:    uuid.MustParse(productID),
-		SKU:          sku,
-		Barcode:      barcode,
-		Variant:      variant,
-		Color:        color,
-		Size:         size,
-		Unit:         unit,
-		CostPrice:    costPrice,
-		SellingPrice: sellingPrice,
-		Stock:        stock,
-		MinimumStock: minimumStock,
-		Weight:       weight,
-		Volume:       volume,
-		ExpiryDate:   expiryDate,
-		BatchNumber:  batchNumber,
-		Location:     location,
-		ImageURL:     imageURL,
-		IsActive:     isActive,
+		ProductID:         uuid.MustParse(productID),
+		SKU:               sku,
+		Barcode:           barcode,
+		Variant:           variant,
+		Color:             color,
+		Size:              size,
+		Unit:              unit,
+		CostPrice:         costPrice,
+		SellingPrice:      sellingPrice,
+		Stock:             stock,
+		MinimumStock:      minimumStock,
+		Weight:            weight,
+		Volume:            volume,
+		ExpiryDate:        expiryDate,
+		BatchNumber:       batchNumber,
+		Location:          location,
+		ImageURL:          imageURL,
+		IsActive:          isActive,
+		StockTrackingMode: "DIRECT",
 	}
 
 	if metadata != nil {
@@ -133,6 +160,120 @@ func (s *Service) ListAllProductSKUs(ctx context.Context, search, variant, color
 	return s.productSKURepo.ListAll(ctx, search, variant, color, size, isActive, productUUID, page, perPage)
 }
 
+func calculateRecipeAvailableStock(items []gormdb.ProductSKURecipeItem) int32 {
+	if len(items) == 0 {
+		return 0
+	}
+	available := int32(-1)
+	for _, item := range items {
+		if item.Quantity <= 0 || item.IngredientSKU.Stock < 0 {
+			return 0
+		}
+		limit := item.IngredientSKU.Stock / item.Quantity
+		if available < 0 || limit < available {
+			available = limit
+		}
+	}
+	return available
+}
+
+func (s *Service) GetRecipe(ctx context.Context, storeID, outputSKUID string) (*Recipe, error) {
+	if s.recipeRepo == nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "Recipe service is not configured", nil)
+	}
+	store, err := uuid.Parse(storeID)
+	if err != nil {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid store ID", err)
+	}
+	output, err := uuid.Parse(outputSKUID)
+	if err != nil {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid SKU ID", err)
+	}
+	items, err := s.recipeRepo.GetRecipeItems(ctx, store, output)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, apperror.Wrap(apperror.ErrNotFound, "SKU not found in this store", err)
+		}
+		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to load recipe", err)
+	}
+	recipe := &Recipe{SKUID: outputSKUID, Ingredients: make([]RecipeIngredient, 0, len(items))}
+	for _, item := range items {
+		recipe.Ingredients = append(recipe.Ingredients, RecipeIngredient{
+			IngredientSKUID: item.IngredientSKUID.String(),
+			ProductName:     item.IngredientSKU.Product.Name,
+			SKU:             item.IngredientSKU.SKU,
+			Variant:         item.IngredientSKU.Variant,
+			Unit:            item.IngredientSKU.Unit,
+			Quantity:        item.Quantity,
+			Stock:           item.IngredientSKU.Stock,
+		})
+	}
+	recipe.AvailableStock = calculateRecipeAvailableStock(items)
+	return recipe, nil
+}
+
+func (s *Service) ReplaceRecipe(ctx context.Context, storeID, outputSKUID string, inputs []RecipeIngredientInput) (*Recipe, error) {
+	if s.recipeRepo == nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "Recipe service is not configured", nil)
+	}
+	store, err := uuid.Parse(storeID)
+	if err != nil {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid store ID", err)
+	}
+	output, err := uuid.Parse(outputSKUID)
+	if err != nil {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid SKU ID", err)
+	}
+	if len(inputs) == 0 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Recipe must contain at least one ingredient", nil)
+	}
+	components := make([]repository.RecipeComponent, 0, len(inputs))
+	seen := make(map[uuid.UUID]bool, len(inputs))
+	for _, input := range inputs {
+		id, err := uuid.Parse(input.IngredientSKUID)
+		if err != nil || id == output || seen[id] || input.Quantity <= 0 {
+			return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Recipe ingredients must be unique, different from the output SKU, and have a positive quantity", err)
+		}
+		seen[id] = true
+		components = append(components, repository.RecipeComponent{IngredientSKUID: id, Quantity: input.Quantity})
+	}
+	if err := s.recipeRepo.ReplaceRecipe(ctx, store, output, components); err != nil {
+		if errors.Is(err, repository.ErrSKUUsedAsIngredient) {
+			return nil, apperror.Wrap(apperror.ErrFailedPrecondition, "Remove this SKU from other recipes before enabling recipe stock", err)
+		}
+		if errors.Is(err, repository.ErrRecipeManagedStock) {
+			return nil, apperror.Wrap(apperror.ErrFailedPrecondition, "Ingredients must use direct stock in g, ml, or pcs", err)
+		}
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, apperror.Wrap(apperror.ErrNotFound, "Output or ingredient SKU not found in this store", err)
+		}
+		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to save recipe", err)
+	}
+	return s.GetRecipe(ctx, storeID, outputSKUID)
+}
+
+func (s *Service) DeleteRecipe(ctx context.Context, storeID, outputSKUID string) (*Recipe, error) {
+	if s.recipeRepo == nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "Recipe service is not configured", nil)
+	}
+	store, err := uuid.Parse(storeID)
+	if err != nil {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid store ID", err)
+	}
+	output, err := uuid.Parse(outputSKUID)
+	if err != nil {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid SKU ID", err)
+	}
+	available, err := s.recipeRepo.DeleteRecipe(ctx, store, output)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, apperror.Wrap(apperror.ErrNotFound, "Recipe not found", err)
+		}
+		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to delete recipe", err)
+	}
+	return &Recipe{SKUID: outputSKUID, Ingredients: []RecipeIngredient{}, AvailableStock: available}, nil
+}
+
 // UpdateProductSKU updates a product SKU
 func (s *Service) UpdateProductSKU(ctx context.Context, id, sku, barcode, variant, color, size, unit string, costPrice, sellingPrice float64, stock, minimumStock int32, weight, volume float64, expiryDate *time.Time, batchNumber, location, imageURL string, isActive bool, metadata map[string]string) (*gormdb.ProductSKU, error) {
 	productSKUID, err := uuid.Parse(id)
@@ -170,7 +311,7 @@ func (s *Service) UpdateProductSKU(ctx context.Context, id, sku, barcode, varian
 	if sellingPrice > 0 {
 		productSKU.SellingPrice = sellingPrice
 	}
-	if stock >= 0 {
+	if stock >= 0 && productSKU.StockTrackingMode != "RECIPE" {
 		productSKU.Stock = stock
 	}
 	if minimumStock >= 0 {

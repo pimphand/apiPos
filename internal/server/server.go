@@ -105,7 +105,7 @@ func New(cfg *config.Config, db *gormdb.DB) *Server {
 	userService := user.NewService(repos, authService)
 	categoryService := category.NewService(repos)
 	productService := product.NewService(repos)
-	productSKUService := productsku.NewService(repos.ProductSKU)
+	productSKUService := productsku.NewService(repos.ProductSKU, repos.Recipe)
 	inventoryService := inventory.NewService(repos)
 	customerService := customer.NewService(repos)
 	saleService := sale.NewService(repos)
@@ -552,6 +552,9 @@ func endpointPermissions() map[string]string {
 		"/productsku.v1.ProductServiceSKUService/ListAllProductSKUs":     "products.read",
 		"/productsku.v1.ProductServiceSKUService/UpdateProductSKU":       "products.update",
 		"/productsku.v1.ProductServiceSKUService/DeleteProductSKU":       "products.delete",
+		"/productsku.v1.ProductServiceSKUService/GetRecipe":              "products.read",
+		"/productsku.v1.ProductServiceSKUService/ReplaceRecipe":          "products.update",
+		"/productsku.v1.ProductServiceSKUService/DeleteRecipe":           "products.update",
 
 		// ── Category ──────────────────────────────────────────────
 		"/category.v1.CategoryService/CreateCategory":     "categories.create",

@@ -37,6 +37,7 @@ func (h *InventoryHandler) CreateTransaction(ctx context.Context, req *inventory
 
 	txn, err := h.service.CreateTransaction(ctx, inventory.CreateTransactionRequest{
 		ProductID:     req.ProductId,
+		ProductSKUID:  req.ProductSkuId,
 		StoreID:       storeID,
 		Type:          req.Type,
 		Quantity:      req.Quantity,
@@ -109,13 +110,14 @@ func (h *InventoryHandler) AdjustStock(ctx context.Context, req *inventoryv1.Adj
 	}
 
 	txn, err := h.service.AdjustStock(ctx, inventory.AdjustStockRequest{
-		ProductID:   req.ProductId,
-		StoreID:     storeID,
-		Direction:   req.Direction,
-		Quantity:    req.Quantity,
-		Reason:      req.Reason,
-		Description: req.Description,
-		CreatedBy:   userID,
+		ProductID:    req.ProductId,
+		ProductSKUID: req.ProductSkuId,
+		StoreID:      storeID,
+		Direction:    req.Direction,
+		Quantity:     req.Quantity,
+		Reason:       req.Reason,
+		Description:  req.Description,
+		CreatedBy:    userID,
 	})
 	if err != nil {
 		return nil, apperror.MapError(err).GRPCStatus().Err()
@@ -207,6 +209,9 @@ func toProtoTransaction(txn *gormdb.InventoryTransaction, svc *inventory.Service
 		AfterStock:    txn.AfterStock,
 		CreatedBy:     txn.CreatedBy.String(),
 		CreatedAt:     txn.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+	}
+	if txn.ProductSKUID != nil {
+		protoTxn.ProductSkuId = txn.ProductSKUID.String()
 	}
 
 	if txn.ReferenceID != uuid.Nil {

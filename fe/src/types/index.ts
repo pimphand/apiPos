@@ -116,6 +116,7 @@ export interface ProductSKU {
   cost_price: number;
   selling_price: number;
   stock: number;
+  stock_tracking_mode: 'DIRECT' | 'RECIPE';
   minimum_stock: number;
   weight: number;
   volume: number;
@@ -510,6 +511,7 @@ export interface ListShiftsResponse extends PaginationResponse {
 export interface InventoryTransaction {
   id: string;
   product_id: string;
+  product_sku_id?: string;
   product_name?: string;
   store_id: string;
   store_name?: string;

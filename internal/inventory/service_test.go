@@ -17,8 +17,9 @@ import (
 
 // mockInventoryRepo implements a minimal mock for inventory repository
 type mockInventoryRepo struct {
-	createFunc func(ctx context.Context, txn *gormdb.InventoryTransaction) error
-	adjustFunc func(ctx context.Context, productID uuid.UUID, delta int32) (int32, int32, error)
+	createFunc    func(ctx context.Context, txn *gormdb.InventoryTransaction) error
+	adjustFunc    func(ctx context.Context, productID uuid.UUID, delta int32) (int32, int32, error)
+	adjustSKUFunc func(ctx context.Context, productID, productSKUID, storeID uuid.UUID, delta int32, txn *gormdb.InventoryTransaction) error
 }
 
 func (m *mockInventoryRepo) CreateTransaction(ctx context.Context, txn *gormdb.InventoryTransaction) error {
@@ -33,6 +34,13 @@ func (m *mockInventoryRepo) AdjustProductStock(ctx context.Context, productID uu
 		return m.adjustFunc(ctx, productID, delta)
 	}
 	return 100, 100, nil
+}
+
+func (m *mockInventoryRepo) AdjustProductSKUStock(ctx context.Context, productID, productSKUID, storeID uuid.UUID, delta int32, txn *gormdb.InventoryTransaction) error {
+	if m.adjustSKUFunc != nil {
+		return m.adjustSKUFunc(ctx, productID, productSKUID, storeID, delta, txn)
+	}
+	return nil
 }
 
 func (m *mockInventoryRepo) GetTransactionByID(ctx context.Context, id string) (*gormdb.InventoryTransaction, error) {
@@ -144,6 +152,30 @@ func TestInventoryService_CreateTransaction(t *testing.T) {
 		})
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "Quantity must be greater than 0")
+	})
+
+	t.Run("SKU purchase updates the selected direct stock", func(t *testing.T) {
+		productSKU := uuid.New()
+		var gotDelta int32
+		mock := &mockInventoryRepo{adjustSKUFunc: func(_ context.Context, productID, productSKUID, storeID uuid.UUID, delta int32, txn *gormdb.InventoryTransaction) error {
+			gotDelta = delta
+			txn.ID = uuid.New()
+			txn.ProductID = productID
+			txn.ProductSKUID = &productSKUID
+			txn.StoreID = storeID
+			txn.BeforeStock = 20
+			txn.AfterStock = 120
+			return nil
+		}}
+		svc := NewService(&repository.Repositories{Inventory: mock})
+		result, err := svc.CreateTransaction(ctx, CreateTransactionRequest{
+			ProductID: validProductID, ProductSKUID: productSKU.String(), StoreID: validStoreID,
+			Type: TypePurchase, Quantity: 100, CreatedBy: validUserID,
+		})
+		require.NoError(t, err)
+		assert.EqualValues(t, 100, gotDelta)
+		assert.Equal(t, productSKU, *result.ProductSKUID)
+		assert.EqualValues(t, 120, result.AfterStock)
 	})
 }
 

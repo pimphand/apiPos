@@ -230,29 +230,81 @@ func (h *ProductSKUHandler) DeleteProductSKU(ctx context.Context, req *productsk
 	}, nil
 }
 
+func (h *ProductSKUHandler) GetRecipe(ctx context.Context, req *productskuv1.GetRecipeRequest) (*productskuv1.RecipeResponse, error) {
+	if req.SkuId == "" {
+		return nil, status.Error(codes.InvalidArgument, "sku_id is required")
+	}
+	storeID, err := scopeStore(ctx, "")
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	recipe, err := h.service.GetRecipe(ctx, storeID, req.SkuId)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	return toProtoRecipe(recipe), nil
+}
+
+func (h *ProductSKUHandler) ReplaceRecipe(ctx context.Context, req *productskuv1.ReplaceRecipeRequest) (*productskuv1.RecipeResponse, error) {
+	if req.SkuId == "" {
+		return nil, status.Error(codes.InvalidArgument, "sku_id is required")
+	}
+	storeID, err := scopeStore(ctx, "")
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	inputs := make([]productsku.RecipeIngredientInput, 0, len(req.Ingredients))
+	for _, ingredient := range req.Ingredients {
+		inputs = append(inputs, productsku.RecipeIngredientInput{IngredientSKUID: ingredient.IngredientSkuId, Quantity: ingredient.Quantity})
+	}
+	recipe, err := h.service.ReplaceRecipe(ctx, storeID, req.SkuId, inputs)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	h.logs.LogJSON(ctx, "UPDATE", "product_sku_recipes", req.SkuId, recipe)
+	return toProtoRecipe(recipe), nil
+}
+
+func (h *ProductSKUHandler) DeleteRecipe(ctx context.Context, req *productskuv1.DeleteRecipeRequest) (*productskuv1.RecipeResponse, error) {
+	if req.SkuId == "" {
+		return nil, status.Error(codes.InvalidArgument, "sku_id is required")
+	}
+	storeID, err := scopeStore(ctx, "")
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	recipe, err := h.service.DeleteRecipe(ctx, storeID, req.SkuId)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	h.logs.LogJSON(ctx, "DELETE", "product_sku_recipes", req.SkuId, recipe)
+	return toProtoRecipe(recipe), nil
+}
+
 // toProtoProductSKU converts a GORM ProductSKU to proto ProductSKU
 func toProtoProductSKU(ps *gormdb.ProductSKU) *productskuv1.ProductSKU {
 	result := &productskuv1.ProductSKU{
-		Id:           ps.ID.String(),
-		ProductId:    ps.ProductID.String(),
-		Sku:          ps.SKU,
-		Barcode:      ps.Barcode,
-		Variant:      ps.Variant,
-		Color:        ps.Color,
-		Size:         ps.Size,
-		Unit:         ps.Unit,
-		CostPrice:    ps.CostPrice,
-		SellingPrice: ps.SellingPrice,
-		Stock:        ps.Stock,
-		MinimumStock: ps.MinimumStock,
-		Weight:       ps.Weight,
-		Volume:       ps.Volume,
-		BatchNumber:  ps.BatchNumber,
-		Location:     ps.Location,
-		ImageUrl:     ps.ImageURL,
-		IsActive:     ps.IsActive,
-		CreatedAt:    timestamppb.New(ps.CreatedAt),
-		UpdatedAt:    timestamppb.New(ps.UpdatedAt),
+		Id:                ps.ID.String(),
+		ProductId:         ps.ProductID.String(),
+		Sku:               ps.SKU,
+		Barcode:           ps.Barcode,
+		Variant:           ps.Variant,
+		Color:             ps.Color,
+		Size:              ps.Size,
+		Unit:              ps.Unit,
+		CostPrice:         ps.CostPrice,
+		SellingPrice:      ps.SellingPrice,
+		Stock:             ps.Stock,
+		MinimumStock:      ps.MinimumStock,
+		Weight:            ps.Weight,
+		Volume:            ps.Volume,
+		BatchNumber:       ps.BatchNumber,
+		Location:          ps.Location,
+		ImageUrl:          ps.ImageURL,
+		IsActive:          ps.IsActive,
+		CreatedAt:         timestamppb.New(ps.CreatedAt),
+		UpdatedAt:         timestamppb.New(ps.UpdatedAt),
+		StockTrackingMode: ps.StockTrackingMode,
 	}
 
 	if ps.Metadata != nil {
@@ -266,6 +318,22 @@ func toProtoProductSKU(ps *gormdb.ProductSKU) *productskuv1.ProductSKU {
 		result.ExpiryDate = timestamppb.New(*ps.ExpiryDate)
 	}
 
+	return result
+}
+
+func toProtoRecipe(recipe *productsku.Recipe) *productskuv1.RecipeResponse {
+	result := &productskuv1.RecipeResponse{SkuId: recipe.SKUID, AvailableStock: recipe.AvailableStock}
+	for _, ingredient := range recipe.Ingredients {
+		result.Ingredients = append(result.Ingredients, &productskuv1.RecipeIngredient{
+			IngredientSkuId: ingredient.IngredientSKUID,
+			ProductName:     ingredient.ProductName,
+			Sku:             ingredient.SKU,
+			Variant:         ingredient.Variant,
+			Unit:            ingredient.Unit,
+			Quantity:        ingredient.Quantity,
+			Stock:           ingredient.Stock,
+		})
+	}
 	return result
 }
 

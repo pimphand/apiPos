@@ -32,7 +32,9 @@ type CreateTransactionRequest struct {
 	ReferenceType string `protobuf:"bytes,5,opt,name=reference_type,json=referenceType,proto3" json:"reference_type,omitempty"`
 	ReferenceId   string `protobuf:"bytes,6,opt,name=reference_id,json=referenceId,proto3" json:"reference_id,omitempty"`
 	// Optional: custom description
-	Description   string `protobuf:"bytes,7,opt,name=description,proto3" json:"description,omitempty"`
+	Description string `protobuf:"bytes,7,opt,name=description,proto3" json:"description,omitempty"`
+	// Optional direct-stock SKU; recipe-managed SKUs cannot be adjusted directly.
+	ProductSkuId  string `protobuf:"bytes,8,opt,name=product_sku_id,json=productSkuId,proto3" json:"product_sku_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -116,6 +118,13 @@ func (x *CreateTransactionRequest) GetDescription() string {
 	return ""
 }
 
+func (x *CreateTransactionRequest) GetProductSkuId() string {
+	if x != nil {
+		return x.ProductSkuId
+	}
+	return ""
+}
+
 type AdjustStockRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	ProductId string                 `protobuf:"bytes,1,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
@@ -125,6 +134,7 @@ type AdjustStockRequest struct {
 	Quantity      int32  `protobuf:"varint,4,opt,name=quantity,proto3" json:"quantity,omitempty"`
 	Reason        string `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
 	Description   string `protobuf:"bytes,6,opt,name=description,proto3" json:"description,omitempty"`
+	ProductSkuId  string `protobuf:"bytes,7,opt,name=product_sku_id,json=productSkuId,proto3" json:"product_sku_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -197,6 +207,13 @@ func (x *AdjustStockRequest) GetReason() string {
 func (x *AdjustStockRequest) GetDescription() string {
 	if x != nil {
 		return x.Description
+	}
+	return ""
+}
+
+func (x *AdjustStockRequest) GetProductSkuId() string {
+	if x != nil {
+		return x.ProductSkuId
 	}
 	return ""
 }
@@ -867,6 +884,7 @@ type InventoryTransaction struct {
 	CreatedBy     string                 `protobuf:"bytes,13,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
 	CreatorName   string                 `protobuf:"bytes,14,opt,name=creator_name,json=creatorName,proto3" json:"creator_name,omitempty"`
 	CreatedAt     string                 `protobuf:"bytes,15,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	ProductSkuId  string                 `protobuf:"bytes,16,opt,name=product_sku_id,json=productSkuId,proto3" json:"product_sku_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1006,11 +1024,18 @@ func (x *InventoryTransaction) GetCreatedAt() string {
 	return ""
 }
 
+func (x *InventoryTransaction) GetProductSkuId() string {
+	if x != nil {
+		return x.ProductSkuId
+	}
+	return ""
+}
+
 var File_inventory_v1_inventory_proto protoreflect.FileDescriptor
 
 const file_inventory_v1_inventory_proto_rawDesc = "" +
 	"\n" +
-	"\x1cinventory/v1/inventory.proto\x12\finventory.v1\x1a\x1cgoogle/api/annotations.proto\"\xf0\x01\n" +
+	"\x1cinventory/v1/inventory.proto\x12\finventory.v1\x1a\x1cgoogle/api/annotations.proto\"\x96\x02\n" +
 	"\x18CreateTransactionRequest\x12\x1d\n" +
 	"\n" +
 	"product_id\x18\x01 \x01(\tR\tproductId\x12\x19\n" +
@@ -1019,7 +1044,8 @@ const file_inventory_v1_inventory_proto_rawDesc = "" +
 	"\bquantity\x18\x04 \x01(\x05R\bquantity\x12%\n" +
 	"\x0ereference_type\x18\x05 \x01(\tR\rreferenceType\x12!\n" +
 	"\freference_id\x18\x06 \x01(\tR\vreferenceId\x12 \n" +
-	"\vdescription\x18\a \x01(\tR\vdescription\"\xc2\x01\n" +
+	"\vdescription\x18\a \x01(\tR\vdescription\x12$\n" +
+	"\x0eproduct_sku_id\x18\b \x01(\tR\fproductSkuId\"\xe8\x01\n" +
 	"\x12AdjustStockRequest\x12\x1d\n" +
 	"\n" +
 	"product_id\x18\x01 \x01(\tR\tproductId\x12\x19\n" +
@@ -1027,7 +1053,8 @@ const file_inventory_v1_inventory_proto_rawDesc = "" +
 	"\tdirection\x18\x03 \x01(\tR\tdirection\x12\x1a\n" +
 	"\bquantity\x18\x04 \x01(\x05R\bquantity\x12\x16\n" +
 	"\x06reason\x18\x05 \x01(\tR\x06reason\x12 \n" +
-	"\vdescription\x18\x06 \x01(\tR\vdescription\"'\n" +
+	"\vdescription\x18\x06 \x01(\tR\vdescription\x12$\n" +
+	"\x0eproduct_sku_id\x18\a \x01(\tR\fproductSkuId\"'\n" +
 	"\x15GetTransactionRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x96\x01\n" +
 	"\x17ListTransactionsRequest\x12\x1d\n" +
@@ -1082,7 +1109,7 @@ const file_inventory_v1_inventory_proto_rawDesc = "" +
 	"\rminimum_stock\x18\x05 \x01(\x05R\fminimumStock\x12\x18\n" +
 	"\adeficit\x18\x06 \x01(\x05R\adeficit\"[\n" +
 	"\x13TransactionResponse\x12D\n" +
-	"\vtransaction\x18\x01 \x01(\v2\".inventory.v1.InventoryTransactionR\vtransaction\"\xe3\x03\n" +
+	"\vtransaction\x18\x01 \x01(\v2\".inventory.v1.InventoryTransactionR\vtransaction\"\x89\x04\n" +
 	"\x14InventoryTransaction\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -1104,7 +1131,8 @@ const file_inventory_v1_inventory_proto_rawDesc = "" +
 	"created_by\x18\r \x01(\tR\tcreatedBy\x12!\n" +
 	"\fcreator_name\x18\x0e \x01(\tR\vcreatorName\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\x0f \x01(\tR\tcreatedAt2\xba\x06\n" +
+	"created_at\x18\x0f \x01(\tR\tcreatedAt\x12$\n" +
+	"\x0eproduct_sku_id\x18\x10 \x01(\tR\fproductSkuId2\xba\x06\n" +
 	"\x10InventoryService\x12\x89\x01\n" +
 	"\x11CreateTransaction\x12&.inventory.v1.CreateTransactionRequest\x1a!.inventory.v1.TransactionResponse\")\x82\xd3\xe4\x93\x02#:\x01*\"\x1e/api/v1/inventory/transactions\x12\x85\x01\n" +
 	"\x0eGetTransaction\x12#.inventory.v1.GetTransactionRequest\x1a!.inventory.v1.TransactionResponse\"+\x82\xd3\xe4\x93\x02%\x12#/api/v1/inventory/transactions/{id}\x12\x89\x01\n" +

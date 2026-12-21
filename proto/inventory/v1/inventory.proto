@@ -62,6 +62,8 @@ message CreateTransactionRequest {
   string reference_id = 6;
   // Optional: custom description
   string description = 7;
+  // Optional direct-stock SKU; recipe-managed SKUs cannot be adjusted directly.
+  string product_sku_id = 8;
 }
 
 message AdjustStockRequest {
@@ -72,6 +74,7 @@ message AdjustStockRequest {
   int32 quantity = 4;
   string reason = 5;
   string description = 6;
+  string product_sku_id = 7;
 }
 
 message GetTransactionRequest {
@@ -157,4 +160,5 @@ message InventoryTransaction {
   string created_by = 13;
   string creator_name = 14;
   string created_at = 15;
+  string product_sku_id = 16;
 }

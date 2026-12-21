@@ -32,6 +32,7 @@ message ProductSKU {
   map<string, string> metadata = 20;
   google.protobuf.Timestamp created_at = 21;
   google.protobuf.Timestamp updated_at = 22;
+  string stock_tracking_mode = 23;
 }
 
 // CreateProductSKURequest is the request for creating a product SKU
@@ -185,4 +186,44 @@ service ProductServiceSKUService {
       delete: "/api/v1/product-skus/{id}"
     };
   }
+
+  rpc GetRecipe(GetRecipeRequest) returns (RecipeResponse) {
+    option (google.api.http) = { get: "/api/v1/product-skus/{sku_id}/recipe" };
+  }
+
+  rpc ReplaceRecipe(ReplaceRecipeRequest) returns (RecipeResponse) {
+    option (google.api.http) = {
+      put: "/api/v1/product-skus/{sku_id}/recipe"
+      body: "*"
+    };
+  }
+
+  rpc DeleteRecipe(DeleteRecipeRequest) returns (RecipeResponse) {
+    option (google.api.http) = { delete: "/api/v1/product-skus/{sku_id}/recipe" };
+  }
+}
+
+message GetRecipeRequest { string sku_id = 1; }
+message DeleteRecipeRequest { string sku_id = 1; }
+message ReplaceRecipeRequest {
+  string sku_id = 1;
+  repeated RecipeIngredientInput ingredients = 2;
+}
+message RecipeIngredientInput {
+  string ingredient_sku_id = 1;
+  int32 quantity = 2;
+}
+message RecipeResponse {
+  string sku_id = 1;
+  repeated RecipeIngredient ingredients = 2;
+  int32 available_stock = 3;
+}
+message RecipeIngredient {
+  string ingredient_sku_id = 1;
+  string product_name = 2;
+  string sku = 3;
+  string variant = 4;
+  string unit = 5;
+  int32 quantity = 6;
+  int32 stock = 7;
 }
