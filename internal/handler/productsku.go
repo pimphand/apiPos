@@ -305,6 +305,7 @@ func toProtoProductSKU(ps *gormdb.ProductSKU) *productskuv1.ProductSKU {
 		CreatedAt:         timestamppb.New(ps.CreatedAt),
 		UpdatedAt:         timestamppb.New(ps.UpdatedAt),
 		StockTrackingMode: ps.StockTrackingMode,
+		IsIngredient:      ps.IsIngredient,
 	}
 
 	if ps.Metadata != nil {

@@ -117,6 +117,7 @@ export interface ProductSKU {
   selling_price: number;
   stock: number;
   stock_tracking_mode: 'DIRECT' | 'RECIPE';
+  is_ingredient: boolean;
   minimum_stock: number;
   weight: number;
   volume: number;
@@ -148,6 +149,7 @@ export interface CreateProductRequest {
   volume?: number;
   batch_number?: string;
   location?: string;
+  sku_updates?: ProductSKUUpdate[];
 }
 
 export interface UpdateProductRequest {
@@ -182,6 +184,9 @@ export interface ProductSKUUpdate {
   image_url?: string;
   is_active?: boolean;
   metadata?: Record<string, string>;
+  stock_tracking_mode?: 'DIRECT' | 'RECIPE';
+  is_ingredient?: boolean;
+  recipe_ingredients?: Array<{ ingredient_sku_id: string; quantity: number }>;
 }
 
 export interface ListProductsResponse extends PaginationResponse {

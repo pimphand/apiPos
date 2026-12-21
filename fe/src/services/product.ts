@@ -35,6 +35,7 @@ function normalizeSKU(raw: Record<string, unknown>): ProductSKU {
     selling_price: num(raw.selling_price ?? raw.sellingPrice),
     stock: num(raw.stock),
     stock_tracking_mode: String(raw.stock_tracking_mode ?? raw.stockTrackingMode ?? 'DIRECT') === 'RECIPE' ? 'RECIPE' : 'DIRECT',
+    is_ingredient: Boolean(raw.is_ingredient ?? raw.isIngredient),
     minimum_stock: num(raw.minimum_stock ?? raw.minimumStock),
     weight: num(raw.weight),
     volume: num(raw.volume),
@@ -127,6 +128,7 @@ export const productService = {
     is_active?: string;
     category_id?: string;
     get_sku?: boolean;
+    ingredients_only?: string;
   }): Promise<ListProductsResponse> {
     // Filter out undefined/empty params so we don't send empty strings
     const cleaned: Record<string, unknown> = {};
@@ -136,6 +138,7 @@ export const productService = {
     if (params.is_active) cleaned.is_active = params.is_active;
     if (params.category_id) cleaned.category_id = params.category_id;
     if (params.get_sku) cleaned.get_sku = params.get_sku;
+    if (params.ingredients_only) cleaned.ingredients_only = params.ingredients_only;
     const response = await http.get<Record<string, unknown>>('/v1/products', { params: cleaned });
     return normalizeList(response.data);
   },
@@ -175,6 +178,7 @@ export const productService = {
     per_page?: number;
     is_active?: string;
     get_sku?: boolean;
+    ingredients_only?: string;
   }): Promise<ListProductsResponse> {
     const response = await http.get<Record<string, unknown>>('/v1/products/search', { params });
     return normalizeList(response.data);

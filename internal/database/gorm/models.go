@@ -143,6 +143,7 @@ type ProductSKU struct {
 	Size         string         `gorm:"type:varchar(50)" json:"size"`
 	Unit         string         `gorm:"type:varchar(50);default:'pcs'" json:"unit"`
 	StockTrackingMode string    `gorm:"type:varchar(20);not null;default:'DIRECT'" json:"stock_tracking_mode"`
+	IsIngredient      bool      `gorm:"not null;default:false" json:"is_ingredient"`
 	CostPrice    float64        `gorm:"type:numeric(15,2);default:0" json:"cost_price"`
 	SellingPrice float64        `gorm:"type:numeric(15,2);default:0" json:"selling_price"`
 	Stock        int32          `gorm:"default:0" json:"stock"`

@@ -581,6 +581,13 @@ export default {
     },
     products: {
       title: 'Products',
+      productsTab: 'Products',
+      ingredientsTab: 'Ingredients',
+      noIngredients: 'No SKUs are marked as ingredients yet',
+      skuRequired: 'A product must have at least one SKU.',
+      useRecipe: 'Stock follows recipe',
+      markIngredient: 'Can be used as an ingredient',
+      recipeSummary: 'Ingredient quantities needed to make one menu SKU.',
       newProduct: '+ New Product',
       searchByName: 'Search by name',
       searchPlaceholder: 'Search products...',

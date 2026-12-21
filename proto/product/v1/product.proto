@@ -96,6 +96,7 @@ message CreateProductRequest {
   double volume = 17;
   string batch_number = 18;
   string location = 19;
+  repeated ProductSKUUpdate sku_updates = 20;
 }
 
 message GetProductRequest {
@@ -112,6 +113,8 @@ message ListProductsRequest {
   int32 per_page = 4;
   // If true, include SKUs in response (default false for performance)
   bool get_sku = 5;
+  // Filter: "true" = only products with ingredient SKUs; "" = all products
+  string ingredients_only = 6;
 }
 
 message ListProductsResponse {
@@ -129,6 +132,8 @@ message SearchProductsRequest {
   int32 per_page = 4;
   // If true, include SKUs in response (default false for performance)
   bool get_sku = 5;
+  // Filter: "true" = only products with ingredient SKUs; "" = all products
+  string ingredients_only = 6;
 }
 
 message UpdateProductRequest {
@@ -158,7 +163,7 @@ message ProductSKUUpdate {
   string unit = 7;
   double cost_price = 8;
   double selling_price = 9;
-  int32 stock = 10;
+  optional int32 stock = 10;
   int32 minimum_stock = 11;
   double weight = 12;
   double volume = 13;
@@ -169,6 +174,14 @@ message ProductSKUUpdate {
   string image_url = 17;
   bool is_active = 18;
   map<string, string> metadata = 19;
+  string stock_tracking_mode = 20;
+  optional bool is_ingredient = 21;
+  repeated RecipeIngredientInput recipe_ingredients = 22;
+}
+
+message RecipeIngredientInput {
+  string ingredient_sku_id = 1;
+  int32 quantity = 2;
 }
 
 message DeleteProductRequest {
@@ -239,4 +252,6 @@ message ProductSKU {
   map<string, string> metadata = 20;
   string created_at = 21;
   string updated_at = 22;
+  string stock_tracking_mode = 23;
+  bool is_ingredient = 24;
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
+	"apiPos/internal/auth"
 	gormdb "apiPos/internal/database/gorm"
 	"apiPos/internal/repository"
 	"apiPos/internal/sale"
@@ -132,6 +133,114 @@ func TestDeleteRecipeCopiesAvailableQuantityToDirectStock(t *testing.T) {
 	assert.EqualValues(t, 5, product.Stock)
 }
 
+func TestProductConfigurationSavesRecipeAndDirectStockTransitionAtomically(t *testing.T) {
+	db := recipeTestDB(t)
+	store := gormdb.Store{ID: uuid.New(), Name: "Product config store", IsActive: true, IsVerified: true}
+	category := gormdb.Category{ID: uuid.New(), StoreID: store.ID, Name: "Drinks", IsActive: true}
+	ingredientProduct := gormdb.Product{ID: uuid.New(), StoreID: store.ID, CategoryID: category.ID, Name: "Coffee", IsActive: true}
+	ingredient := gormdb.ProductSKU{ID: uuid.New(), StoreID: store.ID, ProductID: ingredientProduct.ID, SKU: "COFFEE-G", Unit: "g", Stock: 300, IsActive: true, IsIngredient: true}
+	require.NoError(t, db.Create(&store).Error)
+	require.NoError(t, db.Create(&category).Error)
+	require.NoError(t, db.Create(&ingredientProduct).Error)
+	require.NoError(t, db.Create(&ingredient).Error)
+
+	menu := gormdb.Product{StoreID: store.ID, CategoryID: category.ID, Name: "Latte", SellingPrice: 25000, IsActive: true}
+	menuSKU := gormdb.ProductSKU{StoreID: store.ID, SKU: "LATTE-1", Unit: "pcs", SellingPrice: 25000, IsActive: true}
+	require.NoError(t, repository.SaveProductConfiguration(context.Background(), db, &menu, []repository.ProductSKUConfiguration{{
+		SKU: menuSKU, StockTrackingMode: "RECIPE",
+		RecipeIngredients: []repository.RecipeComponent{{IngredientSKUID: ingredient.ID, Quantity: 100}},
+	}}, nil))
+
+	var output gormdb.ProductSKU
+	require.NoError(t, db.Where("product_id = ?", menu.ID).First(&output).Error)
+	assert.Equal(t, "RECIPE", output.StockTrackingMode)
+	assert.EqualValues(t, 3, output.Stock)
+
+	menu.Stock = 3
+	toDirect := output
+	toDirect.Stock = output.Stock
+	manual := false
+	require.NoError(t, repository.SaveProductConfiguration(context.Background(), db, &menu, []repository.ProductSKUConfiguration{{
+		SKU: toDirect, StockProvided: true, StockTrackingMode: "DIRECT", IsIngredient: &manual,
+	}}, nil))
+	require.NoError(t, db.First(&output, "id = ?", output.ID).Error)
+	assert.Equal(t, "DIRECT", output.StockTrackingMode)
+	assert.EqualValues(t, 3, output.Stock, "available recipe stock transfers to manual stock")
+	assert.False(t, output.IsIngredient)
+	var recipeCount int64
+	require.NoError(t, db.Model(&gormdb.ProductSKURecipeItem{}).Where("output_sku_id = ?", output.ID).Count(&recipeCount).Error)
+	assert.Zero(t, recipeCount)
+}
+
+func TestProductConfigurationRejectsUnmarkedRecipeIngredientAndRollsBack(t *testing.T) {
+	db := recipeTestDB(t)
+	store := gormdb.Store{ID: uuid.New(), Name: "Unmarked ingredient store", IsActive: true, IsVerified: true}
+	category := gormdb.Category{ID: uuid.New(), StoreID: store.ID, Name: "Drinks", IsActive: true}
+	ingredientProduct := gormdb.Product{ID: uuid.New(), StoreID: store.ID, CategoryID: category.ID, Name: "Coffee", IsActive: true}
+	ingredient := gormdb.ProductSKU{ID: uuid.New(), StoreID: store.ID, ProductID: ingredientProduct.ID, SKU: "COFFEE-G", Unit: "g", Stock: 300, IsActive: true}
+	require.NoError(t, db.Create(&store).Error)
+	require.NoError(t, db.Create(&category).Error)
+	require.NoError(t, db.Create(&ingredientProduct).Error)
+	require.NoError(t, db.Create(&ingredient).Error)
+
+	menu := gormdb.Product{StoreID: store.ID, CategoryID: category.ID, Name: "Latte", IsActive: true}
+	err := repository.SaveProductConfiguration(context.Background(), db, &menu, []repository.ProductSKUConfiguration{{
+		SKU: gormdb.ProductSKU{StoreID: store.ID, SKU: "LATTE-1", Unit: "pcs", IsActive: true}, StockTrackingMode: "RECIPE",
+		RecipeIngredients: []repository.RecipeComponent{{IngredientSKUID: ingredient.ID, Quantity: 100}},
+	}}, nil)
+	require.ErrorIs(t, err, repository.ErrRecipeManagedStock)
+	var count int64
+	require.NoError(t, db.Model(&gormdb.Product{}).Where("name = ?", "Latte").Count(&count).Error)
+	assert.Zero(t, count, "product and SKU creation roll back with the invalid recipe")
+}
+
+func TestProductConfigurationRecordsDirectStockAdjustments(t *testing.T) {
+	db := recipeTestDB(t)
+	store := gormdb.Store{ID: uuid.New(), Name: "Manual stock store", IsActive: true, IsVerified: true}
+	require.NoError(t, db.Create(&store).Error)
+	product := gormdb.Product{StoreID: store.ID, Name: "Bottled water", IsActive: true}
+	sku := gormdb.ProductSKU{StoreID: store.ID, SKU: "WATER-1", Unit: "pcs", Stock: 8, IsActive: true}
+	require.NoError(t, repository.SaveProductConfiguration(context.Background(), db, &product, []repository.ProductSKUConfiguration{{SKU: sku}}, nil))
+
+	require.NoError(t, db.Where("product_id = ?", product.ID).First(&sku).Error)
+	sku.Stock = 10
+	require.NoError(t, repository.SaveProductConfiguration(context.Background(), db, &product, []repository.ProductSKUConfiguration{{
+		SKU: sku, StockProvided: true, StockTrackingMode: "DIRECT",
+	}}, nil))
+	var movements []gormdb.InventoryTransaction
+	require.NoError(t, db.Where("product_sku_id = ?", sku.ID).Order("created_at ASC").Find(&movements).Error)
+	require.Len(t, movements, 2)
+	changes := map[[2]int32]bool{}
+	for _, movement := range movements {
+		changes[[2]int32{movement.BeforeStock, movement.AfterStock}] = true
+	}
+	assert.True(t, changes[[2]int32{0, 8}])
+	assert.True(t, changes[[2]int32{8, 10}])
+}
+
+func TestProductListCanFilterToMarkedIngredients(t *testing.T) {
+	db := recipeTestDB(t)
+	store := gormdb.Store{ID: uuid.New(), Name: "Ingredients filter store", IsActive: true, IsVerified: true}
+	foreignStore := gormdb.Store{ID: uuid.New(), Name: "Foreign ingredients filter store", IsActive: true, IsVerified: true}
+	require.NoError(t, db.Create(&store).Error)
+	require.NoError(t, db.Create(&foreignStore).Error)
+	marked := gormdb.Product{ID: uuid.New(), StoreID: store.ID, Name: "Marked material", IsActive: true}
+	unmarked := gormdb.Product{ID: uuid.New(), StoreID: store.ID, Name: "Finished product", IsActive: true}
+	require.NoError(t, db.Create(&[]gormdb.Product{marked, unmarked}).Error)
+	require.NoError(t, db.Create(&[]gormdb.ProductSKU{
+		{ID: uuid.New(), StoreID: store.ID, ProductID: marked.ID, SKU: "BEANS", Unit: "g", IsIngredient: true, IsActive: true},
+		{ID: uuid.New(), StoreID: store.ID, ProductID: unmarked.ID, SKU: "CUP", Unit: "pcs", IsActive: true},
+		{ID: uuid.New(), StoreID: foreignStore.ID, ProductID: unmarked.ID, SKU: "FOREIGN-BEANS", Unit: "g", IsIngredient: true, IsActive: true},
+	}).Error)
+
+	ctx := auth.ContextWithClaims(context.Background(), &auth.Claims{RoleName: "manager", StoreID: store.ID.String()})
+	products, total, err := repository.New(db).Product.List(ctx, repository.ProductListParams{IngredientsOnly: true, Page: 1, PerPage: 20})
+	require.NoError(t, err)
+	require.EqualValues(t, 1, total)
+	require.Len(t, products, 1)
+	assert.Equal(t, marked.ID, products[0].ID)
+}
+
 func recipeTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	dsn := strings.TrimSpace(os.Getenv("TEST_DATABASE_DSN"))
@@ -160,8 +269,8 @@ func seedRecipeSale(t *testing.T, db *gorm.DB, coffeeStock, sugarStock int32) (g
 	sugarProduct := gormdb.Product{ID: uuid.New(), StoreID: store.ID, CategoryID: category.ID, Name: "Palm Sugar", IsActive: true}
 	require.NoError(t, db.Create(&[]gormdb.Product{menu, coffeeProduct, sugarProduct}).Error)
 	output := gormdb.ProductSKU{ID: uuid.New(), StoreID: store.ID, ProductID: menu.ID, SKU: "MENU-1", Unit: "pcs", StockTrackingMode: "RECIPE", IsActive: true}
-	coffee := gormdb.ProductSKU{ID: uuid.New(), StoreID: store.ID, ProductID: coffeeProduct.ID, SKU: "COFFEE-1", Unit: "g", Stock: coffeeStock, IsActive: true}
-	sugar := gormdb.ProductSKU{ID: uuid.New(), StoreID: store.ID, ProductID: sugarProduct.ID, SKU: "SUGAR-1", Unit: "g", Stock: sugarStock, IsActive: true}
+	coffee := gormdb.ProductSKU{ID: uuid.New(), StoreID: store.ID, ProductID: coffeeProduct.ID, SKU: "COFFEE-1", Unit: "g", Stock: coffeeStock, IsActive: true, IsIngredient: true}
+	sugar := gormdb.ProductSKU{ID: uuid.New(), StoreID: store.ID, ProductID: sugarProduct.ID, SKU: "SUGAR-1", Unit: "g", Stock: sugarStock, IsActive: true, IsIngredient: true}
 	require.NoError(t, db.Create(&[]gormdb.ProductSKU{output, coffee, sugar}).Error)
 	require.NoError(t, db.Create(&[]gormdb.ProductSKURecipeItem{
 		{ID: uuid.New(), StoreID: store.ID, OutputSKUID: output.ID, IngredientSKUID: coffee.ID, Quantity: 100},

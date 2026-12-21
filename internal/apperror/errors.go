@@ -158,6 +158,8 @@ func describePGError(err error) (string, codes.Code) {
 			return "Email already exists", codes.AlreadyExists
 		case strings.Contains(constraint, "products_sku"):
 			return "Product SKU already exists", codes.AlreadyExists
+		case strings.Contains(constraint, "product_skus") && strings.Contains(constraint, "sku"):
+			return "Product SKU already exists", codes.AlreadyExists
 		case strings.Contains(constraint, "products_barcode"):
 			return "Barcode already exists", codes.AlreadyExists
 		case strings.Contains(constraint, "categories_name"):

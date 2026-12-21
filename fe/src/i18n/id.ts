@@ -590,6 +590,13 @@ export default {
     },
     products: {
       title: 'Produk',
+      productsTab: 'Produk',
+      ingredientsTab: 'Bahan',
+      noIngredients: 'Belum ada SKU yang ditandai sebagai bahan',
+      skuRequired: 'Produk harus memiliki setidaknya satu SKU.',
+      useRecipe: 'Stok mengikuti resep',
+      markIngredient: 'Bisa dipakai sebagai bahan',
+      recipeSummary: 'Takaran bahan untuk membuat satu SKU menu.',
       newProduct: '+ Produk Baru',
       searchByName: 'Cari berdasarkan nama',
       searchPlaceholder: 'Cari produk...',

@@ -29,18 +29,20 @@ type ProductRepository interface {
 
 // ProductListParams holds parameters for listing products
 type ProductListParams struct {
-	IsActive   string // "" = all, "true" = active only, "false" = inactive only
-	CategoryID string
-	Page       int32
-	PerPage    int32
+	IsActive        string // "" = all, "true" = active only, "false" = inactive only
+	CategoryID      string
+	IngredientsOnly bool
+	Page            int32
+	PerPage         int32
 }
 
 // ProductSearchParams holds parameters for searching products
 type ProductSearchParams struct {
-	Name     string
-	IsActive string
-	Page     int32
-	PerPage  int32
+	Name            string
+	IsActive        string
+	IngredientsOnly bool
+	Page            int32
+	PerPage         int32
 }
 
 // ProductRepo implements ProductRepository using GORM
@@ -105,6 +107,9 @@ func (r *ProductRepo) List(ctx context.Context, params ProductListParams) ([]gor
 	if params.CategoryID != "" {
 		query = query.Where("category_id = ?", params.CategoryID)
 	}
+	if params.IngredientsOnly {
+		query = query.Where("EXISTS (SELECT 1 FROM product_skus WHERE product_skus.product_id = products.id AND product_skus.store_id IS NOT DISTINCT FROM products.store_id AND product_skus.is_ingredient = TRUE)")
+	}
 
 	// Get total count
 	if err := query.Count(&totalCount).Error; err != nil {
@@ -138,6 +143,9 @@ func (r *ProductRepo) SearchByName(ctx context.Context, params ProductSearchPara
 		query = query.Where("is_active = ?", true)
 	} else if params.IsActive == "false" {
 		query = query.Where("is_active = ?", false)
+	}
+	if params.IngredientsOnly {
+		query = query.Where("EXISTS (SELECT 1 FROM product_skus WHERE product_skus.product_id = products.id AND product_skus.store_id IS NOT DISTINCT FROM products.store_id AND product_skus.is_ingredient = TRUE)")
 	}
 
 	// Get total count

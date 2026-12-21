@@ -50,6 +50,7 @@ type ProductSKU struct {
 	CreatedAt         *timestamppb.Timestamp `protobuf:"bytes,21,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt         *timestamppb.Timestamp `protobuf:"bytes,22,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	StockTrackingMode string                 `protobuf:"bytes,23,opt,name=stock_tracking_mode,json=stockTrackingMode,proto3" json:"stock_tracking_mode,omitempty"`
+	IsIngredient      bool                   `protobuf:"varint,24,opt,name=is_ingredient,json=isIngredient,proto3" json:"is_ingredient,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -243,6 +244,13 @@ func (x *ProductSKU) GetStockTrackingMode() string {
 		return x.StockTrackingMode
 	}
 	return ""
+}
+
+func (x *ProductSKU) GetIsIngredient() bool {
+	if x != nil {
+		return x.IsIngredient
+	}
+	return false
 }
 
 // CreateProductSKURequest is the request for creating a product SKU
@@ -1429,7 +1437,7 @@ var File_productsku_v1_product_sku_proto protoreflect.FileDescriptor
 
 const file_productsku_v1_product_sku_proto_rawDesc = "" +
 	"\n" +
-	"\x1fproductsku/v1/product_sku.proto\x12\rproductsku.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a google/protobuf/field_mask.proto\x1a\x1cgoogle/api/annotations.proto\"\xcc\x06\n" +
+	"\x1fproductsku/v1/product_sku.proto\x12\rproductsku.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a google/protobuf/field_mask.proto\x1a\x1cgoogle/api/annotations.proto\"\xf1\x06\n" +
 	"\n" +
 	"ProductSKU\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
@@ -1460,7 +1468,8 @@ const file_productsku_v1_product_sku_proto_rawDesc = "" +
 	"created_at\x18\x15 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
 	"updated_at\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12.\n" +
-	"\x13stock_tracking_mode\x18\x17 \x01(\tR\x11stockTrackingMode\x1a;\n" +
+	"\x13stock_tracking_mode\x18\x17 \x01(\tR\x11stockTrackingMode\x12#\n" +
+	"\ris_ingredient\x18\x18 \x01(\bR\fisIngredient\x1a;\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x94\x05\n" +

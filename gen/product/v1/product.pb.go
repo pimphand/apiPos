@@ -33,16 +33,17 @@ type CreateProductRequest struct {
 	Stock        int32                  `protobuf:"varint,6,opt,name=stock,proto3" json:"stock,omitempty"`
 	MinimumStock int32                  `protobuf:"varint,7,opt,name=minimum_stock,json=minimumStock,proto3" json:"minimum_stock,omitempty"`
 	// Default SKU fields - a product must have at least one SKU
-	Sku           string  `protobuf:"bytes,10,opt,name=sku,proto3" json:"sku,omitempty"`
-	Barcode       string  `protobuf:"bytes,11,opt,name=barcode,proto3" json:"barcode,omitempty"`
-	Variant       string  `protobuf:"bytes,12,opt,name=variant,proto3" json:"variant,omitempty"`
-	Color         string  `protobuf:"bytes,13,opt,name=color,proto3" json:"color,omitempty"`
-	Size          string  `protobuf:"bytes,14,opt,name=size,proto3" json:"size,omitempty"`
-	Unit          string  `protobuf:"bytes,15,opt,name=unit,proto3" json:"unit,omitempty"`
-	Weight        float64 `protobuf:"fixed64,16,opt,name=weight,proto3" json:"weight,omitempty"`
-	Volume        float64 `protobuf:"fixed64,17,opt,name=volume,proto3" json:"volume,omitempty"`
-	BatchNumber   string  `protobuf:"bytes,18,opt,name=batch_number,json=batchNumber,proto3" json:"batch_number,omitempty"`
-	Location      string  `protobuf:"bytes,19,opt,name=location,proto3" json:"location,omitempty"`
+	Sku           string              `protobuf:"bytes,10,opt,name=sku,proto3" json:"sku,omitempty"`
+	Barcode       string              `protobuf:"bytes,11,opt,name=barcode,proto3" json:"barcode,omitempty"`
+	Variant       string              `protobuf:"bytes,12,opt,name=variant,proto3" json:"variant,omitempty"`
+	Color         string              `protobuf:"bytes,13,opt,name=color,proto3" json:"color,omitempty"`
+	Size          string              `protobuf:"bytes,14,opt,name=size,proto3" json:"size,omitempty"`
+	Unit          string              `protobuf:"bytes,15,opt,name=unit,proto3" json:"unit,omitempty"`
+	Weight        float64             `protobuf:"fixed64,16,opt,name=weight,proto3" json:"weight,omitempty"`
+	Volume        float64             `protobuf:"fixed64,17,opt,name=volume,proto3" json:"volume,omitempty"`
+	BatchNumber   string              `protobuf:"bytes,18,opt,name=batch_number,json=batchNumber,proto3" json:"batch_number,omitempty"`
+	Location      string              `protobuf:"bytes,19,opt,name=location,proto3" json:"location,omitempty"`
+	SkuUpdates    []*ProductSKUUpdate `protobuf:"bytes,20,rep,name=sku_updates,json=skuUpdates,proto3" json:"sku_updates,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -196,6 +197,13 @@ func (x *CreateProductRequest) GetLocation() string {
 	return ""
 }
 
+func (x *CreateProductRequest) GetSkuUpdates() []*ProductSKUUpdate {
+	if x != nil {
+		return x.SkuUpdates
+	}
+	return nil
+}
+
 type GetProductRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -257,9 +265,11 @@ type ListProductsRequest struct {
 	Page       int32  `protobuf:"varint,3,opt,name=page,proto3" json:"page,omitempty"`
 	PerPage    int32  `protobuf:"varint,4,opt,name=per_page,json=perPage,proto3" json:"per_page,omitempty"`
 	// If true, include SKUs in response (default false for performance)
-	GetSku        bool `protobuf:"varint,5,opt,name=get_sku,json=getSku,proto3" json:"get_sku,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	GetSku bool `protobuf:"varint,5,opt,name=get_sku,json=getSku,proto3" json:"get_sku,omitempty"`
+	// Filter: "true" = only products with ingredient SKUs; "" = all products
+	IngredientsOnly string `protobuf:"bytes,6,opt,name=ingredients_only,json=ingredientsOnly,proto3" json:"ingredients_only,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ListProductsRequest) Reset() {
@@ -325,6 +335,13 @@ func (x *ListProductsRequest) GetGetSku() bool {
 		return x.GetSku
 	}
 	return false
+}
+
+func (x *ListProductsRequest) GetIngredientsOnly() string {
+	if x != nil {
+		return x.IngredientsOnly
+	}
+	return ""
 }
 
 type ListProductsResponse struct {
@@ -403,9 +420,11 @@ type SearchProductsRequest struct {
 	Page     int32  `protobuf:"varint,3,opt,name=page,proto3" json:"page,omitempty"`
 	PerPage  int32  `protobuf:"varint,4,opt,name=per_page,json=perPage,proto3" json:"per_page,omitempty"`
 	// If true, include SKUs in response (default false for performance)
-	GetSku        bool `protobuf:"varint,5,opt,name=get_sku,json=getSku,proto3" json:"get_sku,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	GetSku bool `protobuf:"varint,5,opt,name=get_sku,json=getSku,proto3" json:"get_sku,omitempty"`
+	// Filter: "true" = only products with ingredient SKUs; "" = all products
+	IngredientsOnly string `protobuf:"bytes,6,opt,name=ingredients_only,json=ingredientsOnly,proto3" json:"ingredients_only,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *SearchProductsRequest) Reset() {
@@ -471,6 +490,13 @@ func (x *SearchProductsRequest) GetGetSku() bool {
 		return x.GetSku
 	}
 	return false
+}
+
+func (x *SearchProductsRequest) GetIngredientsOnly() string {
+	if x != nil {
+		return x.IngredientsOnly
+	}
+	return ""
 }
 
 type UpdateProductRequest struct {
@@ -603,19 +629,22 @@ type ProductSKUUpdate struct {
 	Unit         string  `protobuf:"bytes,7,opt,name=unit,proto3" json:"unit,omitempty"`
 	CostPrice    float64 `protobuf:"fixed64,8,opt,name=cost_price,json=costPrice,proto3" json:"cost_price,omitempty"`
 	SellingPrice float64 `protobuf:"fixed64,9,opt,name=selling_price,json=sellingPrice,proto3" json:"selling_price,omitempty"`
-	Stock        int32   `protobuf:"varint,10,opt,name=stock,proto3" json:"stock,omitempty"`
+	Stock        *int32  `protobuf:"varint,10,opt,name=stock,proto3,oneof" json:"stock,omitempty"`
 	MinimumStock int32   `protobuf:"varint,11,opt,name=minimum_stock,json=minimumStock,proto3" json:"minimum_stock,omitempty"`
 	Weight       float64 `protobuf:"fixed64,12,opt,name=weight,proto3" json:"weight,omitempty"`
 	Volume       float64 `protobuf:"fixed64,13,opt,name=volume,proto3" json:"volume,omitempty"`
 	// Expiry date in string form; accepts "2006-01-02" or a full RFC3339 timestamp
-	ExpiryDate    string            `protobuf:"bytes,14,opt,name=expiry_date,json=expiryDate,proto3" json:"expiry_date,omitempty"`
-	BatchNumber   string            `protobuf:"bytes,15,opt,name=batch_number,json=batchNumber,proto3" json:"batch_number,omitempty"`
-	Location      string            `protobuf:"bytes,16,opt,name=location,proto3" json:"location,omitempty"`
-	ImageUrl      string            `protobuf:"bytes,17,opt,name=image_url,json=imageUrl,proto3" json:"image_url,omitempty"`
-	IsActive      bool              `protobuf:"varint,18,opt,name=is_active,json=isActive,proto3" json:"is_active,omitempty"`
-	Metadata      map[string]string `protobuf:"bytes,19,rep,name=metadata,proto3" json:"metadata,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ExpiryDate        string                   `protobuf:"bytes,14,opt,name=expiry_date,json=expiryDate,proto3" json:"expiry_date,omitempty"`
+	BatchNumber       string                   `protobuf:"bytes,15,opt,name=batch_number,json=batchNumber,proto3" json:"batch_number,omitempty"`
+	Location          string                   `protobuf:"bytes,16,opt,name=location,proto3" json:"location,omitempty"`
+	ImageUrl          string                   `protobuf:"bytes,17,opt,name=image_url,json=imageUrl,proto3" json:"image_url,omitempty"`
+	IsActive          bool                     `protobuf:"varint,18,opt,name=is_active,json=isActive,proto3" json:"is_active,omitempty"`
+	Metadata          map[string]string        `protobuf:"bytes,19,rep,name=metadata,proto3" json:"metadata,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	StockTrackingMode string                   `protobuf:"bytes,20,opt,name=stock_tracking_mode,json=stockTrackingMode,proto3" json:"stock_tracking_mode,omitempty"`
+	IsIngredient      *bool                    `protobuf:"varint,21,opt,name=is_ingredient,json=isIngredient,proto3,oneof" json:"is_ingredient,omitempty"`
+	RecipeIngredients []*RecipeIngredientInput `protobuf:"bytes,22,rep,name=recipe_ingredients,json=recipeIngredients,proto3" json:"recipe_ingredients,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ProductSKUUpdate) Reset() {
@@ -712,8 +741,8 @@ func (x *ProductSKUUpdate) GetSellingPrice() float64 {
 }
 
 func (x *ProductSKUUpdate) GetStock() int32 {
-	if x != nil {
-		return x.Stock
+	if x != nil && x.Stock != nil {
+		return *x.Stock
 	}
 	return 0
 }
@@ -781,6 +810,79 @@ func (x *ProductSKUUpdate) GetMetadata() map[string]string {
 	return nil
 }
 
+func (x *ProductSKUUpdate) GetStockTrackingMode() string {
+	if x != nil {
+		return x.StockTrackingMode
+	}
+	return ""
+}
+
+func (x *ProductSKUUpdate) GetIsIngredient() bool {
+	if x != nil && x.IsIngredient != nil {
+		return *x.IsIngredient
+	}
+	return false
+}
+
+func (x *ProductSKUUpdate) GetRecipeIngredients() []*RecipeIngredientInput {
+	if x != nil {
+		return x.RecipeIngredients
+	}
+	return nil
+}
+
+type RecipeIngredientInput struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	IngredientSkuId string                 `protobuf:"bytes,1,opt,name=ingredient_sku_id,json=ingredientSkuId,proto3" json:"ingredient_sku_id,omitempty"`
+	Quantity        int32                  `protobuf:"varint,2,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *RecipeIngredientInput) Reset() {
+	*x = RecipeIngredientInput{}
+	mi := &file_product_v1_product_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecipeIngredientInput) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecipeIngredientInput) ProtoMessage() {}
+
+func (x *RecipeIngredientInput) ProtoReflect() protoreflect.Message {
+	mi := &file_product_v1_product_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecipeIngredientInput.ProtoReflect.Descriptor instead.
+func (*RecipeIngredientInput) Descriptor() ([]byte, []int) {
+	return file_product_v1_product_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *RecipeIngredientInput) GetIngredientSkuId() string {
+	if x != nil {
+		return x.IngredientSkuId
+	}
+	return ""
+}
+
+func (x *RecipeIngredientInput) GetQuantity() int32 {
+	if x != nil {
+		return x.Quantity
+	}
+	return 0
+}
+
 type DeleteProductRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -790,7 +892,7 @@ type DeleteProductRequest struct {
 
 func (x *DeleteProductRequest) Reset() {
 	*x = DeleteProductRequest{}
-	mi := &file_product_v1_product_proto_msgTypes[7]
+	mi := &file_product_v1_product_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -802,7 +904,7 @@ func (x *DeleteProductRequest) String() string {
 func (*DeleteProductRequest) ProtoMessage() {}
 
 func (x *DeleteProductRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_v1_product_proto_msgTypes[7]
+	mi := &file_product_v1_product_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -815,7 +917,7 @@ func (x *DeleteProductRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteProductRequest.ProtoReflect.Descriptor instead.
 func (*DeleteProductRequest) Descriptor() ([]byte, []int) {
-	return file_product_v1_product_proto_rawDescGZIP(), []int{7}
+	return file_product_v1_product_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *DeleteProductRequest) GetId() string {
@@ -835,7 +937,7 @@ type DeleteProductResponse struct {
 
 func (x *DeleteProductResponse) Reset() {
 	*x = DeleteProductResponse{}
-	mi := &file_product_v1_product_proto_msgTypes[8]
+	mi := &file_product_v1_product_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -847,7 +949,7 @@ func (x *DeleteProductResponse) String() string {
 func (*DeleteProductResponse) ProtoMessage() {}
 
 func (x *DeleteProductResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_product_v1_product_proto_msgTypes[8]
+	mi := &file_product_v1_product_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -860,7 +962,7 @@ func (x *DeleteProductResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteProductResponse.ProtoReflect.Descriptor instead.
 func (*DeleteProductResponse) Descriptor() ([]byte, []int) {
-	return file_product_v1_product_proto_rawDescGZIP(), []int{8}
+	return file_product_v1_product_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *DeleteProductResponse) GetSuccess() bool {
@@ -886,7 +988,7 @@ type ActivateProductRequest struct {
 
 func (x *ActivateProductRequest) Reset() {
 	*x = ActivateProductRequest{}
-	mi := &file_product_v1_product_proto_msgTypes[9]
+	mi := &file_product_v1_product_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -898,7 +1000,7 @@ func (x *ActivateProductRequest) String() string {
 func (*ActivateProductRequest) ProtoMessage() {}
 
 func (x *ActivateProductRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_v1_product_proto_msgTypes[9]
+	mi := &file_product_v1_product_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -911,7 +1013,7 @@ func (x *ActivateProductRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivateProductRequest.ProtoReflect.Descriptor instead.
 func (*ActivateProductRequest) Descriptor() ([]byte, []int) {
-	return file_product_v1_product_proto_rawDescGZIP(), []int{9}
+	return file_product_v1_product_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ActivateProductRequest) GetId() string {
@@ -930,7 +1032,7 @@ type DeactivateProductRequest struct {
 
 func (x *DeactivateProductRequest) Reset() {
 	*x = DeactivateProductRequest{}
-	mi := &file_product_v1_product_proto_msgTypes[10]
+	mi := &file_product_v1_product_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -942,7 +1044,7 @@ func (x *DeactivateProductRequest) String() string {
 func (*DeactivateProductRequest) ProtoMessage() {}
 
 func (x *DeactivateProductRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_v1_product_proto_msgTypes[10]
+	mi := &file_product_v1_product_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -955,7 +1057,7 @@ func (x *DeactivateProductRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeactivateProductRequest.ProtoReflect.Descriptor instead.
 func (*DeactivateProductRequest) Descriptor() ([]byte, []int) {
-	return file_product_v1_product_proto_rawDescGZIP(), []int{10}
+	return file_product_v1_product_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *DeactivateProductRequest) GetId() string {
@@ -977,7 +1079,7 @@ type LowStockProductsRequest struct {
 
 func (x *LowStockProductsRequest) Reset() {
 	*x = LowStockProductsRequest{}
-	mi := &file_product_v1_product_proto_msgTypes[11]
+	mi := &file_product_v1_product_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -989,7 +1091,7 @@ func (x *LowStockProductsRequest) String() string {
 func (*LowStockProductsRequest) ProtoMessage() {}
 
 func (x *LowStockProductsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_v1_product_proto_msgTypes[11]
+	mi := &file_product_v1_product_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1002,7 +1104,7 @@ func (x *LowStockProductsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LowStockProductsRequest.ProtoReflect.Descriptor instead.
 func (*LowStockProductsRequest) Descriptor() ([]byte, []int) {
-	return file_product_v1_product_proto_rawDescGZIP(), []int{11}
+	return file_product_v1_product_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *LowStockProductsRequest) GetPage() int32 {
@@ -1035,7 +1137,7 @@ type ProductResponse struct {
 
 func (x *ProductResponse) Reset() {
 	*x = ProductResponse{}
-	mi := &file_product_v1_product_proto_msgTypes[12]
+	mi := &file_product_v1_product_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1047,7 +1149,7 @@ func (x *ProductResponse) String() string {
 func (*ProductResponse) ProtoMessage() {}
 
 func (x *ProductResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_product_v1_product_proto_msgTypes[12]
+	mi := &file_product_v1_product_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1060,7 +1162,7 @@ func (x *ProductResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductResponse.ProtoReflect.Descriptor instead.
 func (*ProductResponse) Descriptor() ([]byte, []int) {
-	return file_product_v1_product_proto_rawDescGZIP(), []int{12}
+	return file_product_v1_product_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ProductResponse) GetProduct() *Product {
@@ -1092,7 +1194,7 @@ type Product struct {
 
 func (x *Product) Reset() {
 	*x = Product{}
-	mi := &file_product_v1_product_proto_msgTypes[13]
+	mi := &file_product_v1_product_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1104,7 +1206,7 @@ func (x *Product) String() string {
 func (*Product) ProtoMessage() {}
 
 func (x *Product) ProtoReflect() protoreflect.Message {
-	mi := &file_product_v1_product_proto_msgTypes[13]
+	mi := &file_product_v1_product_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1117,7 +1219,7 @@ func (x *Product) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Product.ProtoReflect.Descriptor instead.
 func (*Product) Descriptor() ([]byte, []int) {
-	return file_product_v1_product_proto_rawDescGZIP(), []int{13}
+	return file_product_v1_product_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *Product) GetId() string {
@@ -1219,36 +1321,38 @@ func (x *Product) GetCategoryName() string {
 }
 
 type ProductSKU struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	ProductId     string                 `protobuf:"bytes,2,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
-	Sku           string                 `protobuf:"bytes,3,opt,name=sku,proto3" json:"sku,omitempty"`
-	Barcode       string                 `protobuf:"bytes,4,opt,name=barcode,proto3" json:"barcode,omitempty"`
-	Variant       string                 `protobuf:"bytes,5,opt,name=variant,proto3" json:"variant,omitempty"`
-	Color         string                 `protobuf:"bytes,6,opt,name=color,proto3" json:"color,omitempty"`
-	Size          string                 `protobuf:"bytes,7,opt,name=size,proto3" json:"size,omitempty"`
-	Unit          string                 `protobuf:"bytes,8,opt,name=unit,proto3" json:"unit,omitempty"`
-	CostPrice     float64                `protobuf:"fixed64,9,opt,name=cost_price,json=costPrice,proto3" json:"cost_price,omitempty"`
-	SellingPrice  float64                `protobuf:"fixed64,10,opt,name=selling_price,json=sellingPrice,proto3" json:"selling_price,omitempty"`
-	Stock         int32                  `protobuf:"varint,11,opt,name=stock,proto3" json:"stock,omitempty"`
-	MinimumStock  int32                  `protobuf:"varint,12,opt,name=minimum_stock,json=minimumStock,proto3" json:"minimum_stock,omitempty"`
-	Weight        float64                `protobuf:"fixed64,13,opt,name=weight,proto3" json:"weight,omitempty"`
-	Volume        float64                `protobuf:"fixed64,14,opt,name=volume,proto3" json:"volume,omitempty"`
-	ExpiryDate    *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=expiry_date,json=expiryDate,proto3" json:"expiry_date,omitempty"`
-	BatchNumber   string                 `protobuf:"bytes,16,opt,name=batch_number,json=batchNumber,proto3" json:"batch_number,omitempty"`
-	Location      string                 `protobuf:"bytes,17,opt,name=location,proto3" json:"location,omitempty"`
-	ImageUrl      string                 `protobuf:"bytes,18,opt,name=image_url,json=imageUrl,proto3" json:"image_url,omitempty"`
-	IsActive      bool                   `protobuf:"varint,19,opt,name=is_active,json=isActive,proto3" json:"is_active,omitempty"`
-	Metadata      map[string]string      `protobuf:"bytes,20,rep,name=metadata,proto3" json:"metadata,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	CreatedAt     string                 `protobuf:"bytes,21,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     string                 `protobuf:"bytes,22,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Id                string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ProductId         string                 `protobuf:"bytes,2,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	Sku               string                 `protobuf:"bytes,3,opt,name=sku,proto3" json:"sku,omitempty"`
+	Barcode           string                 `protobuf:"bytes,4,opt,name=barcode,proto3" json:"barcode,omitempty"`
+	Variant           string                 `protobuf:"bytes,5,opt,name=variant,proto3" json:"variant,omitempty"`
+	Color             string                 `protobuf:"bytes,6,opt,name=color,proto3" json:"color,omitempty"`
+	Size              string                 `protobuf:"bytes,7,opt,name=size,proto3" json:"size,omitempty"`
+	Unit              string                 `protobuf:"bytes,8,opt,name=unit,proto3" json:"unit,omitempty"`
+	CostPrice         float64                `protobuf:"fixed64,9,opt,name=cost_price,json=costPrice,proto3" json:"cost_price,omitempty"`
+	SellingPrice      float64                `protobuf:"fixed64,10,opt,name=selling_price,json=sellingPrice,proto3" json:"selling_price,omitempty"`
+	Stock             int32                  `protobuf:"varint,11,opt,name=stock,proto3" json:"stock,omitempty"`
+	MinimumStock      int32                  `protobuf:"varint,12,opt,name=minimum_stock,json=minimumStock,proto3" json:"minimum_stock,omitempty"`
+	Weight            float64                `protobuf:"fixed64,13,opt,name=weight,proto3" json:"weight,omitempty"`
+	Volume            float64                `protobuf:"fixed64,14,opt,name=volume,proto3" json:"volume,omitempty"`
+	ExpiryDate        *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=expiry_date,json=expiryDate,proto3" json:"expiry_date,omitempty"`
+	BatchNumber       string                 `protobuf:"bytes,16,opt,name=batch_number,json=batchNumber,proto3" json:"batch_number,omitempty"`
+	Location          string                 `protobuf:"bytes,17,opt,name=location,proto3" json:"location,omitempty"`
+	ImageUrl          string                 `protobuf:"bytes,18,opt,name=image_url,json=imageUrl,proto3" json:"image_url,omitempty"`
+	IsActive          bool                   `protobuf:"varint,19,opt,name=is_active,json=isActive,proto3" json:"is_active,omitempty"`
+	Metadata          map[string]string      `protobuf:"bytes,20,rep,name=metadata,proto3" json:"metadata,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	CreatedAt         string                 `protobuf:"bytes,21,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt         string                 `protobuf:"bytes,22,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	StockTrackingMode string                 `protobuf:"bytes,23,opt,name=stock_tracking_mode,json=stockTrackingMode,proto3" json:"stock_tracking_mode,omitempty"`
+	IsIngredient      bool                   `protobuf:"varint,24,opt,name=is_ingredient,json=isIngredient,proto3" json:"is_ingredient,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ProductSKU) Reset() {
 	*x = ProductSKU{}
-	mi := &file_product_v1_product_proto_msgTypes[14]
+	mi := &file_product_v1_product_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1260,7 +1364,7 @@ func (x *ProductSKU) String() string {
 func (*ProductSKU) ProtoMessage() {}
 
 func (x *ProductSKU) ProtoReflect() protoreflect.Message {
-	mi := &file_product_v1_product_proto_msgTypes[14]
+	mi := &file_product_v1_product_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1273,7 +1377,7 @@ func (x *ProductSKU) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductSKU.ProtoReflect.Descriptor instead.
 func (*ProductSKU) Descriptor() ([]byte, []int) {
-	return file_product_v1_product_proto_rawDescGZIP(), []int{14}
+	return file_product_v1_product_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ProductSKU) GetId() string {
@@ -1430,12 +1534,26 @@ func (x *ProductSKU) GetUpdatedAt() string {
 	return ""
 }
 
+func (x *ProductSKU) GetStockTrackingMode() string {
+	if x != nil {
+		return x.StockTrackingMode
+	}
+	return ""
+}
+
+func (x *ProductSKU) GetIsIngredient() bool {
+	if x != nil {
+		return x.IsIngredient
+	}
+	return false
+}
+
 var File_product_v1_product_proto protoreflect.FileDescriptor
 
 const file_product_v1_product_proto_rawDesc = "" +
 	"\n" +
 	"\x18product/v1/product.proto\x12\n" +
-	"product.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xdf\x03\n" +
+	"product.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9e\x04\n" +
 	"\x14CreateProductRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x1f\n" +
@@ -1456,29 +1574,33 @@ const file_product_v1_product_proto_rawDesc = "" +
 	"\x06weight\x18\x10 \x01(\x01R\x06weight\x12\x16\n" +
 	"\x06volume\x18\x11 \x01(\x01R\x06volume\x12!\n" +
 	"\fbatch_number\x18\x12 \x01(\tR\vbatchNumber\x12\x1a\n" +
-	"\blocation\x18\x13 \x01(\tR\blocation\"<\n" +
+	"\blocation\x18\x13 \x01(\tR\blocation\x12=\n" +
+	"\vsku_updates\x18\x14 \x03(\v2\x1c.product.v1.ProductSKUUpdateR\n" +
+	"skuUpdates\"<\n" +
 	"\x11GetProductRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
-	"\aget_sku\x18\x02 \x01(\bR\x06getSku\"\x9b\x01\n" +
+	"\aget_sku\x18\x02 \x01(\bR\x06getSku\"\xc6\x01\n" +
 	"\x13ListProductsRequest\x12\x1b\n" +
 	"\tis_active\x18\x01 \x01(\tR\bisActive\x12\x1f\n" +
 	"\vcategory_id\x18\x02 \x01(\tR\n" +
 	"categoryId\x12\x12\n" +
 	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x19\n" +
 	"\bper_page\x18\x04 \x01(\x05R\aperPage\x12\x17\n" +
-	"\aget_sku\x18\x05 \x01(\bR\x06getSku\"\x97\x01\n" +
+	"\aget_sku\x18\x05 \x01(\bR\x06getSku\x12)\n" +
+	"\x10ingredients_only\x18\x06 \x01(\tR\x0fingredientsOnly\"\x97\x01\n" +
 	"\x14ListProductsResponse\x12/\n" +
 	"\bproducts\x18\x01 \x03(\v2\x13.product.v1.ProductR\bproducts\x12\x1f\n" +
 	"\vtotal_count\x18\x02 \x01(\x03R\n" +
 	"totalCount\x12\x12\n" +
 	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x19\n" +
-	"\bper_page\x18\x04 \x01(\x05R\aperPage\"\x90\x01\n" +
+	"\bper_page\x18\x04 \x01(\x05R\aperPage\"\xbb\x01\n" +
 	"\x15SearchProductsRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1b\n" +
 	"\tis_active\x18\x02 \x01(\tR\bisActive\x12\x12\n" +
 	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x19\n" +
 	"\bper_page\x18\x04 \x01(\x05R\aperPage\x12\x17\n" +
-	"\aget_sku\x18\x05 \x01(\bR\x06getSku\"\xed\x02\n" +
+	"\aget_sku\x18\x05 \x01(\bR\x06getSku\x12)\n" +
+	"\x10ingredients_only\x18\x06 \x01(\tR\x0fingredientsOnly\"\xed\x02\n" +
 	"\x14UpdateProductRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -1493,7 +1615,7 @@ const file_product_v1_product_proto_rawDesc = "" +
 	"\vsku_updates\x18\n" +
 	" \x03(\v2\x1c.product.v1.ProductSKUUpdateR\n" +
 	"skuUpdates\x12)\n" +
-	"\x11sku_ids_to_delete\x18\v \x03(\tR\x0eskuIdsToDelete\"\xf4\x04\n" +
+	"\x11sku_ids_to_delete\x18\v \x03(\tR\x0eskuIdsToDelete\"\xc1\x06\n" +
 	"\x10ProductSKUUpdate\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03sku\x18\x02 \x01(\tR\x03sku\x12\x18\n" +
@@ -1504,9 +1626,9 @@ const file_product_v1_product_proto_rawDesc = "" +
 	"\x04unit\x18\a \x01(\tR\x04unit\x12\x1d\n" +
 	"\n" +
 	"cost_price\x18\b \x01(\x01R\tcostPrice\x12#\n" +
-	"\rselling_price\x18\t \x01(\x01R\fsellingPrice\x12\x14\n" +
+	"\rselling_price\x18\t \x01(\x01R\fsellingPrice\x12\x19\n" +
 	"\x05stock\x18\n" +
-	" \x01(\x05R\x05stock\x12#\n" +
+	" \x01(\x05H\x00R\x05stock\x88\x01\x01\x12#\n" +
 	"\rminimum_stock\x18\v \x01(\x05R\fminimumStock\x12\x16\n" +
 	"\x06weight\x18\f \x01(\x01R\x06weight\x12\x16\n" +
 	"\x06volume\x18\r \x01(\x01R\x06volume\x12\x1f\n" +
@@ -1516,10 +1638,18 @@ const file_product_v1_product_proto_rawDesc = "" +
 	"\blocation\x18\x10 \x01(\tR\blocation\x12\x1b\n" +
 	"\timage_url\x18\x11 \x01(\tR\bimageUrl\x12\x1b\n" +
 	"\tis_active\x18\x12 \x01(\bR\bisActive\x12F\n" +
-	"\bmetadata\x18\x13 \x03(\v2*.product.v1.ProductSKUUpdate.MetadataEntryR\bmetadata\x1a;\n" +
+	"\bmetadata\x18\x13 \x03(\v2*.product.v1.ProductSKUUpdate.MetadataEntryR\bmetadata\x12.\n" +
+	"\x13stock_tracking_mode\x18\x14 \x01(\tR\x11stockTrackingMode\x12(\n" +
+	"\ris_ingredient\x18\x15 \x01(\bH\x01R\fisIngredient\x88\x01\x01\x12P\n" +
+	"\x12recipe_ingredients\x18\x16 \x03(\v2!.product.v1.RecipeIngredientInputR\x11recipeIngredients\x1a;\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"&\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\b\n" +
+	"\x06_stockB\x10\n" +
+	"\x0e_is_ingredient\"_\n" +
+	"\x15RecipeIngredientInput\x12*\n" +
+	"\x11ingredient_sku_id\x18\x01 \x01(\tR\x0fingredientSkuId\x12\x1a\n" +
+	"\bquantity\x18\x02 \x01(\x05R\bquantity\"&\n" +
 	"\x14DeleteProductRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"K\n" +
 	"\x15DeleteProductResponse\x12\x18\n" +
@@ -1554,7 +1684,7 @@ const file_product_v1_product_proto_rawDesc = "" +
 	"updated_at\x18\v \x01(\tR\tupdatedAt\x12*\n" +
 	"\x04skus\x18\f \x03(\v2\x16.product.v1.ProductSKUR\x04skus\x12\x1b\n" +
 	"\tsku_count\x18\r \x01(\x05R\bskuCount\x12#\n" +
-	"\rcategory_name\x18\x0e \x01(\tR\fcategoryName\"\xe1\x05\n" +
+	"\rcategory_name\x18\x0e \x01(\tR\fcategoryName\"\xb6\x06\n" +
 	"\n" +
 	"ProductSKU\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
@@ -1584,7 +1714,9 @@ const file_product_v1_product_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x15 \x01(\tR\tcreatedAt\x12\x1d\n" +
 	"\n" +
-	"updated_at\x18\x16 \x01(\tR\tupdatedAt\x1a;\n" +
+	"updated_at\x18\x16 \x01(\tR\tupdatedAt\x12.\n" +
+	"\x13stock_tracking_mode\x18\x17 \x01(\tR\x11stockTrackingMode\x12#\n" +
+	"\ris_ingredient\x18\x18 \x01(\bR\fisIngredient\x1a;\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x012\xc7\b\n" +
@@ -1612,7 +1744,7 @@ func file_product_v1_product_proto_rawDescGZIP() []byte {
 	return file_product_v1_product_proto_rawDescData
 }
 
-var file_product_v1_product_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_product_v1_product_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_product_v1_product_proto_goTypes = []any{
 	(*CreateProductRequest)(nil),     // 0: product.v1.CreateProductRequest
 	(*GetProductRequest)(nil),        // 1: product.v1.GetProductRequest
@@ -1621,49 +1753,52 @@ var file_product_v1_product_proto_goTypes = []any{
 	(*SearchProductsRequest)(nil),    // 4: product.v1.SearchProductsRequest
 	(*UpdateProductRequest)(nil),     // 5: product.v1.UpdateProductRequest
 	(*ProductSKUUpdate)(nil),         // 6: product.v1.ProductSKUUpdate
-	(*DeleteProductRequest)(nil),     // 7: product.v1.DeleteProductRequest
-	(*DeleteProductResponse)(nil),    // 8: product.v1.DeleteProductResponse
-	(*ActivateProductRequest)(nil),   // 9: product.v1.ActivateProductRequest
-	(*DeactivateProductRequest)(nil), // 10: product.v1.DeactivateProductRequest
-	(*LowStockProductsRequest)(nil),  // 11: product.v1.LowStockProductsRequest
-	(*ProductResponse)(nil),          // 12: product.v1.ProductResponse
-	(*Product)(nil),                  // 13: product.v1.Product
-	(*ProductSKU)(nil),               // 14: product.v1.ProductSKU
-	nil,                              // 15: product.v1.ProductSKUUpdate.MetadataEntry
-	nil,                              // 16: product.v1.ProductSKU.MetadataEntry
-	(*timestamppb.Timestamp)(nil),    // 17: google.protobuf.Timestamp
+	(*RecipeIngredientInput)(nil),    // 7: product.v1.RecipeIngredientInput
+	(*DeleteProductRequest)(nil),     // 8: product.v1.DeleteProductRequest
+	(*DeleteProductResponse)(nil),    // 9: product.v1.DeleteProductResponse
+	(*ActivateProductRequest)(nil),   // 10: product.v1.ActivateProductRequest
+	(*DeactivateProductRequest)(nil), // 11: product.v1.DeactivateProductRequest
+	(*LowStockProductsRequest)(nil),  // 12: product.v1.LowStockProductsRequest
+	(*ProductResponse)(nil),          // 13: product.v1.ProductResponse
+	(*Product)(nil),                  // 14: product.v1.Product
+	(*ProductSKU)(nil),               // 15: product.v1.ProductSKU
+	nil,                              // 16: product.v1.ProductSKUUpdate.MetadataEntry
+	nil,                              // 17: product.v1.ProductSKU.MetadataEntry
+	(*timestamppb.Timestamp)(nil),    // 18: google.protobuf.Timestamp
 }
 var file_product_v1_product_proto_depIdxs = []int32{
-	13, // 0: product.v1.ListProductsResponse.products:type_name -> product.v1.Product
-	6,  // 1: product.v1.UpdateProductRequest.sku_updates:type_name -> product.v1.ProductSKUUpdate
-	15, // 2: product.v1.ProductSKUUpdate.metadata:type_name -> product.v1.ProductSKUUpdate.MetadataEntry
-	13, // 3: product.v1.ProductResponse.product:type_name -> product.v1.Product
-	14, // 4: product.v1.Product.skus:type_name -> product.v1.ProductSKU
-	17, // 5: product.v1.ProductSKU.expiry_date:type_name -> google.protobuf.Timestamp
-	16, // 6: product.v1.ProductSKU.metadata:type_name -> product.v1.ProductSKU.MetadataEntry
-	0,  // 7: product.v1.ProductService.CreateProduct:input_type -> product.v1.CreateProductRequest
-	1,  // 8: product.v1.ProductService.GetProduct:input_type -> product.v1.GetProductRequest
-	2,  // 9: product.v1.ProductService.ListProducts:input_type -> product.v1.ListProductsRequest
-	4,  // 10: product.v1.ProductService.SearchProducts:input_type -> product.v1.SearchProductsRequest
-	5,  // 11: product.v1.ProductService.UpdateProduct:input_type -> product.v1.UpdateProductRequest
-	7,  // 12: product.v1.ProductService.DeleteProduct:input_type -> product.v1.DeleteProductRequest
-	9,  // 13: product.v1.ProductService.ActivateProduct:input_type -> product.v1.ActivateProductRequest
-	10, // 14: product.v1.ProductService.DeactivateProduct:input_type -> product.v1.DeactivateProductRequest
-	11, // 15: product.v1.ProductService.GetLowStockProducts:input_type -> product.v1.LowStockProductsRequest
-	12, // 16: product.v1.ProductService.CreateProduct:output_type -> product.v1.ProductResponse
-	12, // 17: product.v1.ProductService.GetProduct:output_type -> product.v1.ProductResponse
-	3,  // 18: product.v1.ProductService.ListProducts:output_type -> product.v1.ListProductsResponse
-	3,  // 19: product.v1.ProductService.SearchProducts:output_type -> product.v1.ListProductsResponse
-	12, // 20: product.v1.ProductService.UpdateProduct:output_type -> product.v1.ProductResponse
-	8,  // 21: product.v1.ProductService.DeleteProduct:output_type -> product.v1.DeleteProductResponse
-	8,  // 22: product.v1.ProductService.ActivateProduct:output_type -> product.v1.DeleteProductResponse
-	8,  // 23: product.v1.ProductService.DeactivateProduct:output_type -> product.v1.DeleteProductResponse
-	3,  // 24: product.v1.ProductService.GetLowStockProducts:output_type -> product.v1.ListProductsResponse
-	16, // [16:25] is the sub-list for method output_type
-	7,  // [7:16] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	6,  // 0: product.v1.CreateProductRequest.sku_updates:type_name -> product.v1.ProductSKUUpdate
+	14, // 1: product.v1.ListProductsResponse.products:type_name -> product.v1.Product
+	6,  // 2: product.v1.UpdateProductRequest.sku_updates:type_name -> product.v1.ProductSKUUpdate
+	16, // 3: product.v1.ProductSKUUpdate.metadata:type_name -> product.v1.ProductSKUUpdate.MetadataEntry
+	7,  // 4: product.v1.ProductSKUUpdate.recipe_ingredients:type_name -> product.v1.RecipeIngredientInput
+	14, // 5: product.v1.ProductResponse.product:type_name -> product.v1.Product
+	15, // 6: product.v1.Product.skus:type_name -> product.v1.ProductSKU
+	18, // 7: product.v1.ProductSKU.expiry_date:type_name -> google.protobuf.Timestamp
+	17, // 8: product.v1.ProductSKU.metadata:type_name -> product.v1.ProductSKU.MetadataEntry
+	0,  // 9: product.v1.ProductService.CreateProduct:input_type -> product.v1.CreateProductRequest
+	1,  // 10: product.v1.ProductService.GetProduct:input_type -> product.v1.GetProductRequest
+	2,  // 11: product.v1.ProductService.ListProducts:input_type -> product.v1.ListProductsRequest
+	4,  // 12: product.v1.ProductService.SearchProducts:input_type -> product.v1.SearchProductsRequest
+	5,  // 13: product.v1.ProductService.UpdateProduct:input_type -> product.v1.UpdateProductRequest
+	8,  // 14: product.v1.ProductService.DeleteProduct:input_type -> product.v1.DeleteProductRequest
+	10, // 15: product.v1.ProductService.ActivateProduct:input_type -> product.v1.ActivateProductRequest
+	11, // 16: product.v1.ProductService.DeactivateProduct:input_type -> product.v1.DeactivateProductRequest
+	12, // 17: product.v1.ProductService.GetLowStockProducts:input_type -> product.v1.LowStockProductsRequest
+	13, // 18: product.v1.ProductService.CreateProduct:output_type -> product.v1.ProductResponse
+	13, // 19: product.v1.ProductService.GetProduct:output_type -> product.v1.ProductResponse
+	3,  // 20: product.v1.ProductService.ListProducts:output_type -> product.v1.ListProductsResponse
+	3,  // 21: product.v1.ProductService.SearchProducts:output_type -> product.v1.ListProductsResponse
+	13, // 22: product.v1.ProductService.UpdateProduct:output_type -> product.v1.ProductResponse
+	9,  // 23: product.v1.ProductService.DeleteProduct:output_type -> product.v1.DeleteProductResponse
+	9,  // 24: product.v1.ProductService.ActivateProduct:output_type -> product.v1.DeleteProductResponse
+	9,  // 25: product.v1.ProductService.DeactivateProduct:output_type -> product.v1.DeleteProductResponse
+	3,  // 26: product.v1.ProductService.GetLowStockProducts:output_type -> product.v1.ListProductsResponse
+	18, // [18:27] is the sub-list for method output_type
+	9,  // [9:18] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_product_v1_product_proto_init() }
@@ -1671,13 +1806,14 @@ func file_product_v1_product_proto_init() {
 	if File_product_v1_product_proto != nil {
 		return
 	}
+	file_product_v1_product_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_product_v1_product_proto_rawDesc), len(file_product_v1_product_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   17,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -49,6 +49,7 @@ func (h *ProductHandler) CreateProduct(ctx context.Context, req *productv1.Creat
 		Volume:       req.Volume,
 		BatchNumber:  req.BatchNumber,
 		Location:     req.Location,
+		SKUUpdates:   productSKUUpdatesFromProto(req.SkuUpdates),
 	})
 	if err != nil {
 		return nil, apperror.MapError(err).GRPCStatus().Err()
@@ -106,7 +107,7 @@ func (h *ProductHandler) GetProduct(ctx context.Context, req *productv1.GetProdu
 
 // ListProducts lists products with filters and pagination
 func (h *ProductHandler) ListProducts(ctx context.Context, req *productv1.ListProductsRequest) (*productv1.ListProductsResponse, error) {
-	result, err := h.service.ListProducts(ctx, req.IsActive, req.CategoryId, req.Page, req.PerPage)
+	result, err := h.service.ListProductsFiltered(ctx, req.IsActive, req.CategoryId, req.IngredientsOnly == "true", req.Page, req.PerPage)
 	if err != nil {
 		return nil, apperror.MapError(err).GRPCStatus().Err()
 	}
@@ -128,7 +129,7 @@ func (h *ProductHandler) ListProducts(ctx context.Context, req *productv1.ListPr
 
 // SearchProducts searches products by name
 func (h *ProductHandler) SearchProducts(ctx context.Context, req *productv1.SearchProductsRequest) (*productv1.ListProductsResponse, error) {
-	result, err := h.service.SearchProducts(ctx, req.Name, req.IsActive, req.Page, req.PerPage)
+	result, err := h.service.SearchProductsFiltered(ctx, req.Name, req.IsActive, req.IngredientsOnly == "true", req.Page, req.PerPage)
 	if err != nil {
 		return nil, apperror.MapError(err).GRPCStatus().Err()
 	}
@@ -150,33 +151,7 @@ func (h *ProductHandler) SearchProducts(ctx context.Context, req *productv1.Sear
 
 // UpdateProduct updates a product
 func (h *ProductHandler) UpdateProduct(ctx context.Context, req *productv1.UpdateProductRequest) (*productv1.ProductResponse, error) {
-	// Convert SKU updates
-	var skuUpdates []product.SKUUpdateItem
-	for _, sku := range req.SkuUpdates {
-		skuUpdates = append(skuUpdates, product.SKUUpdateItem{
-			ID:           sku.Id,
-			SKU:          sku.Sku,
-			Barcode:      sku.Barcode,
-			Variant:      sku.Variant,
-			Color:        sku.Color,
-			Size:         sku.Size,
-			Unit:         sku.Unit,
-			CostPrice:    sku.CostPrice,
-			SellingPrice: sku.SellingPrice,
-			Stock:        sku.Stock,
-			MinimumStock: sku.MinimumStock,
-			Weight:       sku.Weight,
-			Volume:       sku.Volume,
-			BatchNumber:  sku.BatchNumber,
-			Location:     sku.Location,
-			ImageURL:     sku.ImageUrl,
-			IsActive:     sku.IsActive,
-			Metadata:     sku.Metadata,
-		})
-		if len(skuUpdates) > 0 {
-			skuUpdates[len(skuUpdates)-1].ExpiryDate = sku.ExpiryDate
-		}
-	}
+	skuUpdates := productSKUUpdatesFromProto(req.SkuUpdates)
 
 	p, err := h.service.UpdateProduct(ctx, product.UpdateProductRequest{
 		ID:           req.Id,
@@ -228,6 +203,33 @@ func (h *ProductHandler) UpdateProduct(ctx context.Context, req *productv1.Updat
 	return &productv1.ProductResponse{
 		Product: protoProduct,
 	}, nil
+}
+
+func productSKUUpdatesFromProto(rows []*productv1.ProductSKUUpdate) []product.SKUUpdateItem {
+	items := make([]product.SKUUpdateItem, 0, len(rows))
+	for _, row := range rows {
+		if row == nil {
+			continue
+		}
+		recipe := make([]product.RecipeIngredientUpdate, 0, len(row.RecipeIngredients))
+		for _, ingredient := range row.RecipeIngredients {
+			if ingredient == nil {
+				continue
+			}
+			recipe = append(recipe, product.RecipeIngredientUpdate{IngredientSKUID: ingredient.IngredientSkuId, Quantity: ingredient.Quantity})
+		}
+		items = append(items, product.SKUUpdateItem{
+			ID: row.Id, SKU: row.Sku, Barcode: row.Barcode, Variant: row.Variant,
+			Color: row.Color, Size: row.Size, Unit: row.Unit,
+			CostPrice: row.CostPrice, SellingPrice: row.SellingPrice, Stock: row.Stock,
+			MinimumStock: row.MinimumStock, Weight: row.Weight, Volume: row.Volume,
+			ExpiryDate: row.ExpiryDate, BatchNumber: row.BatchNumber, Location: row.Location,
+			ImageURL: row.ImageUrl, IsActive: row.IsActive, Metadata: row.Metadata,
+			StockTrackingMode: row.StockTrackingMode, IsIngredient: row.IsIngredient,
+			RecipeIngredients: recipe,
+		})
+	}
+	return items
 }
 
 // DeleteProduct deletes a product
@@ -423,26 +425,28 @@ func toProtoProductFromGORM(p *gormdb.Product) *productv1.Product {
 // toProtoProductSKUFromGORM converts a GORM ProductSKU model to proto ProductSKU
 func toProtoProductSKUFromGORM(sku *gormdb.ProductSKU) *productv1.ProductSKU {
 	protoSKU := &productv1.ProductSKU{
-		Id:           sku.ID.String(),
-		ProductId:    sku.ProductID.String(),
-		Sku:          sku.SKU,
-		Barcode:      sku.Barcode,
-		Variant:      sku.Variant,
-		Color:        sku.Color,
-		Size:         sku.Size,
-		Unit:         sku.Unit,
-		CostPrice:    sku.CostPrice,
-		SellingPrice: sku.SellingPrice,
-		Stock:        sku.Stock,
-		MinimumStock: sku.MinimumStock,
-		Weight:       sku.Weight,
-		Volume:       sku.Volume,
-		BatchNumber:  sku.BatchNumber,
-		Location:     sku.Location,
-		ImageUrl:     sku.ImageURL,
-		IsActive:     sku.IsActive,
-		CreatedAt:    sku.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
-		UpdatedAt:    sku.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"),
+		Id:                sku.ID.String(),
+		ProductId:         sku.ProductID.String(),
+		Sku:               sku.SKU,
+		Barcode:           sku.Barcode,
+		Variant:           sku.Variant,
+		Color:             sku.Color,
+		Size:              sku.Size,
+		Unit:              sku.Unit,
+		CostPrice:         sku.CostPrice,
+		SellingPrice:      sku.SellingPrice,
+		Stock:             sku.Stock,
+		StockTrackingMode: sku.StockTrackingMode,
+		IsIngredient:      sku.IsIngredient,
+		MinimumStock:      sku.MinimumStock,
+		Weight:            sku.Weight,
+		Volume:            sku.Volume,
+		BatchNumber:       sku.BatchNumber,
+		Location:          sku.Location,
+		ImageUrl:          sku.ImageURL,
+		IsActive:          sku.IsActive,
+		CreatedAt:         sku.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+		UpdatedAt:         sku.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"),
 	}
 
 	if sku.ExpiryDate != nil {

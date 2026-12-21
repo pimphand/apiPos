@@ -2406,7 +2406,7 @@
         ]
       },
       "delete": {
-        "summary": "DeletePayment deletes a payment",
+        "summary": "DeletePayment is retained for compatibility, but payment records cannot be permanently deleted.\nUse the sale cancellation or refund flow instead.",
         "operationId": "PaymentService_DeletePayment",
         "responses": {
           "200": {
@@ -2898,6 +2898,100 @@
         ]
       }
     },
+    "/api/v1/product-skus/{skuId}/recipe": {
+      "get": {
+        "operationId": "ProductServiceSKUService_GetRecipe",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RecipeResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "skuId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ProductServiceSKUService"
+        ]
+      },
+      "delete": {
+        "operationId": "ProductServiceSKUService_DeleteRecipe",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RecipeResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "skuId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ProductServiceSKUService"
+        ]
+      },
+      "put": {
+        "operationId": "ProductServiceSKUService_ReplaceRecipe",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RecipeResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "skuId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ProductServiceSKUServiceReplaceRecipeBody"
+            }
+          }
+        ],
+        "tags": [
+          "ProductServiceSKUService"
+        ]
+      }
+    },
     "/api/v1/products": {
       "get": {
         "summary": "ListProducts lists products with filters",
@@ -2950,6 +3044,13 @@
             "in": "query",
             "required": false,
             "type": "boolean"
+          },
+          {
+            "name": "ingredientsOnly",
+            "description": "Filter: \"true\" = only products with ingredient SKUs; \"\" = all products",
+            "in": "query",
+            "required": false,
+            "type": "string"
           }
         ],
         "tags": [
@@ -3086,6 +3187,13 @@
             "in": "query",
             "required": false,
             "type": "boolean"
+          },
+          {
+            "name": "ingredientsOnly",
+            "description": "Filter: \"true\" = only products with ingredient SKUs; \"\" = all products",
+            "in": "query",
+            "required": false,
+            "type": "string"
           }
         ],
         "tags": [
@@ -5282,6 +5390,18 @@
       },
       "title": "CreateProductSKURequest is the request for creating a product SKU"
     },
+    "ProductServiceSKUServiceReplaceRecipeBody": {
+      "type": "object",
+      "properties": {
+        "ingredients": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/productskuV1RecipeIngredientInput"
+          }
+        }
+      }
+    },
     "ProductServiceSKUServiceUpdateProductSKUBody": {
       "type": "object",
       "properties": {
@@ -5726,6 +5846,24 @@
         },
         "updatedAt": {
           "type": "string"
+        },
+        "stockTrackingMode": {
+          "type": "string"
+        },
+        "isIngredient": {
+          "type": "boolean"
+        }
+      }
+    },
+    "productV1RecipeIngredientInput": {
+      "type": "object",
+      "properties": {
+        "ingredientSkuId": {
+          "type": "string"
+        },
+        "quantity": {
+          "type": "integer",
+          "format": "int32"
         }
       }
     },
@@ -5809,9 +5947,27 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "stockTrackingMode": {
+          "type": "string"
+        },
+        "isIngredient": {
+          "type": "boolean"
         }
       },
       "title": "ProductSKU represents a product variant/SKU item"
+    },
+    "productskuV1RecipeIngredientInput": {
+      "type": "object",
+      "properties": {
+        "ingredientSkuId": {
+          "type": "string"
+        },
+        "quantity": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
     },
     "protobufAny": {
       "type": "object",
@@ -6107,6 +6263,9 @@
           "type": "string"
         },
         "description": {
+          "type": "string"
+        },
+        "productSkuId": {
           "type": "string"
         }
       }
@@ -6482,6 +6641,13 @@
         },
         "location": {
           "type": "string"
+        },
+        "skuUpdates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ProductSKUUpdate"
+          }
         }
       }
     },
@@ -6599,6 +6765,10 @@
         "description": {
           "type": "string",
           "title": "Optional: custom description"
+        },
+        "productSkuId": {
+          "type": "string",
+          "description": "Optional direct-stock SKU; recipe-managed SKUs cannot be adjusted directly."
         }
       }
     },
@@ -6992,6 +7162,9 @@
           "type": "string"
         },
         "createdAt": {
+          "type": "string"
+        },
+        "productSkuId": {
           "type": "string"
         }
       }
@@ -8001,6 +8174,19 @@
           "additionalProperties": {
             "type": "string"
           }
+        },
+        "stockTrackingMode": {
+          "type": "string"
+        },
+        "isIngredient": {
+          "type": "boolean"
+        },
+        "recipeIngredients": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/productV1RecipeIngredientInput"
+          }
         }
       }
     },
@@ -8111,6 +8297,53 @@
           "format": "int32"
         },
         "perPage": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "v1RecipeIngredient": {
+      "type": "object",
+      "properties": {
+        "ingredientSkuId": {
+          "type": "string"
+        },
+        "productName": {
+          "type": "string"
+        },
+        "sku": {
+          "type": "string"
+        },
+        "variant": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "quantity": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "stock": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "v1RecipeResponse": {
+      "type": "object",
+      "properties": {
+        "skuId": {
+          "type": "string"
+        },
+        "ingredients": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RecipeIngredient"
+          }
+        },
+        "availableStock": {
           "type": "integer",
           "format": "int32"
         }

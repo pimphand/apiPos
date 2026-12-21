@@ -711,6 +711,12 @@
             "type": "boolean",
             "default": false,
             "description": "Include SKUs in response (default false for performance)"
+          },
+          {
+            "name": "ingredients_only",
+            "in": "query",
+            "type": "string",
+            "description": "Set to \"true\" to list only products with SKUs marked as ingredients"
           }
         ],
         "responses": {
@@ -901,6 +907,12 @@
             "type": "boolean",
             "default": false,
             "description": "Include SKUs in response (default false for performance)"
+          },
+          {
+            "name": "ingredients_only",
+            "in": "query",
+            "type": "string",
+            "description": "Set to \"true\" to list only products with SKUs marked as ingredients"
           }
         ],
         "responses": {
@@ -4629,7 +4641,6 @@
     "CreateProductRequest": {
       "type": "object",
       "required": [
-        "sku",
         "name",
         "selling_price",
         "category_id"
@@ -4713,6 +4724,13 @@
           "type": "string",
           "description": "Storage location",
           "example": "A1-B2"
+        },
+        "sku_updates": {
+          "type": "array",
+          "description": "Create SKUs and recipes together with the product in one transaction",
+          "items": {
+            "$ref": "#/definitions/ProductSKUUpdate"
+          }
         }
       }
     },
@@ -4853,6 +4871,22 @@
           "description": "Additional metadata (key-value pairs)",
           "additionalProperties": {
             "type": "string"
+          }
+        },
+        "stock_tracking_mode": {
+          "type": "string",
+          "enum": ["DIRECT", "RECIPE"],
+          "description": "Recipe-tracked stock is calculated from ingredients"
+        },
+        "is_ingredient": {
+          "type": "boolean",
+          "description": "Include this direct-stock SKU in the Ingredients tab and recipe selectors"
+        },
+        "recipe_ingredients": {
+          "type": "array",
+          "description": "Recipe components for a RECIPE SKU",
+          "items": {
+            "$ref": "#/definitions/RecipeIngredientInput"
           }
         }
       }
@@ -5250,6 +5284,9 @@
         "stock_tracking_mode": {
           "type": "string",
           "enum": ["DIRECT", "RECIPE"]
+        },
+        "is_ingredient": {
+          "type": "boolean"
         },
         "cost_price": {
           "type": "number",

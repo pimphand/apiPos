@@ -6,12 +6,15 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
+	"apiPos/internal/apperror"
 	gormdb "apiPos/internal/database/gorm"
 	"apiPos/internal/repository"
+	"google.golang.org/grpc/codes"
 )
 
 // mockProductRepo is a mock for ProductRepository
@@ -25,6 +28,17 @@ type mockProductRepo struct {
 	activateFunc     func(ctx context.Context, id string) error
 	deactivateFunc   func(ctx context.Context, id string) error
 	getLowStockFunc  func(ctx context.Context, params repository.PaginationParams) ([]gormdb.Product, int64, error)
+}
+
+func TestMapProductConfigurationErrorPreservesUniqueViolation(t *testing.T) {
+	err := mapProductConfigurationError(&pgconn.PgError{
+		Code:           "23505",
+		ConstraintName: "product_skus_product_id_sku_key",
+	})
+
+	mapped := apperror.MapError(err)
+	assert.Equal(t, codes.AlreadyExists, mapped.Code)
+	assert.Equal(t, "Product SKU already exists", mapped.Message)
 }
 
 func (m *mockProductRepo) Create(ctx context.Context, product *gormdb.Product) error {

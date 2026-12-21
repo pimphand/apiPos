@@ -33,6 +33,7 @@ message ProductSKU {
   google.protobuf.Timestamp created_at = 21;
   google.protobuf.Timestamp updated_at = 22;
   string stock_tracking_mode = 23;
+  bool is_ingredient = 24;
 }
 
 // CreateProductSKURequest is the request for creating a product SKU

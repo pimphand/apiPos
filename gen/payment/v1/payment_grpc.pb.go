@@ -39,7 +39,8 @@ type PaymentServiceClient interface {
 	GetPaymentsBySale(ctx context.Context, in *GetPaymentsBySaleRequest, opts ...grpc.CallOption) (*ListPaymentsResponse, error)
 	// ListPayments lists payments with filters
 	ListPayments(ctx context.Context, in *ListPaymentsRequest, opts ...grpc.CallOption) (*ListPaymentsResponse, error)
-	// DeletePayment deletes a payment
+	// DeletePayment is retained for compatibility, but payment records cannot be permanently deleted.
+	// Use the sale cancellation or refund flow instead.
 	DeletePayment(ctx context.Context, in *DeletePaymentRequest, opts ...grpc.CallOption) (*DeletePaymentResponse, error)
 	// GetPaymentSummary gets payment summary for a sale
 	GetPaymentSummary(ctx context.Context, in *GetPaymentSummaryRequest, opts ...grpc.CallOption) (*PaymentSummaryResponse, error)
@@ -125,7 +126,8 @@ type PaymentServiceServer interface {
 	GetPaymentsBySale(context.Context, *GetPaymentsBySaleRequest) (*ListPaymentsResponse, error)
 	// ListPayments lists payments with filters
 	ListPayments(context.Context, *ListPaymentsRequest) (*ListPaymentsResponse, error)
-	// DeletePayment deletes a payment
+	// DeletePayment is retained for compatibility, but payment records cannot be permanently deleted.
+	// Use the sale cancellation or refund flow instead.
 	DeletePayment(context.Context, *DeletePaymentRequest) (*DeletePaymentResponse, error)
 	// GetPaymentSummary gets payment summary for a sale
 	GetPaymentSummary(context.Context, *GetPaymentSummaryRequest) (*PaymentSummaryResponse, error)

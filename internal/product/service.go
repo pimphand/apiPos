@@ -51,7 +51,6 @@ func (s *Service) CreateProduct(ctx context.Context, req CreateProductRequest) (
 		}
 	}
 
-	// Create product
 	product := &gormdb.Product{
 		SKU:          req.SKU,
 		Barcode:      req.Barcode,
@@ -63,40 +62,36 @@ func (s *Service) CreateProduct(ctx context.Context, req CreateProductRequest) (
 		Stock:        req.Stock,
 		MinimumStock: req.MinimumStock,
 	}
-
-	if err := s.repos.Product.Create(ctx, product); err != nil {
-		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to create product", err)
+	configs := make([]repository.ProductSKUConfiguration, 0, len(req.SKUUpdates)+1)
+	if len(req.SKUUpdates) > 0 {
+		for _, item := range req.SKUUpdates {
+			config, err := skuConfiguration(item, product.ID, true)
+			if err != nil {
+				return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid SKU or recipe configuration", err)
+			}
+			configs = append(configs, config)
+		}
+	} else if req.SKU != "" {
+		configs = append(configs, repository.ProductSKUConfiguration{SKU: gormdb.ProductSKU{
+			SKU: req.SKU, Barcode: req.Barcode, Variant: req.Variant, Color: req.Color,
+			Size: req.Size, Unit: req.Unit, CostPrice: req.CostPrice,
+			SellingPrice: req.SellingPrice, Stock: req.Stock, MinimumStock: req.MinimumStock,
+			Weight: req.Weight, Volume: req.Volume, BatchNumber: req.BatchNumber,
+			Location: req.Location, IsActive: true,
+		}})
 	}
 
-	// Create default SKU if SKU is provided
-	if req.SKU != "" {
-		defaultSKU := &gormdb.ProductSKU{
-			ProductID:    product.ID,
-			SKU:          req.SKU,
-			Barcode:      req.Barcode,
-			Variant:      req.Variant,
-			Color:        req.Color,
-			Size:         req.Size,
-			Unit:         req.Unit,
-			CostPrice:    req.CostPrice,
-			SellingPrice: req.SellingPrice,
-			Stock:        req.Stock,
-			MinimumStock: req.MinimumStock,
-			Weight:       req.Weight,
-			Volume:       req.Volume,
-			BatchNumber:  req.BatchNumber,
-			Location:     req.Location,
-			IsActive:     true,
+	if len(configs) == 0 {
+		if err := s.repos.Product.Create(ctx, product); err != nil {
+			return nil, apperror.Wrap(apperror.ErrInternal, "Failed to create product", err)
 		}
-
-		if req.Unit != "" {
-			defaultSKU.Unit = req.Unit
-		} else {
-			defaultSKU.Unit = "pcs"
+	} else {
+		db := s.repos.DB()
+		if db == nil {
+			return nil, apperror.Wrap(apperror.ErrInternal, "Product configuration storage is unavailable", nil)
 		}
-
-		if err := s.repos.ProductSKU.Create(ctx, defaultSKU); err != nil {
-			return nil, apperror.Wrap(apperror.ErrInternal, "Failed to create default SKU", err)
+		if err := repository.SaveProductConfiguration(ctx, db, product, configs, nil); err != nil {
+			return nil, mapProductConfigurationError(err)
 		}
 	}
 
@@ -162,6 +157,10 @@ func (s *Service) GetProductBySKU(ctx context.Context, sku string) (*gormdb.Prod
 
 // ListProducts lists products with filters and pagination
 func (s *Service) ListProducts(ctx context.Context, isActiveStr string, categoryIDStr string, page, perPage int32) (*ListProductsResult, error) {
+	return s.ListProductsFiltered(ctx, isActiveStr, categoryIDStr, false, page, perPage)
+}
+
+func (s *Service) ListProductsFiltered(ctx context.Context, isActiveStr, categoryIDStr string, ingredientsOnly bool, page, perPage int32) (*ListProductsResult, error) {
 	if page <= 0 {
 		page = 1
 	}
@@ -173,10 +172,11 @@ func (s *Service) ListProducts(ctx context.Context, isActiveStr string, category
 	}
 
 	products, totalCount, err := s.repos.Product.List(ctx, repository.ProductListParams{
-		IsActive:   isActiveStr,
-		CategoryID: categoryIDStr,
-		Page:       page,
-		PerPage:    perPage,
+		IsActive:        isActiveStr,
+		CategoryID:      categoryIDStr,
+		IngredientsOnly: ingredientsOnly,
+		Page:            page,
+		PerPage:         perPage,
 	})
 	if err != nil {
 		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to list products", err)
@@ -224,6 +224,10 @@ func (s *Service) LoadProductSKUs(ctx context.Context, products []gormdb.Product
 
 // SearchProducts searches products by name
 func (s *Service) SearchProducts(ctx context.Context, name string, isActiveStr string, page, perPage int32) (*ListProductsResult, error) {
+	return s.SearchProductsFiltered(ctx, name, isActiveStr, false, page, perPage)
+}
+
+func (s *Service) SearchProductsFiltered(ctx context.Context, name, isActiveStr string, ingredientsOnly bool, page, perPage int32) (*ListProductsResult, error) {
 	if page <= 0 {
 		page = 1
 	}
@@ -235,10 +239,11 @@ func (s *Service) SearchProducts(ctx context.Context, name string, isActiveStr s
 	}
 
 	products, totalCount, err := s.repos.Product.SearchByName(ctx, repository.ProductSearchParams{
-		Name:     name,
-		IsActive: isActiveStr,
-		Page:     page,
-		PerPage:  perPage,
+		Name:            name,
+		IsActive:        isActiveStr,
+		IngredientsOnly: ingredientsOnly,
+		Page:            page,
+		PerPage:         perPage,
 	})
 	if err != nil {
 		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to search products", err)
@@ -289,142 +294,53 @@ func (s *Service) UpdateProduct(ctx context.Context, req UpdateProductRequest) (
 		product.MinimumStock = req.MinimumStock
 	}
 	product.IsActive = req.IsActive
-
-	if err := s.repos.Product.Update(ctx, product); err != nil {
-		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to update product", err)
-	}
-
-	// Delete SKUs
-	for _, skuID := range req.SKUsToDelete {
-		if isValidUUID(skuID) {
-			skuUUID, _ := uuid.Parse(skuID)
-			_ = s.repos.ProductSKU.Delete(ctx, skuUUID)
-		}
-	}
-
-	// Create or update SKUs
-	for _, skuItem := range req.SKUUpdates {
-		if skuItem.ID != "" && isValidUUID(skuItem.ID) {
-			// Update existing SKU
-			skuUUID, _ := uuid.Parse(skuItem.ID)
-			existingSKU, err := s.repos.ProductSKU.GetByID(ctx, skuUUID)
-			if err != nil {
-				continue // skip if not found
+	configs := make([]repository.ProductSKUConfiguration, 0, len(req.SKUUpdates))
+	for _, item := range req.SKUUpdates {
+		var sku gormdb.ProductSKU
+		if item.ID != "" {
+			skuID, parseErr := uuid.Parse(item.ID)
+			if parseErr != nil {
+				return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid SKU ID", parseErr)
 			}
-
-			if skuItem.SKU != "" {
-				existingSKU.SKU = skuItem.SKU
+			current, getErr := s.repos.ProductSKU.GetByID(ctx, skuID)
+			if getErr != nil {
+				return nil, mapProductConfigurationError(getErr)
 			}
-			if skuItem.Barcode != "" {
-				existingSKU.Barcode = skuItem.Barcode
+			if current.ProductID != product.ID {
+				return nil, apperror.Wrap(apperror.ErrInvalidRequest, "SKU does not belong to this product", nil)
 			}
-			if skuItem.Variant != "" {
-				existingSKU.Variant = skuItem.Variant
-			}
-			if skuItem.Color != "" {
-				existingSKU.Color = skuItem.Color
-			}
-			if skuItem.Size != "" {
-				existingSKU.Size = skuItem.Size
-			}
-			if skuItem.Unit != "" {
-				existingSKU.Unit = skuItem.Unit
-			}
-			if skuItem.CostPrice > 0 {
-				existingSKU.CostPrice = skuItem.CostPrice
-			}
-			if skuItem.SellingPrice > 0 {
-				existingSKU.SellingPrice = skuItem.SellingPrice
-			}
-			if skuItem.Stock > 0 {
-				existingSKU.Stock = skuItem.Stock
-			}
-			if skuItem.MinimumStock > 0 {
-				existingSKU.MinimumStock = skuItem.MinimumStock
-			}
-			if skuItem.Weight > 0 {
-				existingSKU.Weight = skuItem.Weight
-			}
-			if skuItem.Volume > 0 {
-				existingSKU.Volume = skuItem.Volume
-			}
-			if skuItem.BatchNumber != "" {
-				existingSKU.BatchNumber = skuItem.BatchNumber
-			}
-			if skuItem.Location != "" {
-				existingSKU.Location = skuItem.Location
-			}
-			if skuItem.ImageURL != "" {
-				existingSKU.ImageURL = skuItem.ImageURL
-			}
-			existingSKU.IsActive = skuItem.IsActive
-
-			if skuItem.Metadata != nil {
-				existingSKU.Metadata = make(map[string]any)
-				for k, v := range skuItem.Metadata {
-					existingSKU.Metadata[k] = v
-				}
-			}
-
-			if skuItem.ExpiryDate != "" {
-				if t, err := timeutil.ParseFlexible(skuItem.ExpiryDate); err == nil {
-					existingSKU.ExpiryDate = &t
-				}
-			}
-
-			if err := s.repos.ProductSKU.Update(ctx, existingSKU); err != nil {
-				continue
-			}
+			sku = *current
 		} else {
-			// Create new SKU
-			unit := skuItem.Unit
-			if unit == "" {
-				unit = "pcs"
-			}
-
-			newSKU := &gormdb.ProductSKU{
-				ProductID:    product.ID,
-				SKU:          skuItem.SKU,
-				Barcode:      skuItem.Barcode,
-				Variant:      skuItem.Variant,
-				Color:        skuItem.Color,
-				Size:         skuItem.Size,
-				Unit:         unit,
-				CostPrice:    skuItem.CostPrice,
-				SellingPrice: skuItem.SellingPrice,
-				Stock:        skuItem.Stock,
-				MinimumStock: skuItem.MinimumStock,
-				Weight:       skuItem.Weight,
-				Volume:       skuItem.Volume,
-				BatchNumber:  skuItem.BatchNumber,
-				Location:     skuItem.Location,
-				ImageURL:     skuItem.ImageURL,
-				IsActive:     true,
-			}
-
-			if skuItem.Metadata != nil {
-				newSKU.Metadata = make(map[string]any)
-				for k, v := range skuItem.Metadata {
-					newSKU.Metadata[k] = v
-				}
-			}
-
-			if skuItem.ExpiryDate != "" {
-				if t, err := timeutil.ParseFlexible(skuItem.ExpiryDate); err == nil {
-					newSKU.ExpiryDate = &t
-				}
-			}
-
-			if err := s.repos.ProductSKU.Create(ctx, newSKU); err != nil {
-				continue
-			}
+			sku = gormdb.ProductSKU{ProductID: product.ID, IsActive: true}
 		}
+		applySKUUpdate(&sku, item)
+		config, err := skuConfiguration(item, product.ID, item.ID == "")
+		if err != nil {
+			return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid SKU or recipe configuration", err)
+		}
+		config.SKU = sku
+		configs = append(configs, config)
 	}
-
-	// Keep the aggregate product stock in sync with its SKUs after any
-	// create/update/delete above.
-	if db := s.repos.DB(); db != nil {
-		_ = repository.RecomputeProductStock(db.WithContext(ctx), product.ID)
+	deleteIDs := make([]uuid.UUID, 0, len(req.SKUsToDelete))
+	for _, id := range req.SKUsToDelete {
+		parsed, parseErr := uuid.Parse(id)
+		if parseErr != nil {
+			return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid SKU ID", parseErr)
+		}
+		deleteIDs = append(deleteIDs, parsed)
+	}
+	if len(configs) == 0 && len(deleteIDs) == 0 {
+		if err := s.repos.Product.Update(ctx, product); err != nil {
+			return nil, apperror.Wrap(apperror.ErrInternal, "Failed to update product", err)
+		}
+	} else {
+		db := s.repos.DB()
+		if db == nil {
+			return nil, apperror.Wrap(apperror.ErrInternal, "Product configuration storage is unavailable", nil)
+		}
+		if err := repository.SaveProductConfiguration(ctx, db, product, configs, deleteIDs); err != nil {
+			return nil, mapProductConfigurationError(err)
+		}
 	}
 
 	realtime.PublishFromContext(ctx, realtime.Event{
@@ -568,6 +484,7 @@ type CreateProductRequest struct {
 	Volume      float64
 	BatchNumber string
 	Location    string
+	SKUUpdates  []SKUUpdateItem
 }
 
 // UpdateProductRequest represents the request to update a product
@@ -588,25 +505,150 @@ type UpdateProductRequest struct {
 
 // SKUUpdateItem represents an SKU to create or update
 type SKUUpdateItem struct {
-	ID           string
-	SKU          string
-	Barcode      string
-	Variant      string
-	Color        string
-	Size         string
-	Unit         string
-	CostPrice    float64
-	SellingPrice float64
-	Stock        int32
-	MinimumStock int32
-	Weight       float64
-	Volume       float64
-	ExpiryDate   string
-	BatchNumber  string
-	Location     string
-	ImageURL     string
-	IsActive     bool
-	Metadata     map[string]string
+	ID                string
+	SKU               string
+	Barcode           string
+	Variant           string
+	Color             string
+	Size              string
+	Unit              string
+	CostPrice         float64
+	SellingPrice      float64
+	Stock             *int32
+	MinimumStock      int32
+	Weight            float64
+	Volume            float64
+	ExpiryDate        string
+	BatchNumber       string
+	Location          string
+	ImageURL          string
+	IsActive          bool
+	Metadata          map[string]string
+	StockTrackingMode string
+	IsIngredient      *bool
+	RecipeIngredients []RecipeIngredientUpdate
+}
+
+type RecipeIngredientUpdate struct {
+	IngredientSKUID string
+	Quantity        int32
+}
+
+func skuConfiguration(item SKUUpdateItem, productID uuid.UUID, creating bool) (repository.ProductSKUConfiguration, error) {
+	config := repository.ProductSKUConfiguration{StockTrackingMode: item.StockTrackingMode, IsIngredient: item.IsIngredient}
+	if item.Stock != nil {
+		config.StockProvided = true
+		config.SKU.Stock = *item.Stock
+	}
+	if creating {
+		config.SKU.ProductID = productID
+		config.SKU.SKU = item.SKU
+		config.SKU.Barcode = item.Barcode
+		config.SKU.Variant = item.Variant
+		config.SKU.Color = item.Color
+		config.SKU.Size = item.Size
+		config.SKU.Unit = item.Unit
+		config.SKU.CostPrice = item.CostPrice
+		config.SKU.SellingPrice = item.SellingPrice
+		config.SKU.MinimumStock = item.MinimumStock
+		config.SKU.Weight = item.Weight
+		config.SKU.Volume = item.Volume
+		config.SKU.BatchNumber = item.BatchNumber
+		config.SKU.Location = item.Location
+		config.SKU.ImageURL = item.ImageURL
+		config.SKU.IsActive = true
+		if item.Metadata != nil {
+			config.SKU.Metadata = make(map[string]any, len(item.Metadata))
+			for key, value := range item.Metadata {
+				config.SKU.Metadata[key] = value
+			}
+		}
+		if item.ExpiryDate != "" {
+			if expiry, err := timeutil.ParseFlexible(item.ExpiryDate); err == nil {
+				config.SKU.ExpiryDate = &expiry
+			}
+		}
+	}
+	for _, ingredient := range item.RecipeIngredients {
+		id, err := uuid.Parse(ingredient.IngredientSKUID)
+		if err != nil || ingredient.Quantity <= 0 {
+			return config, fmt.Errorf("invalid ingredient SKU or quantity")
+		}
+		config.RecipeIngredients = append(config.RecipeIngredients, repository.RecipeComponent{
+			IngredientSKUID: id,
+			Quantity:        ingredient.Quantity,
+		})
+	}
+	return config, nil
+}
+
+func applySKUUpdate(sku *gormdb.ProductSKU, item SKUUpdateItem) {
+	if item.SKU != "" {
+		sku.SKU = item.SKU
+	}
+	if item.Barcode != "" {
+		sku.Barcode = item.Barcode
+	}
+	if item.Variant != "" {
+		sku.Variant = item.Variant
+	}
+	if item.Color != "" {
+		sku.Color = item.Color
+	}
+	if item.Size != "" {
+		sku.Size = item.Size
+	}
+	if item.Unit != "" {
+		sku.Unit = item.Unit
+	}
+	if item.CostPrice > 0 {
+		sku.CostPrice = item.CostPrice
+	}
+	if item.SellingPrice > 0 {
+		sku.SellingPrice = item.SellingPrice
+	}
+	if item.Stock != nil {
+		sku.Stock = *item.Stock
+	}
+	if item.MinimumStock > 0 {
+		sku.MinimumStock = item.MinimumStock
+	}
+	if item.Weight > 0 {
+		sku.Weight = item.Weight
+	}
+	if item.Volume > 0 {
+		sku.Volume = item.Volume
+	}
+	if item.BatchNumber != "" {
+		sku.BatchNumber = item.BatchNumber
+	}
+	if item.Location != "" {
+		sku.Location = item.Location
+	}
+	if item.ImageURL != "" {
+		sku.ImageURL = item.ImageURL
+	}
+	if sku.ID != uuid.Nil {
+		sku.IsActive = item.IsActive
+	}
+	if item.Metadata != nil {
+		sku.Metadata = make(map[string]any, len(item.Metadata))
+		for key, value := range item.Metadata {
+			sku.Metadata[key] = value
+		}
+	}
+	if item.ExpiryDate != "" {
+		if expiry, err := timeutil.ParseFlexible(item.ExpiryDate); err == nil {
+			sku.ExpiryDate = &expiry
+		}
+	}
+}
+
+func mapProductConfigurationError(err error) error {
+	if errors.Is(err, repository.ErrInvalidSKUConfiguration) || errors.Is(err, repository.ErrRecipeManagedStock) || errors.Is(err, repository.ErrSKUUsedAsIngredient) || errors.Is(err, gorm.ErrRecordNotFound) {
+		return apperror.Wrap(apperror.ErrInvalidRequest, "Invalid SKU or recipe configuration", err)
+	}
+	return apperror.MapError(err)
 }
 
 // CreateProductFromImportParams carries fields for a simplified CSV/Excel import.
@@ -667,7 +709,7 @@ func (s *Service) CreateProductFromImport(ctx context.Context, p CreateProductFr
 			Name:     p.Name,
 			IsActive: "",
 			Page:     1,
-			PerPage: 1,
+			PerPage:  1,
 		})
 		if err == nil && len(products) > 0 && products[0].Name != "" {
 			// Simple case-insensitive match on the first result.

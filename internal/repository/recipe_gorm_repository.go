@@ -49,6 +49,9 @@ func (r *recipeRepository) ReplaceRecipe(ctx context.Context, storeID, outputSKU
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND store_id = ?", outputSKUID, storeID).First(&output).Error; err != nil {
 			return err
 		}
+		if output.IsIngredient {
+			return ErrRecipeManagedStock
+		}
 		var usageCount int64
 		if err := tx.Model(&gormdb.ProductSKURecipeItem{}).
 			Where("store_id = ? AND ingredient_sku_id = ?", storeID, outputSKUID).Count(&usageCount).Error; err != nil {
@@ -70,7 +73,7 @@ func (r *recipeRepository) ReplaceRecipe(ctx context.Context, storeID, outputSKU
 			return gorm.ErrRecordNotFound
 		}
 		for _, item := range stockItems {
-			if item.ID == outputSKUID || item.StockTrackingMode != "DIRECT" || (item.Unit != "g" && item.Unit != "ml" && item.Unit != "pcs") {
+			if item.ID == outputSKUID || item.StockTrackingMode != "DIRECT" || !item.IsIngredient || !validIngredientUnit(item.Unit) {
 				return ErrRecipeManagedStock
 			}
 		}
