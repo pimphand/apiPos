@@ -277,7 +277,7 @@ func (Payment) TableName() string {
 type InventoryTransaction struct {
 	ID            uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
 	ProductID     uuid.UUID `gorm:"type:uuid;not null" json:"product_id"`
-	ProductSKUID  *uuid.UUID `gorm:"type:uuid;index" json:"product_sku_id,omitempty"`
+	ProductSKUID  *uuid.UUID `gorm:"column:product_sku_id;type:uuid;index" json:"product_sku_id,omitempty"`
 	StoreID       uuid.UUID `gorm:"type:uuid;not null" json:"store_id"`
 	Type          string    `gorm:"type:varchar(20);not null" json:"type"`
 	Quantity      int32     `gorm:"not null" json:"quantity"`
@@ -305,8 +305,8 @@ func (InventoryTransaction) TableName() string {
 type ProductSKURecipeItem struct {
 	ID              uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
 	StoreID         uuid.UUID  `gorm:"type:uuid;not null;index:idx_product_sku_recipe_items_store_id" json:"store_id"`
-	OutputSKUID     uuid.UUID  `gorm:"type:uuid;not null;uniqueIndex:uq_recipe_output_ingredient,priority:1" json:"output_sku_id"`
-	IngredientSKUID uuid.UUID  `gorm:"type:uuid;not null;uniqueIndex:uq_recipe_output_ingredient,priority:2;index:idx_product_sku_recipe_items_ingredient" json:"ingredient_sku_id"`
+	OutputSKUID     uuid.UUID  `gorm:"column:output_sku_id;type:uuid;not null;uniqueIndex:uq_recipe_output_ingredient,priority:1" json:"output_sku_id"`
+	IngredientSKUID uuid.UUID  `gorm:"column:ingredient_sku_id;type:uuid;not null;uniqueIndex:uq_recipe_output_ingredient,priority:2;index:idx_product_sku_recipe_items_ingredient" json:"ingredient_sku_id"`
 	Quantity        int32      `gorm:"not null;check:quantity > 0" json:"quantity"`
 	CreatedAt       time.Time  `gorm:"autoCreateTime" json:"created_at"`
 	UpdatedAt       time.Time  `gorm:"autoUpdateTime" json:"updated_at"`
