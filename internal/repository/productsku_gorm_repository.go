@@ -53,10 +53,11 @@ func (r *productSKURepository) GetByID(ctx context.Context, id uuid.UUID) (*gorm
 	if err != nil {
 		return nil, err
 	}
-	if err := r.applyRecipeStocks(ctx, []gormdb.ProductSKU{productSKU}); err != nil {
+	skus := []gormdb.ProductSKU{productSKU}
+	if err := r.applyRecipeStocks(ctx, skus); err != nil {
 		return nil, err
 	}
-	return &productSKU, nil
+	return &skus[0], nil
 }
 
 func (r *productSKURepository) GetByBarcode(ctx context.Context, barcode string) (*gormdb.ProductSKU, error) {
@@ -65,10 +66,11 @@ func (r *productSKURepository) GetByBarcode(ctx context.Context, barcode string)
 	if err != nil {
 		return nil, err
 	}
-	if err := r.applyRecipeStocks(ctx, []gormdb.ProductSKU{productSKU}); err != nil {
+	skus := []gormdb.ProductSKU{productSKU}
+	if err := r.applyRecipeStocks(ctx, skus); err != nil {
 		return nil, err
 	}
-	return &productSKU, nil
+	return &skus[0], nil
 }
 
 func (r *productSKURepository) GetBySKU(ctx context.Context, sku string) (*gormdb.ProductSKU, error) {
@@ -77,10 +79,11 @@ func (r *productSKURepository) GetBySKU(ctx context.Context, sku string) (*gormd
 	if err != nil {
 		return nil, err
 	}
-	if err := r.applyRecipeStocks(ctx, []gormdb.ProductSKU{productSKU}); err != nil {
+	skus := []gormdb.ProductSKU{productSKU}
+	if err := r.applyRecipeStocks(ctx, skus); err != nil {
 		return nil, err
 	}
-	return &productSKU, nil
+	return &skus[0], nil
 }
 
 func (r *productSKURepository) GetBySKUInStore(ctx context.Context, sku string, storeID string) (*gormdb.ProductSKU, error) {
@@ -89,10 +92,11 @@ func (r *productSKURepository) GetBySKUInStore(ctx context.Context, sku string, 
 	if err != nil {
 		return nil, err
 	}
-	if err := r.applyRecipeStocks(ctx, []gormdb.ProductSKU{productSKU}); err != nil {
+	skus := []gormdb.ProductSKU{productSKU}
+	if err := r.applyRecipeStocks(ctx, skus); err != nil {
 		return nil, err
 	}
-	return &productSKU, nil
+	return &skus[0], nil
 }
 
 func (r *productSKURepository) List(ctx context.Context, productID uuid.UUID, search, variant, color, size string, isActive *bool, page, perPage int) ([]gormdb.ProductSKU, int64, error) {

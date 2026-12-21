@@ -253,6 +253,8 @@ func newTestDB(t *testing.T, dsn string) *gorm.DB {
 		&gormdb.SaleItem{},
 		&gormdb.Payment{},
 		&gormdb.InventoryTransaction{},
+		&gormdb.CashierShift{},
+		&gormdb.ShiftItem{},
 	))
 
 	t.Cleanup(func() {
