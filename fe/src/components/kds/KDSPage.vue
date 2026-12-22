@@ -6,7 +6,7 @@ import { usePageGuard } from '@/composables/usePageGuard';
 import { apiMessage } from '@/lib/apiError';
 import { can } from '@/lib/rbac';
 import { realtime, RealtimeEventType, type RealtimeEvent } from '@/lib/realtime';
-import { kdsService, type KDSStation, type KDSTicket, type KDSTicketStatus } from '@/services/kds';
+import { kdsService, type KDSListResult, type KDSStation, type KDSTicket, type KDSTicketStatus } from '@/services/kds';
 import Badge from '@/components/ui/badge/Badge.vue';
 import Button from '@/components/ui/button/Button.vue';
 import Card from '@/components/ui/card/Card.vue';
@@ -62,11 +62,18 @@ async function load(): Promise<void> {
   failed.value = false;
   errorText.value = '';
   try {
-    const result = await kdsService.list({ store_name: storeName.value, station: station.value, page: page.value, per_page: perPage });
+    const requestedStoreName = storeName.value;
+    let result: KDSListResult;
+    try {
+      result = await kdsService.list({ store_name: requestedStoreName, station: station.value, page: page.value, per_page: perPage });
+    } catch (error) {
+      if (!requestedStoreName || (error as { code?: string })?.code !== 'NOT_FOUND') throw error;
+      result = await kdsService.list({ store_name: '', station: station.value, page: page.value, per_page: perPage });
+    }
     if (version !== loadVersion) return;
     tickets.value = result.tickets;
     total.value = result.total_count;
-    if (!storeName.value && result.store_name) {
+    if (result.store_name && result.store_name !== storeName.value) {
       storeName.value = result.store_name;
       window.history.replaceState(null, '', `/kds/${encodeURIComponent(result.store_name)}`);
     }
