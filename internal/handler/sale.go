@@ -162,13 +162,14 @@ func (h *SaleHandler) ListActiveSelfOrderSales(ctx context.Context, req *salev1.
 	sales := make([]*salev1.ActiveSelfOrderSale, 0, len(result.Sales))
 	for _, item := range result.Sales {
 		sales = append(sales, &salev1.ActiveSelfOrderSale{
-			Id:            item.ID,
-			InvoiceNumber: item.InvoiceNumber,
-			TableNo:       item.TableNo,
-			CustomerName:  item.CustomerName,
-			TotalQuantity: item.TotalQuantity,
-			Status:        item.Status,
-			CreatedAt:     item.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+			Id:                      item.ID,
+			InvoiceNumber:           item.InvoiceNumber,
+			TableNo:                 item.TableNo,
+			CustomerName:            item.CustomerName,
+			TotalQuantity:           item.TotalQuantity,
+			Status:                  item.Status,
+			CashierPaymentRequested: item.CashierPaymentRequested,
+			CreatedAt:               item.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
 		})
 	}
 	return &salev1.ListActiveSelfOrderSalesResponse{

@@ -136,6 +136,9 @@ func (s *Service) CreatePayment(ctx context.Context, req CreatePaymentRequest) (
 			return apperror.Wrap(apperror.ErrInvalidRequest, "Amount must be at least 0.01", nil)
 		}
 		isSelfOrder := sale.OrderSource == "SELF_ORDER"
+		if isSelfOrder && !sale.CashierPaymentRequested {
+			return apperror.Wrap(apperror.ErrFailedPrecondition, "Self order has not requested cashier payment", nil)
+		}
 		if req.PaymentMethod != PaymentMethodCash && req.Amount > remaining.InexactFloat64() {
 			return apperror.Wrap(apperror.ErrInvalidRequest,
 				fmt.Sprintf("Payment amount (%.2f) exceeds remaining (%.2f)", req.Amount, remaining.InexactFloat64()), nil)
@@ -162,7 +165,8 @@ func (s *Service) CreatePayment(ctx context.Context, req CreatePaymentRequest) (
 			return nil
 		}
 		sale.Status = "PAID"
-		if err := tx.Model(&sale).Where("store_id = ?", storeID).Update("status", sale.Status).Error; err != nil {
+		if err := tx.Model(&sale).Where("store_id = ?", storeID).
+			Updates(map[string]any{"status": sale.Status, "cashier_payment_requested": false}).Error; err != nil {
 			return err
 		}
 		if isSelfOrder {

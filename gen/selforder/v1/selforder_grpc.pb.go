@@ -22,6 +22,7 @@ const (
 	SelfOrderService_ResolveTable_FullMethodName             = "/selforder.v1.SelfOrderService/ResolveTable"
 	SelfOrderService_GetPublicMenu_FullMethodName            = "/selforder.v1.SelfOrderService/GetPublicMenu"
 	SelfOrderService_CreatePublicOrder_FullMethodName        = "/selforder.v1.SelfOrderService/CreatePublicOrder"
+	SelfOrderService_RequestCashierPayment_FullMethodName    = "/selforder.v1.SelfOrderService/RequestCashierPayment"
 	SelfOrderService_PayPublicOrder_FullMethodName           = "/selforder.v1.SelfOrderService/PayPublicOrder"
 	SelfOrderService_GetOrderStatus_FullMethodName           = "/selforder.v1.SelfOrderService/GetOrderStatus"
 	SelfOrderService_InitiateGatewayCheckout_FullMethodName  = "/selforder.v1.SelfOrderService/InitiateGatewayCheckout"
@@ -48,6 +49,8 @@ type SelfOrderServiceClient interface {
 	// CreatePublicOrder submits an order: creates a PENDING sale
 	// (order_source=SELF_ORDER) and reserves stock in one DB transaction.
 	CreatePublicOrder(ctx context.Context, in *CreatePublicOrderRequest, opts ...grpc.CallOption) (*OrderResponse, error)
+	// RequestCashierPayment marks a pending order for payment at the counter.
+	RequestCashierPayment(ctx context.Context, in *RequestCashierPaymentRequest, opts ...grpc.CallOption) (*OrderResponse, error)
 	// PayPublicOrder is a legacy read-only check. It succeeds only after an
 	// authorized staff member has confirmed payment through PaymentService.
 	PayPublicOrder(ctx context.Context, in *PayPublicOrderRequest, opts ...grpc.CallOption) (*OrderResponse, error)
@@ -95,6 +98,16 @@ func (c *selfOrderServiceClient) CreatePublicOrder(ctx context.Context, in *Crea
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(OrderResponse)
 	err := c.cc.Invoke(ctx, SelfOrderService_CreatePublicOrder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *selfOrderServiceClient) RequestCashierPayment(ctx context.Context, in *RequestCashierPaymentRequest, opts ...grpc.CallOption) (*OrderResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(OrderResponse)
+	err := c.cc.Invoke(ctx, SelfOrderService_RequestCashierPayment_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -170,6 +183,8 @@ type SelfOrderServiceServer interface {
 	// CreatePublicOrder submits an order: creates a PENDING sale
 	// (order_source=SELF_ORDER) and reserves stock in one DB transaction.
 	CreatePublicOrder(context.Context, *CreatePublicOrderRequest) (*OrderResponse, error)
+	// RequestCashierPayment marks a pending order for payment at the counter.
+	RequestCashierPayment(context.Context, *RequestCashierPaymentRequest) (*OrderResponse, error)
 	// PayPublicOrder is a legacy read-only check. It succeeds only after an
 	// authorized staff member has confirmed payment through PaymentService.
 	PayPublicOrder(context.Context, *PayPublicOrderRequest) (*OrderResponse, error)
@@ -201,6 +216,9 @@ func (UnimplementedSelfOrderServiceServer) GetPublicMenu(context.Context, *GetPu
 }
 func (UnimplementedSelfOrderServiceServer) CreatePublicOrder(context.Context, *CreatePublicOrderRequest) (*OrderResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreatePublicOrder not implemented")
+}
+func (UnimplementedSelfOrderServiceServer) RequestCashierPayment(context.Context, *RequestCashierPaymentRequest) (*OrderResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RequestCashierPayment not implemented")
 }
 func (UnimplementedSelfOrderServiceServer) PayPublicOrder(context.Context, *PayPublicOrderRequest) (*OrderResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PayPublicOrder not implemented")
@@ -288,6 +306,24 @@ func _SelfOrderService_CreatePublicOrder_Handler(srv interface{}, ctx context.Co
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(SelfOrderServiceServer).CreatePublicOrder(ctx, req.(*CreatePublicOrderRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SelfOrderService_RequestCashierPayment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RequestCashierPaymentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SelfOrderServiceServer).RequestCashierPayment(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SelfOrderService_RequestCashierPayment_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SelfOrderServiceServer).RequestCashierPayment(ctx, req.(*RequestCashierPaymentRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -400,6 +436,10 @@ var SelfOrderService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CreatePublicOrder",
 			Handler:    _SelfOrderService_CreatePublicOrder_Handler,
+		},
+		{
+			MethodName: "RequestCashierPayment",
+			Handler:    _SelfOrderService_RequestCashierPayment_Handler,
 		},
 		{
 			MethodName: "PayPublicOrder",

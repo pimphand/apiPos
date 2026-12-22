@@ -3652,6 +3652,45 @@
         ]
       }
     },
+    "/api/v1/public/orders/{orderToken}/cashier-payment": {
+      "post": {
+        "summary": "RequestCashierPayment marks a pending order for payment at the counter.",
+        "operationId": "SelfOrderService_RequestCashierPayment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1OrderResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orderToken",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/SelfOrderServiceRequestCashierPaymentBody"
+            }
+          }
+        ],
+        "tags": [
+          "SelfOrderService"
+        ]
+      }
+    },
     "/api/v1/public/orders/{orderToken}/checkout": {
       "post": {
         "summary": "InitiateGatewayCheckout creates or resumes a Midtrans checkout for this order.",
@@ -5890,6 +5929,9 @@
         }
       }
     },
+    "SelfOrderServiceRequestCashierPaymentBody": {
+      "type": "object"
+    },
     "SettingsServiceActivatePaymentGatewayBody": {
       "type": "object"
     },
@@ -6556,6 +6598,9 @@
         },
         "createdAt": {
           "type": "string"
+        },
+        "cashierPaymentRequested": {
+          "type": "boolean"
         }
       }
     },
@@ -8344,6 +8389,9 @@
         },
         "updatedAt": {
           "type": "string"
+        },
+        "cashierPaymentRequested": {
+          "type": "boolean"
         }
       }
     },

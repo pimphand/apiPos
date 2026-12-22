@@ -2,14 +2,19 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { ClipboardList, ChevronLeft, ChevronRight, Printer, RefreshCw } from '@lucide/vue';
 import { saleService, type ActiveSelfOrderSale } from '@/services/sale';
+import { paymentService } from '@/services/payment';
 import { realtime, RealtimeEventType, type RealtimeEvent } from '@/lib/realtime';
 import { printKitchenTicket } from '@/lib/kitchenTicket';
-import { formatReceiptDateTime } from '@/lib/utils';
+import { formatCurrency, formatReceiptDateTime } from '@/lib/utils';
 import { apiMessage } from '@/lib/apiError';
 import { useLocaleStore } from '@/stores/locale';
 import { useUiStore } from '@/stores/ui';
+import { useAuthStore } from '@/stores/auth';
+import { can } from '@/lib/rbac';
 import Button from '@/components/ui/button/Button.vue';
 import Badge from '@/components/ui/badge/Badge.vue';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle,
 } from '@/components/ui/sheet';
@@ -20,6 +25,8 @@ import {
 const props = defineProps<{ showKitchenPrint: boolean }>();
 const t = useLocaleStore().t;
 const ui = useUiStore();
+const authStore = useAuthStore();
+const canProcessPayment = computed(() => can(authStore.currentUser, 'payments.create'));
 const open = ref(false);
 const loading = ref(false);
 const failed = ref(false);
@@ -28,7 +35,14 @@ const perPage = 20;
 const total = ref(0);
 const sales = ref<ActiveSelfOrderSale[]>([]);
 const printingID = ref('');
+const paymentOrder = ref<ActiveSelfOrderSale | null>(null);
+const paymentAmount = ref(0);
+const paymentMethod = ref('CASH');
+const paymentOpen = ref(false);
+const paymentBusy = ref(false);
+const paymentMethods = ['CASH', 'CARD', 'BANK_TRANSFER', 'EWALLET', 'OTHER'];
 let loadVersion = 0;
+let refreshTimer: ReturnType<typeof setInterval> | null = null;
 const pageCount = computed(() => Math.max(1, Math.ceil(total.value / perPage)));
 
 async function load(): Promise<void> {
@@ -50,7 +64,15 @@ async function load(): Promise<void> {
   }
 }
 
-watch(open, (isOpen) => { if (isOpen) void load(); });
+watch(open, (isOpen) => {
+  if (isOpen) {
+    void load();
+    refreshTimer = setInterval(() => { void load(); }, 5000);
+  } else if (refreshTimer) {
+    clearInterval(refreshTimer);
+    refreshTimer = null;
+  }
+});
 watch(page, () => { if (open.value) void load(); });
 
 function onSaleEvent(event: RealtimeEvent): void {
@@ -60,6 +82,42 @@ function onSaleEvent(event: RealtimeEvent): void {
     event.event === RealtimeEventType.saleCancelled ||
     event.event === RealtimeEventType.saleRefunded
   ) void load();
+}
+
+async function openPayment(order: ActiveSelfOrderSale): Promise<void> {
+  if (!canProcessPayment.value || order.status !== 'PENDING' || !order.cashier_payment_requested) return;
+  paymentBusy.value = true;
+  try {
+    const detail = await saleService.get(order.id);
+    if (detail.sale.status !== 'PENDING') {
+      void load();
+      return;
+    }
+    paymentOrder.value = order;
+    paymentAmount.value = Math.max(0, detail.sale.grand_total - detail.amount_paid);
+    paymentMethod.value = 'CASH';
+    paymentOpen.value = true;
+  } catch (error) {
+    ui.addToast('error', apiMessage(error));
+  } finally {
+    paymentBusy.value = false;
+  }
+}
+
+async function confirmPayment(): Promise<void> {
+  const order = paymentOrder.value;
+  if (!order || paymentBusy.value || !paymentMethod.value || paymentAmount.value <= 0) return;
+  paymentBusy.value = true;
+  try {
+    await paymentService.create({ sale_id: order.id, payment_method: paymentMethod.value, amount: paymentAmount.value });
+    ui.addToast('success', t('admin.sales.paymentConfirmed'));
+    paymentOpen.value = false;
+    await load();
+  } catch (error) {
+    ui.addToast('error', apiMessage(error));
+  } finally {
+    paymentBusy.value = false;
+  }
 }
 
 async function printOrder(order: ActiveSelfOrderSale): Promise<void> {
@@ -110,7 +168,10 @@ onMounted(() => {
     realtime.on(RealtimeEventType.saleRefunded, onSaleEvent),
   );
 });
-onUnmounted(() => unsubs.forEach((unsubscribe) => unsubscribe()));
+onUnmounted(() => {
+  if (refreshTimer) clearInterval(refreshTimer);
+  unsubs.forEach((unsubscribe) => unsubscribe());
+});
 </script>
 
 <template>
@@ -152,7 +213,7 @@ onUnmounted(() => unsubs.forEach((unsubscribe) => unsubscribe()));
                 <TableHead>{{ t('selfOrder.inboxCustomer') }}</TableHead>
                 <TableHead class="text-right">{{ t('selfOrder.inboxQuantity') }}</TableHead>
                 <TableHead>{{ t('selfOrder.inboxStatus') }}</TableHead>
-                <TableHead class="text-right">{{ t('posReceipt.kitchenReceipt') }}</TableHead>
+                <TableHead class="text-right">{{ t('selfOrder.inboxActions') }}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -162,22 +223,30 @@ onUnmounted(() => unsubs.forEach((unsubscribe) => unsubscribe()));
                 <TableCell class="text-right tabular-nums">{{ order.total_quantity }}</TableCell>
                 <TableCell>
                   <Badge :variant="order.status === 'PAID' ? 'default' : 'secondary'">
-                    {{ t(order.status === 'PAID' ? 'selfOrder.statusPaid' : 'selfOrder.statusPending') }}
+                    {{ t(order.status === 'PAID' ? 'selfOrder.statusPaid' : order.cashier_payment_requested ? 'selfOrder.payAtCashier' : 'selfOrder.statusPending') }}
                   </Badge>
                 </TableCell>
                 <TableCell class="text-right">
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    class="h-8 w-8"
-                    :disabled="order.status !== 'PAID' || !showKitchenPrint || printingID === order.id"
-                    :title="t('selfOrder.inboxPrint')"
-                    :aria-label="t('selfOrder.inboxPrint')"
-                    @click="printOrder(order)"
-                  >
-                    <RefreshCw v-if="printingID === order.id" class="h-4 w-4 animate-spin" aria-hidden="true" />
-                    <Printer v-else class="h-4 w-4" aria-hidden="true" />
-                  </Button>
+                  <div class="flex justify-end gap-2">
+                    <Button
+                      v-if="canProcessPayment && order.status === 'PENDING' && order.cashier_payment_requested"
+                      size="sm"
+                      :disabled="paymentBusy"
+                      @click="openPayment(order)"
+                    >{{ t('admin.sales.confirmPayment') }}</Button>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      class="h-8 w-8"
+                      :disabled="order.status !== 'PAID' || !showKitchenPrint || printingID === order.id"
+                      :title="t('selfOrder.inboxPrint')"
+                      :aria-label="t('selfOrder.inboxPrint')"
+                      @click="printOrder(order)"
+                    >
+                      <RefreshCw v-if="printingID === order.id" class="h-4 w-4 animate-spin" aria-hidden="true" />
+                      <Printer v-else class="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  </div>
                 </TableCell>
               </TableRow>
             </TableBody>
@@ -195,4 +264,27 @@ onUnmounted(() => unsubs.forEach((unsubscribe) => unsubscribe()));
         </div>
       </SheetContent>
     </Sheet>
+
+    <Dialog v-model:open="paymentOpen">
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{{ t('admin.sales.confirmPayment') }}</DialogTitle>
+          <DialogDescription>{{ paymentOrder?.invoice_number }} · {{ formatCurrency(paymentAmount) }}</DialogDescription>
+        </DialogHeader>
+        <Select v-model="paymentMethod">
+          <SelectTrigger :aria-label="t('admin.sales.paymentMethod')">
+            <SelectValue :placeholder="t('admin.sales.paymentMethod')" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem v-for="method in paymentMethods" :key="method" :value="method">{{ method }}</SelectItem>
+          </SelectContent>
+        </Select>
+        <DialogFooter>
+          <Button variant="outline" :disabled="paymentBusy" @click="paymentOpen = false">{{ t('admin.shared.cancel') }}</Button>
+          <Button :disabled="paymentBusy || !paymentMethod || paymentAmount <= 0" @click="confirmPayment">
+            {{ t('admin.sales.confirmPayment') }}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
 </template>

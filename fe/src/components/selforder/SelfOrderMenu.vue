@@ -9,6 +9,7 @@ import { loadMidtransSnap, paymentReturnURL } from '@/lib/midtransSnap';
 import { useLocaleStore } from '@/stores/locale';
 import { formatCurrency } from '@/lib/utils';
 import Button from '@/components/ui/button/Button.vue';
+import { Card, CardContent } from '@/components/ui/card';
 import SelfOrderCartPanel from '@/components/selforder/SelfOrderCartPanel.vue';
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import type { PublicMenu, PublicProduct, PublicVariant, SelfOrder } from '@/types';
@@ -26,10 +27,10 @@ const stage = ref<Stage>('loading');
 /** In-flight guards (button disabled states + labels). */
 const submitting = ref(false);
 const gatewayBusy = ref(false);
+const cashierPaymentBusy = ref(false);
 const gatewayError = ref('');
 const gatewayAttemptId = ref('');
 const gatewayExpiresAt = ref('');
-const cashierPaymentSelected = ref(false);
 const currentTime = ref(Date.now());
 const errorMessage = ref('');
 const tableInfo = ref<{ code: string; name: string; store_name: string } | null>(null);
@@ -72,6 +73,23 @@ const paymentCountdown = computed(() => {
 const paymentExpired = computed(() =>
   paymentSecondsRemaining.value === 0 && ['PENDING', 'CANCELLED'].includes(order.value?.status ?? '')
 );
+const paymentStatusKey = computed(() => {
+  const status = order.value?.status ?? '';
+  if (status === 'PAID') return 'selfOrder.statusPaid';
+  if (status === 'PENDING') return order.value?.cashier_payment_requested ? 'selfOrder.payAtCashier' : 'selfOrder.statusPending';
+  if (status === 'CANCELLED' || status === 'REFUNDED') {
+    return `admin.sales.status${status.charAt(0)}${status.slice(1).toLowerCase()}`;
+  }
+  return 'selfOrder.paymentClosed';
+});
+const paymentTitleKey = computed(() => {
+  if (paymentExpired.value) return 'selfOrder.paymentClosed';
+  if (order.value?.status === 'PAID') return 'selfOrder.paymentSuccess';
+  if (order.value?.status === 'PENDING') {
+    return order.value.cashier_payment_requested ? 'selfOrder.payAtCashier' : 'selfOrder.awaitingPayment';
+  }
+  return 'selfOrder.paymentClosed';
+});
 
 const filteredProducts = computed(() => {
   const list = menu.value?.products ?? [];
@@ -137,7 +155,6 @@ async function boot() {
   order.value = null;
   gatewayAttemptId.value = '';
   gatewayExpiresAt.value = '';
-  cashierPaymentSelected.value = false;
   const token = resolveToken();
   if (!token) {
     stage.value = 'error';
@@ -181,7 +198,6 @@ async function submitOrder() {
       notes: notes.value.trim() || undefined,
     });
     currentTime.value = Date.now();
-    cashierPaymentSelected.value = false;
     cartOpen.value = false;
     stage.value = 'status';
     startStatusPolling();
@@ -193,14 +209,28 @@ async function submitOrder() {
   }
 }
 
+async function requestCashierPayment() {
+  const token = order.value?.order_token;
+  if (!token || cashierPaymentBusy.value || paymentExpired.value) return;
+  cashierPaymentBusy.value = true;
+  gatewayError.value = '';
+  try {
+    order.value = await selfOrderService.requestCashierPayment(token);
+  } catch (err: any) {
+    gatewayError.value = String(err?.response?.data?.message ?? err?.message ?? '') || t('selfOrder.paymentFailed');
+  } finally {
+    cashierPaymentBusy.value = false;
+  }
+}
+
 async function payOnline() {
   const token = order.value?.order_token;
   if (!token || gatewayBusy.value || paymentExpired.value) return;
-  cashierPaymentSelected.value = false;
   gatewayError.value = '';
   gatewayBusy.value = true;
   try {
     const checkout = await selfOrderService.initiateGatewayCheckout(token);
+    if (order.value) order.value.cashier_payment_requested = false;
     gatewayAttemptId.value = checkout.attempt_id;
     gatewayExpiresAt.value = checkout.expires_at ?? '';
     if (checkout.status === 'PAID') {
@@ -236,22 +266,29 @@ function viewOnlineReceipt() {
 let statusTimer: ReturnType<typeof setInterval> | null = null;
 let clockTimer: ReturnType<typeof setInterval> | null = null;
 
+async function refreshOrderStatus() {
+  const token = order.value?.order_token;
+  if (!token || stage.value !== 'status') return;
+  try {
+    if (gatewayAttemptId.value) await selfOrderService.getGatewayCheckoutStatus(token);
+    const latest = await selfOrderService.getOrderStatus(token);
+    if (order.value?.order_token === token && stage.value === 'status') {
+      order.value = latest;
+      if (latest.status === 'PAID' || latest.status === 'CANCELLED' || latest.status === 'REFUNDED') stopStatusPolling();
+    }
+  } catch {
+    // Keep last known status; polling continues.
+  }
+}
+
 function startStatusPolling() {
   stopStatusPolling();
-  statusTimer = setInterval(async () => {
-    const token = order.value?.order_token;
-    if (!token || stage.value !== 'status') return;
-    try {
-      if (gatewayAttemptId.value) await selfOrderService.getGatewayCheckoutStatus(token);
-      const latest = await selfOrderService.getOrderStatus(token);
-      if (order.value?.order_token === token && stage.value === 'status') {
-        order.value = latest;
-        if (latest.status === 'PAID' || latest.status === 'CANCELLED' || latest.status === 'REFUNDED') stopStatusPolling();
-      }
-    } catch {
-      // Keep last known status; polling continues.
-    }
-  }, 5000);
+  void refreshOrderStatus();
+  statusTimer = setInterval(() => { void refreshOrderStatus(); }, 5000);
+}
+
+function refreshWhenVisible() {
+  if (document.visibilityState === 'visible') void refreshOrderStatus();
 }
 
 function stopStatusPolling() {
@@ -268,10 +305,12 @@ const orderStatusKey = computed(() => {
 
 onMounted(() => {
   void boot();
+  document.addEventListener('visibilitychange', refreshWhenVisible);
   clockTimer = setInterval(() => { currentTime.value = Date.now(); }, 1000);
 });
 onUnmounted(() => {
   stopStatusPolling();
+  document.removeEventListener('visibilitychange', refreshWhenVisible);
   if (clockTimer) clearInterval(clockTimer);
 });
 </script>
@@ -425,52 +464,58 @@ onUnmounted(() => {
     </Sheet>
 
     <!-- Payment -->
-    <div v-if="stage === 'status' && order !== null" class="mx-auto max-w-md px-4 pt-12 text-center">
-      <div
-        v-if="order.status === 'PAID'"
-        class="rounded-full bg-green-100 text-green-700 mx-auto flex h-20 w-20 items-center justify-center dark:bg-green-900/40 dark:text-green-300"
-      >
-        <Check class="h-10 w-10" aria-hidden="true" />
-      </div>
-      <h2 class="mt-4 text-2xl font-bold">
-        {{ t(paymentExpired ? 'selfOrder.paymentClosed' : order.status === 'PAID' ? 'selfOrder.paymentSuccess' : order.status === 'PENDING' ? 'selfOrder.awaitingPayment' : 'selfOrder.paymentClosed') }}
-      </h2>
-      <p v-if="paymentExpired" role="alert" class="mt-1 text-sm text-destructive">{{ t('selfOrder.orderExpired') }}</p>
-      <p v-else-if="order.status === 'PENDING'" class="mt-1 text-sm text-muted-foreground">{{ t('selfOrder.awaitingPaymentDesc') }}</p>
-      <p v-if="order.status === 'PAID'" class="mt-1 text-sm text-muted-foreground">{{ t('selfOrder.paymentSuccessDesc') }}</p>
+    <Card v-if="stage === 'status' && order !== null" class="mx-auto mt-12 w-[calc(100%-2rem)] max-w-md">
+      <CardContent class="space-y-1 text-center">
+        <div
+          v-if="order.status === 'PAID'"
+          class="rounded-full bg-green-100 text-green-700 mx-auto flex h-20 w-20 items-center justify-center dark:bg-green-900/40 dark:text-green-300"
+        >
+          <Check class="h-10 w-10" aria-hidden="true" />
+        </div>
+        <h2 class="mt-4 text-2xl font-bold">
+          {{ t(paymentTitleKey) }}
+        </h2>
+        <p v-if="paymentExpired" role="alert" class="mt-1 text-sm text-destructive">{{ t('selfOrder.orderExpired') }}</p>
+        <p v-else-if="order.status === 'PENDING' && order.cashier_payment_requested" class="mt-1 text-sm text-muted-foreground">{{ t('selfOrder.cashierPaymentDescription') }}</p>
+        <p v-else-if="order.status === 'PENDING'" class="mt-1 text-sm text-muted-foreground">{{ t('selfOrder.awaitingPaymentDesc') }}</p>
+        <p v-if="order.status === 'PAID'" class="mt-1 text-sm text-muted-foreground">{{ t('selfOrder.paymentSuccessDesc') }}</p>
 
-      <div class="mt-5 space-y-1 rounded-xl border bg-card p-4 text-sm">
-        <div class="flex justify-between">
-          <span class="text-muted-foreground">{{ t('selfOrder.queueNumber') }}</span>
-          <span class="font-semibold tabular-nums">{{ order.invoice_number }}</span>
+        <div class="mt-5 space-y-1 rounded-xl border bg-card p-4 text-sm">
+          <div class="flex justify-between">
+            <span class="text-muted-foreground">{{ t('selfOrder.queueNumber') }}</span>
+            <span class="font-semibold tabular-nums">{{ order.invoice_number }}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-muted-foreground">{{ t('selfOrder.tableLabel', { code: tableInfo?.code || '' }) }}</span>
+            <span class="tabular-nums">{{ formatCurrency(order.grand_total) }}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-muted-foreground">{{ t('selfOrder.orderStatus') }}</span>
+            <span class="font-medium">{{ t(order.status === 'CANCELLED' || order.status === 'REFUNDED' ? `admin.sales.status${order.status.charAt(0)}${order.status.slice(1).toLowerCase()}` : orderStatusKey) }}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-muted-foreground">{{ t('selfOrder.inboxStatus') }}</span>
+            <span class="font-medium">{{ t(paymentStatusKey) }}</span>
+          </div>
         </div>
-        <div class="flex justify-between">
-          <span class="text-muted-foreground">{{ t('selfOrder.tableLabel', { code: tableInfo?.code || '' }) }}</span>
-          <span class="tabular-nums">{{ formatCurrency(order.grand_total) }}</span>
-        </div>
-        <div class="flex justify-between">
-          <span class="text-muted-foreground">{{ t('selfOrder.orderStatus') }}</span>
-          <span class="font-medium">{{ t(order.status === 'CANCELLED' || order.status === 'REFUNDED' ? `admin.sales.status${order.status.charAt(0)}${order.status.slice(1).toLowerCase()}` : orderStatusKey) }}</span>
-        </div>
-      </div>
 
-      <div v-if="order.status === 'PENDING' && !paymentExpired" class="mt-4 space-y-3">
-        <p class="text-sm font-medium">{{ t('selfOrder.choosePaymentMethod') }}</p>
-        <p class="text-sm text-muted-foreground">{{ t('selfOrder.paymentTimeRemaining', { time: paymentCountdown }) }}</p>
-        <Button :variant="cashierPaymentSelected ? 'default' : 'outline'" :aria-pressed="cashierPaymentSelected" class="w-full" @click="cashierPaymentSelected = true">
-          {{ t('selfOrder.payAtCashier') }}
+        <div v-if="order.status === 'PENDING' && !paymentExpired" class="mt-4 space-y-3">
+          <p class="text-sm font-medium">{{ t('selfOrder.choosePaymentMethod') }}</p>
+          <p class="text-sm text-muted-foreground">{{ t('selfOrder.paymentTimeRemaining', { time: paymentCountdown }) }}</p>
+          <Button :variant="order.cashier_payment_requested ? 'default' : 'outline'" :aria-pressed="order.cashier_payment_requested" :disabled="cashierPaymentBusy || order.cashier_payment_requested" class="w-full" @click="requestCashierPayment">
+            {{ cashierPaymentBusy ? t('common.loading') : t('selfOrder.payAtCashier') }}
+          </Button>
+          <Button variant="outline" class="w-full" :disabled="gatewayBusy" @click="payOnline">
+            {{ gatewayBusy ? t('selfOrder.startingPayment') : t('selfOrder.payOnline') }}
+          </Button>
+        </div>
+        <Button v-else-if="order.status === 'PAID'" class="mt-4 w-full" @click="viewOnlineReceipt">
+          {{ t('paymentReturn.downloadReceipt') }}
         </Button>
-        <p v-if="cashierPaymentSelected" class="text-sm text-muted-foreground">{{ t('selfOrder.cashierPaymentDescription') }}</p>
-        <Button variant="outline" class="w-full" :disabled="gatewayBusy" @click="payOnline">
-          {{ gatewayBusy ? t('selfOrder.startingPayment') : t('selfOrder.payOnline') }}
-        </Button>
-      </div>
-      <Button v-else-if="order.status === 'PAID'" class="mt-4 w-full" @click="viewOnlineReceipt">
-        {{ t('paymentReturn.downloadReceipt') }}
-      </Button>
-      <p v-if="gatewayError && !paymentExpired" class="mt-2 text-sm text-destructive">{{ gatewayError }}</p>
+        <p v-if="gatewayError && !paymentExpired" class="mt-2 text-sm text-destructive">{{ gatewayError }}</p>
 
-      <Button class="mt-6 w-full" variant="outline" @click="boot">{{ t('selfOrder.backToMenu') }}</Button>
-    </div>
+        <Button class="mt-6 w-full" variant="outline" @click="boot">{{ t('selfOrder.backToMenu') }}</Button>
+      </CardContent>
+    </Card>
   </div>
 </template>

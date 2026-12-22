@@ -528,16 +528,17 @@ func (x *ListActiveSelfOrderSalesRequest) GetPerPage() int32 {
 }
 
 type ActiveSelfOrderSale struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	InvoiceNumber string                 `protobuf:"bytes,2,opt,name=invoice_number,json=invoiceNumber,proto3" json:"invoice_number,omitempty"`
-	TableNo       string                 `protobuf:"bytes,3,opt,name=table_no,json=tableNo,proto3" json:"table_no,omitempty"`
-	CustomerName  string                 `protobuf:"bytes,4,opt,name=customer_name,json=customerName,proto3" json:"customer_name,omitempty"`
-	TotalQuantity int64                  `protobuf:"varint,5,opt,name=total_quantity,json=totalQuantity,proto3" json:"total_quantity,omitempty"`
-	Status        string                 `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"`
-	CreatedAt     string                 `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                   protoimpl.MessageState `protogen:"open.v1"`
+	Id                      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	InvoiceNumber           string                 `protobuf:"bytes,2,opt,name=invoice_number,json=invoiceNumber,proto3" json:"invoice_number,omitempty"`
+	TableNo                 string                 `protobuf:"bytes,3,opt,name=table_no,json=tableNo,proto3" json:"table_no,omitempty"`
+	CustomerName            string                 `protobuf:"bytes,4,opt,name=customer_name,json=customerName,proto3" json:"customer_name,omitempty"`
+	TotalQuantity           int64                  `protobuf:"varint,5,opt,name=total_quantity,json=totalQuantity,proto3" json:"total_quantity,omitempty"`
+	Status                  string                 `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"`
+	CreatedAt               string                 `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	CashierPaymentRequested bool                   `protobuf:"varint,8,opt,name=cashier_payment_requested,json=cashierPaymentRequested,proto3" json:"cashier_payment_requested,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *ActiveSelfOrderSale) Reset() {
@@ -617,6 +618,13 @@ func (x *ActiveSelfOrderSale) GetCreatedAt() string {
 		return x.CreatedAt
 	}
 	return ""
+}
+
+func (x *ActiveSelfOrderSale) GetCashierPaymentRequested() bool {
+	if x != nil {
+		return x.CashierPaymentRequested
+	}
+	return false
 }
 
 type ListActiveSelfOrderSalesResponse struct {
@@ -1358,7 +1366,7 @@ const file_sale_v1_sale_proto_rawDesc = "" +
 	"\bper_page\x18\x04 \x01(\x05R\aperPage\"P\n" +
 	"\x1fListActiveSelfOrderSalesRequest\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\x05R\x04page\x12\x19\n" +
-	"\bper_page\x18\x02 \x01(\x05R\aperPage\"\xea\x01\n" +
+	"\bper_page\x18\x02 \x01(\x05R\aperPage\"\xa6\x02\n" +
 	"\x13ActiveSelfOrderSale\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12%\n" +
 	"\x0einvoice_number\x18\x02 \x01(\tR\rinvoiceNumber\x12\x19\n" +
@@ -1367,7 +1375,8 @@ const file_sale_v1_sale_proto_rawDesc = "" +
 	"\x0etotal_quantity\x18\x05 \x01(\x03R\rtotalQuantity\x12\x16\n" +
 	"\x06status\x18\x06 \x01(\tR\x06status\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\a \x01(\tR\tcreatedAt\"\xa6\x01\n" +
+	"created_at\x18\a \x01(\tR\tcreatedAt\x12:\n" +
+	"\x19cashier_payment_requested\x18\b \x01(\bR\x17cashierPaymentRequested\"\xa6\x01\n" +
 	" ListActiveSelfOrderSalesResponse\x122\n" +
 	"\x05sales\x18\x01 \x03(\v2\x1c.sale.v1.ActiveSelfOrderSaleR\x05sales\x12\x1f\n" +
 	"\vtotal_count\x18\x02 \x01(\x03R\n" +

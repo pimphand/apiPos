@@ -4225,6 +4225,25 @@
         }
       }
     },
+    "/api/v1/public/orders/{orderToken}/cashier-payment": {
+      "post": {
+        "tags": ["Self Order"],
+        "summary": "Request Payment at Cashier",
+        "description": "Mark a pending public self-order as awaiting payment at the counter. The order remains PENDING until an authorized cashier records the payment.",
+        "operationId": "selforder_request_cashier_payment",
+        "parameters": [
+          {"name": "orderToken", "in": "path", "required": true, "type": "string"},
+          {"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/SelfOrderServiceRequestCashierPaymentBody"}}
+        ],
+        "responses": {
+          "200": {"description": "Cashier payment requested", "schema": {"$ref": "#/definitions/v1OrderResponse"}},
+          "400": {"$ref": "#/definitions/ErrorResponse"},
+          "404": {"$ref": "#/definitions/ErrorResponse"},
+          "409": {"$ref": "#/definitions/ErrorResponse"},
+          "429": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      }
+    },
     "/api/v1/products/import": {
       "post": {
         "tags": [
@@ -6561,6 +6580,7 @@
         "customer_name": {"type": "string"},
         "total_quantity": {"type": "integer", "format": "int64"},
         "status": {"type": "string", "description": "PENDING or PAID"},
+        "cashier_payment_requested": {"type": "boolean", "example": true},
         "created_at": {"type": "string", "format": "date-time"}
       }
     },
@@ -7733,6 +7753,10 @@
           "type": "string",
           "example": "SELF_ORDER"
         },
+        "cashier_payment_requested": {
+          "type": "boolean",
+          "example": true
+        },
         "customer_name": {
           "type": "string"
         },
@@ -7785,6 +7809,9 @@
           "description": "Legacy field. Ignored."
         }
       }
+    },
+    "SelfOrderServiceRequestCashierPaymentBody": {
+      "type": "object"
     }
   },
   "securityDefinitions": {

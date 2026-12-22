@@ -251,6 +251,7 @@ export default {
     inboxCustomer: 'Name',
     inboxQuantity: 'Order quantity',
     inboxStatus: 'Payment status',
+    inboxActions: 'Actions',
     inboxPrint: 'Print kitchen ticket',
     inboxEmpty: 'No active self-orders.',
     inboxError: 'Could not load self-orders.',

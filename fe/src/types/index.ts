@@ -901,6 +901,7 @@ export interface SelfOrder {
   status: 'PENDING' | 'PAID' | 'CANCELLED' | 'REFUNDED';
   order_status: string;
   order_source: string;
+  cashier_payment_requested: boolean;
   customer_name: string;
   subtotal: number;
   discount: number;

@@ -89,6 +89,7 @@ function normalizeOrder(raw: Record<string, unknown>): SelfOrder {
     status: (str(raw.status) || 'PENDING') as SelfOrder['status'],
     order_status: str(raw.order_status ?? raw.orderStatus),
     order_source: str(raw.order_source ?? raw.orderSource),
+    cashier_payment_requested: bool(raw.cashier_payment_requested ?? raw.cashierPaymentRequested),
     customer_name: str(raw.customer_name ?? raw.customerName),
     subtotal: num(raw.subtotal),
     discount: num(raw.discount),
@@ -117,6 +118,15 @@ export const selfOrderService = {
   /** POST /api/v1/public/orders — submit (PENDING, stock locked). */
   async createOrder(data: CreatePublicOrderRequest): Promise<SelfOrder> {
     const res = await http.post<Record<string, unknown>>('/v1/public/orders', data);
+    const order = (res.data?.order ?? res.data) as Record<string, unknown>;
+    return normalizeOrder(order);
+  },
+
+  /** POST /api/v1/public/orders/:token/cashier-payment — request counter payment. */
+  async requestCashierPayment(token: string): Promise<SelfOrder> {
+    const res = await http.post<Record<string, unknown>>(
+      `/v1/public/orders/${encodeURIComponent(token)}/cashier-payment`, {}
+    );
     const order = (res.data?.order ?? res.data) as Record<string, unknown>;
     return normalizeOrder(order);
   },

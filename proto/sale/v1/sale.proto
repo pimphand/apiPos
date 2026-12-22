@@ -125,6 +125,7 @@ message ActiveSelfOrderSale {
   int64 total_quantity = 5;
   string status = 6;
   string created_at = 7;
+  bool cashier_payment_requested = 8;
 }
 
 message ListActiveSelfOrderSalesResponse {

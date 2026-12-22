@@ -411,6 +411,56 @@ func (s *Service) resolveCustomer(ctx context.Context, tx *gorm.DB, storeID uuid
 	return customer.ID, true, nil
 }
 
+// RequestCashierPayment marks an unpaid self-order for counter payment.
+func (s *Service) RequestCashierPayment(ctx context.Context, orderToken string) (*gormdb.Sale, error) {
+	orderToken = strings.TrimSpace(orderToken)
+	if orderToken == "" {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Order token is required", nil)
+	}
+	var sale gormdb.Sale
+	err := s.repos.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("order_token = ? AND order_source = ?", orderToken, "SELF_ORDER").First(&sale).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return apperror.Wrap(apperror.ErrNotFound, "Order not found", nil)
+			}
+			return err
+		}
+		if sale.Status == StatusPaid {
+			return nil
+		}
+		if sale.Status != StatusPending {
+			return apperror.Wrap(apperror.ErrInvalidSaleStatus, "Order is not awaiting payment", nil)
+		}
+		if PaymentExpiredAt(sale.CreatedAt, time.Now()) {
+			return apperror.Wrap(apperror.ErrFailedPrecondition, "Order has expired, please submit again", nil)
+		}
+
+		var activeAttempts int64
+		if err := tx.Model(&gormdb.PaymentAttempt{}).
+			Where("sale_id = ? AND store_id = ? AND status IN ? AND (expires_at IS NULL OR expires_at > ?)",
+				sale.ID, sale.StoreID, []string{"CREATING", "PENDING"}, time.Now()).Count(&activeAttempts).Error; err != nil {
+			return err
+		}
+		if activeAttempts > 0 {
+			return apperror.Wrap(apperror.ErrFailedPrecondition, "Online checkout is already active", nil)
+		}
+		if err := tx.Model(&sale).Update("cashier_payment_requested", true).Error; err != nil {
+			return err
+		}
+		sale.CashierPaymentRequested = true
+		return nil
+	})
+	if err != nil {
+		var appErr *apperror.AppError
+		if errors.As(err, &appErr) {
+			return nil, err
+		}
+		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to request cashier payment", err)
+	}
+	return &sale, nil
+}
+
 // PayPublicOrder reports success to older clients only after staff records payment.
 func (s *Service) PayPublicOrder(ctx context.Context, orderToken, paymentMethod string) (*gormdb.Sale, error) {
 	orderToken = strings.TrimSpace(orderToken)

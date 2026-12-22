@@ -109,6 +109,7 @@ export interface ActiveSelfOrderSale {
   customer_name: string;
   total_quantity: number;
   status: 'PENDING' | 'PAID';
+  cashier_payment_requested: boolean;
   created_at: string;
 }
 
@@ -120,6 +121,7 @@ function normalizeActiveSelfOrder(raw: Record<string, unknown>): ActiveSelfOrder
     customer_name: str(raw.customer_name ?? raw.customerName),
     total_quantity: num(raw.total_quantity ?? raw.totalQuantity),
     status: (str(raw.status) || 'PENDING') as ActiveSelfOrderSale['status'],
+    cashier_payment_requested: raw.cashier_payment_requested === true || String(raw.cashier_payment_requested) === 'true',
     created_at: str(raw.created_at ?? raw.createdAt),
   };
 }

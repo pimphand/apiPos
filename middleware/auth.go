@@ -101,6 +101,7 @@ func isPublicEndpoint(method string) bool {
 		"/selforder.v1.SelfOrderService/ResolveTable",
 		"/selforder.v1.SelfOrderService/GetPublicMenu",
 		"/selforder.v1.SelfOrderService/CreatePublicOrder",
+		"/selforder.v1.SelfOrderService/RequestCashierPayment",
 		"/selforder.v1.SelfOrderService/PayPublicOrder",
 		"/selforder.v1.SelfOrderService/GetOrderStatus",
 		"/selforder.v1.SelfOrderService/InitiateGatewayCheckout",

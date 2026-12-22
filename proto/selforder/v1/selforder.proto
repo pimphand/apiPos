@@ -37,6 +37,14 @@ service SelfOrderService {
     };
   }
 
+  // RequestCashierPayment marks a pending order for payment at the counter.
+  rpc RequestCashierPayment(RequestCashierPaymentRequest) returns (OrderResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/public/orders/{order_token}/cashier-payment"
+      body: "*"
+    };
+  }
+
   // PayPublicOrder is a legacy read-only check. It succeeds only after an
   // authorized staff member has confirmed payment through PaymentService.
   rpc PayPublicOrder(PayPublicOrderRequest) returns (OrderResponse) {
@@ -151,6 +159,10 @@ message PayPublicOrderRequest {
   string reference = 3;
 }
 
+message RequestCashierPaymentRequest {
+  string order_token = 1;
+}
+
 message GetOrderStatusRequest {
   string order_token = 1;
 }
@@ -222,4 +234,5 @@ message Order {
   string order_token = 14;
   string created_at = 15;
   string updated_at = 16;
+  bool cashier_payment_requested = 17;
 }

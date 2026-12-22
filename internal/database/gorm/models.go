@@ -207,6 +207,7 @@ type Sale struct {
 	Status        string     `gorm:"type:varchar(20);default:PENDING" json:"status"`
 	OrderSource   string     `gorm:"type:varchar(20);default:CASHIER" json:"order_source"`
 	OrderStatus   string     `gorm:"type:varchar(20);default:COMPLETED" json:"order_status"`
+	CashierPaymentRequested bool `gorm:"not null;default:false" json:"cashier_payment_requested"`
 	TableID       *uuid.UUID `gorm:"type:uuid;index:idx_sales_table_id" json:"table_id"`
 	TableNo       string     `gorm:"type:varchar(20)" json:"table_no"`
 	OrderToken    *uuid.UUID `gorm:"type:uuid;uniqueIndex" json:"order_token"`

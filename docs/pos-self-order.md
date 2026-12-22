@@ -154,6 +154,16 @@ ALTER TABLE store_settings
 - `sales.status` tetap satu-satunya status pembayaran — untuk self order,
   sale dibuat `PENDING` saat submit lalu `PAID` saat bayar sukses.
 - `order_status` default `'COMPLETED'` agar transaksi kasir biasa konsisten.
+- `cashier_payment_requested` menandai bahwa pelanggan memilih membayar di kasir;
+- backend menolak pembayaran kasir self-order jika pilihan tersebut sudah tidak aktif (misalnya pelanggan beralih ke checkout online);
+  status pembayaran tetap `PENDING` sampai kasir mencatat pembayaran.
+
+Kolom pilihan pembayaran ditambahkan oleh `000025_self_order_cashier_payment`:
+
+```sql
+ALTER TABLE sales
+    ADD COLUMN cashier_payment_requested BOOLEAN NOT NULL DEFAULT FALSE;
+```
 
 ### 4.3 Model GORM (`internal/database/gorm/models.go`)
 
@@ -173,6 +183,7 @@ type Table struct {
 // Pada Sale:
 OrderSource  string     `gorm:"type:varchar(20);default:CASHIER" json:"order_source"`
 OrderStatus  string     `gorm:"type:varchar(20);default:COMPLETED" json:"order_status"`
+CashierPaymentRequested bool `gorm:"not null;default:false" json:"cashier_payment_requested"`
 TableID      *uuid.UUID `gorm:"type:uuid;index:idx_sales_table_id" json:"table_id"`
 TableNo      string     `gorm:"type:varchar(20)" json:"table_no"`
 OrderToken   *uuid.UUID `gorm:"type:uuid;uniqueIndex" json:"order_token"`
@@ -251,6 +262,10 @@ Semua method tersebut juga lewat interceptor rate limit per IP (§5 poin 5).
   5. **tidak publish event realtime apa pun** saat submit (D12) — kasir/dapur
      hanya bereaksi pada event saat `PAID`;
   6. activity log CREATE sales (user_id NULL — aksi pelanggan).
+- `RequestCashierPayment(ctx, orderToken)` menyimpan pilihan pelanggan di
+  `sales.cashier_payment_requested`; pilihan ini tidak mengubah sale menjadi
+  lunas. Kasir dapat membuka tombol pembayaran di inbox self-order untuk
+  mencatat pembayaran penuh.
 - `PayPublicOrder(ctx, orderToken, paymentMethod)` — endpoint lama khusus baca.
   Pembayaran kasir dicatat melalui endpoint payments.
 - Kasir dengan izin `payments.create` menggunakan `POST /api/v1/payments`.

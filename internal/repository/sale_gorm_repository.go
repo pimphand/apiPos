@@ -27,13 +27,14 @@ type SaleRepository interface {
 
 // ActiveSelfOrderSale is the small row returned to the POS self-order inbox.
 type ActiveSelfOrderSale struct {
-	ID            string
-	InvoiceNumber string
-	TableNo       string
-	CustomerName  string
-	TotalQuantity int64
-	Status        string
-	CreatedAt     time.Time
+	ID                      string
+	InvoiceNumber           string
+	TableNo                 string
+	CustomerName            string
+	TotalQuantity           int64
+	Status                  string
+	CashierPaymentRequested bool
+	CreatedAt               time.Time
 }
 
 // SaleListParams holds parameters for listing sales
@@ -144,7 +145,7 @@ func (r *SaleRepo) ListActiveSelfOrderSales(ctx context.Context, storeID string,
 			COALESCE(customers.name, '') AS customer_name,
 			COALESCE((SELECT SUM(sale_items.quantity) FROM sale_items
 				WHERE sale_items.sale_id = sales.id AND sale_items.store_id = sales.store_id), 0) AS total_quantity,
-			sales.status, sales.created_at`).
+			sales.status, sales.cashier_payment_requested, sales.created_at`).
 		Joins("LEFT JOIN customers ON customers.id = sales.customer_id AND customers.store_id = sales.store_id").
 		Order("sales.created_at DESC").Offset(offset).Limit(limit).Find(&sales).Error
 	return sales, totalCount, err

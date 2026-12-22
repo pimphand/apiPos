@@ -309,6 +309,11 @@ func (s *Service) startOrReuseAttempt(ctx context.Context, sale *gormdb.Sale, am
 			if lockedSale.OrderSource == "SELF_ORDER" && (existing.ExpiresAt == nil || !time.Now().Before(*existing.ExpiresAt)) {
 				return apperror.Wrap(apperror.ErrFailedPrecondition, "Online checkout has expired", nil)
 			}
+			if lockedSale.CashierPaymentRequested {
+				if err := tx.Model(&lockedSale).Update("cashier_payment_requested", false).Error; err != nil {
+					return err
+				}
+			}
 			result = &existing
 			return nil
 		}
@@ -340,6 +345,11 @@ func (s *Service) startOrReuseAttempt(ctx context.Context, sale *gormdb.Sale, am
 		}
 		if err := tx.Create(attempt).Error; err != nil {
 			return err
+		}
+		if lockedSale.CashierPaymentRequested {
+			if err := tx.Model(&lockedSale).Update("cashier_payment_requested", false).Error; err != nil {
+				return err
+			}
 		}
 		result = attempt
 		return nil

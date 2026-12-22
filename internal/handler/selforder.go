@@ -175,6 +175,17 @@ func (h *SelfOrderHandler) CreatePublicOrder(ctx context.Context, req *selforder
 	return &selforderv1.OrderResponse{Order: toProtoOrder(sale)}, nil
 }
 
+func (h *SelfOrderHandler) RequestCashierPayment(ctx context.Context, req *selforderv1.RequestCashierPaymentRequest) (*selforderv1.OrderResponse, error) {
+	sale, err := h.service.RequestCashierPayment(ctx, req.OrderToken)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	if sale.Status == "PENDING" && sale.CashierPaymentRequested {
+		h.logs.LogWithUser(ctx, "", sale.StoreID.String(), "", "UPDATE", "sales", sale.ID.String(), `{"cashier_payment_requested":true}`)
+	}
+	return &selforderv1.OrderResponse{Order: toProtoOrder(sale)}, nil
+}
+
 // PayPublicOrder returns order status for older self-order clients.
 func (h *SelfOrderHandler) PayPublicOrder(ctx context.Context, req *selforderv1.PayPublicOrderRequest) (*selforderv1.OrderResponse, error) {
 	sale, err := h.service.PayPublicOrder(ctx, req.OrderToken, req.PaymentMethod)
@@ -197,22 +208,23 @@ func (h *SelfOrderHandler) GetOrderStatus(ctx context.Context, req *selforderv1.
 // toProtoOrder converts a GORM Sale to the public Order proto.
 func toProtoOrder(s *gormdb.Sale) *selforderv1.Order {
 	order := &selforderv1.Order{
-		Id:            s.ID.String(),
-		InvoiceNumber: s.InvoiceNumber,
-		StoreId:       s.StoreID.String(),
-		TableId:       "",
-		TableNo:       s.TableNo,
-		Status:        s.Status,
-		OrderStatus:   s.OrderStatus,
-		OrderSource:   s.OrderSource,
-		CustomerName:  "",
-		Subtotal:      s.Subtotal,
-		Discount:      s.Discount,
-		Tax:           s.Tax,
-		GrandTotal:    s.GrandTotal,
-		OrderToken:    "",
-		CreatedAt:     s.CreatedAt.Format(time.RFC3339Nano),
-		UpdatedAt:     s.UpdatedAt.Format(time.RFC3339Nano),
+		Id:                      s.ID.String(),
+		InvoiceNumber:           s.InvoiceNumber,
+		StoreId:                 s.StoreID.String(),
+		TableId:                 "",
+		TableNo:                 s.TableNo,
+		Status:                  s.Status,
+		OrderStatus:             s.OrderStatus,
+		OrderSource:             s.OrderSource,
+		CashierPaymentRequested: s.CashierPaymentRequested,
+		CustomerName:            "",
+		Subtotal:                s.Subtotal,
+		Discount:                s.Discount,
+		Tax:                     s.Tax,
+		GrandTotal:              s.GrandTotal,
+		OrderToken:              "",
+		CreatedAt:               s.CreatedAt.Format(time.RFC3339Nano),
+		UpdatedAt:               s.UpdatedAt.Format(time.RFC3339Nano),
 	}
 	if s.TableID != nil {
 		order.TableId = s.TableID.String()

@@ -31,6 +31,7 @@ type rateLimitRule struct {
 // (docs/pos-self-order.md §5.5): generous read limits, strict write limits.
 var selfOrderRateLimits = []rateLimitRule{
 	{method: "/selforder.v1.SelfOrderService/CreatePublicOrder", limit: 10, window: time.Minute},
+	{method: "/selforder.v1.SelfOrderService/RequestCashierPayment", limit: 60, window: time.Minute},
 	{method: "/selforder.v1.SelfOrderService/PayPublicOrder", limit: 60, window: time.Minute},
 	{method: "/selforder.v1.SelfOrderService/InitiateGatewayCheckout", limit: 10, window: time.Minute},
 	{method: "/selforder.v1.SelfOrderService/GetGatewayCheckoutStatus", limit: 60, window: time.Minute},

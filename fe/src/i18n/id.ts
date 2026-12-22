@@ -256,6 +256,7 @@ export default {
     inboxCustomer: 'Nama',
     inboxQuantity: 'Jumlah pesanan',
     inboxStatus: 'Status pembayaran',
+    inboxActions: 'Aksi',
     inboxPrint: 'Cetak nota dapur',
     inboxEmpty: 'Belum ada pesanan self-order aktif.',
     inboxError: 'Pesanan self-order gagal dimuat.',
