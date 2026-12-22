@@ -31,7 +31,8 @@ export function usePageGuard(permission?: Permission) {
     await authStore.restoreSession();
 
     if (!authStore.isAuthenticated) {
-      navigateTo('/login');
+      const returnTo = `${window.location.pathname}${window.location.search}`;
+      navigateTo(`/login?redirect=${encodeURIComponent(returnTo)}`);
       return;
     }
 

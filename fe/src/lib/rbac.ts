@@ -26,6 +26,7 @@ export type Permission = `${Resource}.${Action}`;
 
 // Role-permission mapping (default roles)
 const ROLE_PERMISSIONS: Record<string, Permission[]> = {
+  kitchen: ['kds.read', 'kds.update'],
   superadmin: [
     // Full access to everything (system-wide)
     'users.create', 'users.read', 'users.update', 'users.delete',
@@ -36,7 +37,6 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     'inventory.read', 'inventory.adjust',
     'customers.create', 'customers.read', 'customers.update', 'customers.delete',
     'sales.create', 'sales.read', 'sales.cancel', 'sales.refund',
-    'kds.read', 'kds.update',
     'payments.create', 'payments.read',
     'cashier.open_shift', 'cashier.close_shift', 'cashier.view_shift',
     'reports.read', 'activity_logs.read',
@@ -52,7 +52,6 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     'inventory.read', 'inventory.adjust',
     'customers.create', 'customers.read', 'customers.update', 'customers.delete',
     'sales.create', 'sales.read', 'sales.cancel', 'sales.refund',
-    'kds.read', 'kds.update',
     'payments.create', 'payments.read',
     'cashier.open_shift', 'cashier.close_shift', 'cashier.view_shift',
     'reports.read',
@@ -66,7 +65,6 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     'inventory.read', 'inventory.adjust',
     'customers.create', 'customers.read', 'customers.update', 'customers.delete',
     'sales.create', 'sales.read', 'sales.cancel', 'sales.refund',
-    'kds.read', 'kds.update',
     'payments.create', 'payments.read',
     'cashier.open_shift', 'cashier.close_shift', 'cashier.view_shift',
     'reports.read',
@@ -76,7 +74,6 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     // Sales, customers, current shift only
     'customers.read',
     'sales.create', 'sales.read',
-    'kds.read', 'kds.update',
     'payments.create', 'payments.read',
     'cashier.open_shift', 'cashier.close_shift', 'cashier.view_shift',
     'products.read',
@@ -95,6 +92,7 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
  */
 export function can(user: User | null, permission: Permission): boolean {
   if (!user) return false;
+  if (permission === 'kds.read' || permission === 'kds.update') return user.role_name === 'kitchen';
   if (user.role_name === 'superadmin') return true;
   const [resource, action] = permission.split('.');
   if ((resource === 'roles' || resource === 'permissions') && action !== 'read') return false;

@@ -236,7 +236,7 @@ func (s *Service) RemovePermission(ctx context.Context, roleID, permissionID str
 
 func isDefault(name string) bool {
 	switch name {
-	case "superadmin", "admin", "manager", "cashier":
+	case "superadmin", "admin", "manager", "cashier", "kitchen":
 		return true
 	default:
 		return false

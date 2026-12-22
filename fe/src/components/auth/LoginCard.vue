@@ -53,7 +53,17 @@ async function handleLogin() {
   try {
     await authStore.login(parsed.data);
     uiStore.addToast('success', t('auth.login.loginSuccessful'));
-    navigateTo('/dashboard');
+    const redirect = new URLSearchParams(window.location.search).get('redirect');
+    let target = '/dashboard';
+    if (redirect?.startsWith('/')) {
+      try {
+        const url = new URL(redirect, window.location.origin);
+        if (url.origin === window.location.origin) target = `${url.pathname}${url.search}${url.hash}`;
+      } catch {
+        // Fall back to the dashboard for malformed return URLs.
+      }
+    }
+    navigateTo(target);
   } catch (err: unknown) {
     const apiError = err as { response?: { data?: { message?: string } }; message?: string };
     const message = apiError.response?.data?.message || apiError.message || t('auth.login.loginFailed');

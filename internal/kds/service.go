@@ -426,6 +426,9 @@ func (s *Service) storeScope(ctx context.Context, requestedName string) (uuid.UU
 	if !ok || claims == nil {
 		return uuid.Nil, "", apperror.ErrUnauthorized
 	}
+	if claims.RoleName != "kitchen" {
+		return uuid.Nil, "", apperror.ErrForbidden
+	}
 	storeID, err := uuid.Parse(claims.StoreID)
 	if err != nil || storeID == uuid.Nil {
 		return uuid.Nil, "", apperror.ErrForbidden

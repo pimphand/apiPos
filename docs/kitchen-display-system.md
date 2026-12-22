@@ -17,7 +17,7 @@ KDS memakai checkout, catatan pesanan, multi-tenancy, dan WebSocket yang sudah a
 | Status tiket | `QUEUED` → `PREPARING` → `READY`. Tiket yang sudah siap tidak dapat dimundurkan lewat aksi KDS biasa. Pembatalan/refund membatalkan tiket aktif. |
 | Prioritas dan timer | Tiket berprioritas ditampilkan lebih dahulu, kemudian FIFO. Timer menunjukkan waktu berlalu sejak tiket dibuat; tidak ada target atau hitung mundur. |
 | Ready to serve | Antrean turunan yang memuat pesanan ketika semua tiket stasiunnya `READY`. Kasir memilih “Sudah disajikan” untuk menyelesaikan pesanan. |
-| Akses | Admin, manager, dan cashier dapat melihat antrean gabungan dan mengoperasikan tiket. Izin khusus `kds.read` dan `kds.update` diberikan kepada ketiga peran tersebut. |
+| Akses | Hanya role kitchen yang dapat melihat antrean gabungan dan mengoperasikan tiket. |
 | Catatan | Gunakan `sales.notes` yang sudah ada dan tampilkan pada tiket stasiun terkait. |
 | URL publik | Halaman `/kds/{store_name}` dapat dibuka lewat URL langsung. URL ini bukan akses anonim ke data: API tetap membutuhkan sesi pengguna yang sah. `store_name` hanya locator dan tidak menjadi kredensial. |
 
@@ -48,13 +48,13 @@ Tambahkan `KDSService` pada proto dengan REST gateway:
 | `SetTicketPriority` | `PATCH /api/v1/kds/tickets/{id}/priority` | Mengaktifkan atau menghapus prioritas tiket. |
 | `MarkOrderServed` | `POST /api/v1/kds/tickets/{ticket_id}/served` | Menandai pesanan Ready sebagai selesai disajikan. |
 
-Semua operasi yang mengubah tiket memakai `kds.update`; daftar antrean memakai `kds.read`. Tambahkan izin ke migrasi permission dan role-permission untuk admin, manager, serta cashier. Endpoint KDS tidak menerima `store_id` dari URL/query sebagai scope: backend mengambil tenant dari claims autentikasi. Nama toko pada path harus cocok dengan store pengguna yang terautentikasi; mismatch mengembalikan `NOT_FOUND` tanpa membocorkan tenant lain.
+Semua operasi yang mengubah tiket memakai `kds.update`; daftar antrean memakai `kds.read`. Izin tersebut hanya diberikan kepada role `kitchen`. Endpoint KDS tidak menerima `store_id` dari URL/query sebagai scope: backend mengambil tenant dari claims autentikasi. Nama toko pada path harus cocok dengan store pengguna yang terautentikasi; mismatch mengembalikan `NOT_FOUND` tanpa membocorkan tenant lain.
 
 Publikasikan event store-scoped `kds.ticket.created`, `kds.ticket.updated`, dan perubahan pesanan Ready/served setelah transaksi commit. Frontend menggunakan event untuk memuat ulang antrean melalui API; database tetap menjadi sumber kebenaran.
 
 ## Antarmuka
 
-Tambahkan halaman publik-tertaut `/kds/{store_name}` di luar layout dashboard, serta tautan dari sidebar aplikasi untuk pengguna yang sudah login. `{store_name}` adalah nama toko yang di-URL-encode. Halaman menyediakan tiga tampilan: **Bar**, **Kitchen**, dan **Ready to serve**. Tanpa sesi sah, arahkan ke login lalu kembali ke URL KDS setelah login. Kartu tiket menampilkan kode tiket, meja bila tersedia, waktu masuk dan timer, item beserta jumlah/varian, catatan persiapan, status, serta kontrol prioritas dan tindakan status yang tersedia.
+Tambahkan halaman `/kds/{store_name}` di luar layout dashboard serta tautan sidebar untuk role `kitchen`. `{store_name}` adalah nama toko yang di-URL-encode. Halaman menyediakan tiga tampilan: **Bar**, **Kitchen**, dan **Ready to serve**. Role `kitchen` memiliki izin `kds.read` dan `kds.update`; role lain tidak dapat mengakses halaman atau API KDS. Tanpa sesi sah, arahkan ke login lalu kembali ke URL KDS setelah login. Kartu tiket menampilkan kode tiket, meja bila tersedia, waktu masuk dan timer, item beserta jumlah/varian, catatan persiapan, status, serta kontrol prioritas dan tindakan status yang tersedia.
 
 ### Keamanan akses dan payload
 
