@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { ClipboardList, ChevronLeft, ChevronRight, Printer, RefreshCw } from '@lucide/vue';
+import { ClipboardList, ChevronLeft, ChevronRight, Eye, Printer, RefreshCw } from '@lucide/vue';
 import { saleService, type ActiveSelfOrderSale } from '@/services/sale';
 import { paymentService } from '@/services/payment';
+import type { SaleDetailResponse } from '@/types';
 import { realtime, RealtimeEventType, type RealtimeEvent } from '@/lib/realtime';
 import { printKitchenTicket } from '@/lib/kitchenTicket';
 import { formatCurrency, formatReceiptDateTime } from '@/lib/utils';
@@ -35,6 +36,9 @@ const perPage = 20;
 const total = ref(0);
 const sales = ref<ActiveSelfOrderSale[]>([]);
 const printingID = ref('');
+const detailOrder = ref<SaleDetailResponse | null>(null);
+const detailLoading = ref(false);
+const detailOpen = ref(false);
 const paymentOrder = ref<ActiveSelfOrderSale | null>(null);
 const paymentAmount = ref(0);
 const paymentMethod = ref('CASH');
@@ -42,6 +46,7 @@ const paymentOpen = ref(false);
 const paymentBusy = ref(false);
 const paymentMethods = ['CASH', 'CARD', 'BANK_TRANSFER', 'EWALLET', 'OTHER'];
 let loadVersion = 0;
+let detailLoadVersion = 0;
 let refreshTimer: ReturnType<typeof setInterval> | null = null;
 const pageCount = computed(() => Math.max(1, Math.ceil(total.value / perPage)));
 
@@ -117,6 +122,24 @@ async function confirmPayment(): Promise<void> {
     ui.addToast('error', apiMessage(error));
   } finally {
     paymentBusy.value = false;
+  }
+}
+
+async function openDetail(order: ActiveSelfOrderSale): Promise<void> {
+  const version = ++detailLoadVersion;
+  detailOrder.value = null;
+  detailOpen.value = true;
+  detailLoading.value = true;
+  try {
+    const result = await saleService.get(order.id);
+    if (version === detailLoadVersion) detailOrder.value = result;
+  } catch (error) {
+    if (version === detailLoadVersion) {
+      detailOpen.value = false;
+      ui.addToast('error', apiMessage(error));
+    }
+  } finally {
+    if (version === detailLoadVersion) detailLoading.value = false;
   }
 }
 
@@ -229,6 +252,16 @@ onUnmounted(() => {
                 <TableCell class="text-right">
                   <div class="flex justify-end gap-2">
                     <Button
+                      variant="outline"
+                      size="icon"
+                      class="h-8 w-8"
+                      :title="t('admin.sales.viewDetail')"
+                      :aria-label="t('admin.sales.viewDetail')"
+                      @click="openDetail(order)"
+                    >
+                      <Eye class="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                    <Button
                       v-if="canProcessPayment && order.status === 'PENDING' && order.cashier_payment_requested"
                       size="sm"
                       :disabled="paymentBusy"
@@ -264,6 +297,97 @@ onUnmounted(() => {
         </div>
       </SheetContent>
     </Sheet>
+
+    <Dialog v-model:open="detailOpen">
+      <DialogContent class="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>{{ t('admin.sales.detailTitle') }}</DialogTitle>
+          <DialogDescription v-if="detailOrder">
+            {{ detailOrder.sale.invoice_number }}
+            <Badge class="ml-2" :variant="detailOrder.sale.status === 'PAID' ? 'default' : 'secondary'">
+              {{ t(detailOrder.sale.status === 'PAID' ? 'selfOrder.statusPaid' : 'selfOrder.statusPending') }}
+            </Badge>
+          </DialogDescription>
+        </DialogHeader>
+
+        <div v-if="detailLoading" class="py-10 text-center text-muted-foreground">
+          {{ t('common.loading') }}
+        </div>
+        <template v-else-if="detailOrder">
+          <div class="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+            <div>
+              <div class="text-muted-foreground">{{ t('selfOrder.inboxTable') }}</div>
+              <div class="font-medium">{{ detailOrder.sale.table_no || '—' }}</div>
+            </div>
+            <div>
+              <div class="text-muted-foreground">{{ t('selfOrder.inboxCustomer') }}</div>
+              <div class="font-medium">{{ detailOrder.sale.customer_name || '—' }}</div>
+            </div>
+            <div>
+              <div class="text-muted-foreground">{{ t('selfOrder.inboxDateTime') }}</div>
+              <div class="font-medium">{{ formatReceiptDateTime(detailOrder.sale.created_at) }}</div>
+            </div>
+            <div>
+              <div class="text-muted-foreground">{{ t('admin.sales.paymentMethod') }}</div>
+              <div class="flex flex-wrap gap-1">
+                <Badge v-for="payment in detailOrder.payments" :key="payment.id" variant="outline">
+                  {{ payment.payment_method }}
+                </Badge>
+                <span v-if="!detailOrder.payments.length" class="font-medium">—</span>
+              </div>
+            </div>
+          </div>
+
+          <p v-if="detailOrder.sale.notes" class="rounded-md bg-muted px-3 py-2 text-sm">
+            <span class="font-medium">{{ t('common.notes') }}:</span> {{ detailOrder.sale.notes }}
+          </p>
+
+          <div>
+            <h4 class="mb-2 font-semibold">{{ t('admin.sales.saleItems') }}</h4>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{{ t('admin.sales.product') }}</TableHead>
+                  <TableHead class="text-center">{{ t('admin.sales.qty') }}</TableHead>
+                  <TableHead class="text-right">{{ t('admin.sales.unitPrice') }}</TableHead>
+                  <TableHead class="text-right">{{ t('admin.sales.lineSubtotal') }}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                <TableRow v-for="item in detailOrder.items" :key="item.id">
+                  <TableCell>
+                    <div>{{ item.product_name || item.product_id }}</div>
+                    <div v-if="item.variant || item.sku_code" class="text-xs text-muted-foreground">
+                      {{ [item.variant, item.sku_code].filter(Boolean).join(' · ') }}
+                    </div>
+                  </TableCell>
+                  <TableCell class="text-center">{{ item.quantity }}</TableCell>
+                  <TableCell class="text-right">{{ formatCurrency(item.unit_price) }}</TableCell>
+                  <TableCell class="text-right">{{ formatCurrency(item.subtotal) }}</TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </div>
+
+          <div class="space-y-1 text-sm sm:ml-auto sm:w-1/2">
+            <div class="flex justify-between"><span class="text-muted-foreground">{{ t('admin.sales.subtotal') }}</span><span>{{ formatCurrency(detailOrder.sale.subtotal) }}</span></div>
+            <div class="flex justify-between"><span class="text-muted-foreground">{{ t('admin.sales.discount') }}</span><span>-{{ formatCurrency(detailOrder.sale.discount) }}</span></div>
+            <div class="flex justify-between"><span class="text-muted-foreground">{{ t('admin.sales.tax') }}</span><span>{{ formatCurrency(detailOrder.sale.tax) }}</span></div>
+            <div class="flex justify-between font-semibold"><span>{{ t('admin.sales.grandTotal') }}</span><span>{{ formatCurrency(detailOrder.sale.grand_total) }}</span></div>
+            <div class="flex justify-between"><span class="text-muted-foreground">{{ t('admin.sales.amountPaid') }}</span><span>{{ formatCurrency(detailOrder.amount_paid) }}</span></div>
+            <div class="flex justify-between"><span class="text-muted-foreground">{{ t('admin.sales.change') }}</span><span>{{ formatCurrency(detailOrder.change) }}</span></div>
+          </div>
+
+          <div v-if="detailOrder.payments.length" class="space-y-1 border-t pt-3 text-sm">
+            <h4 class="font-semibold">{{ t('admin.sales.paymentsLabel') }}</h4>
+            <div v-for="payment in detailOrder.payments" :key="payment.id" class="flex justify-between">
+              <span>{{ payment.payment_method }}<span v-if="payment.reference" class="text-muted-foreground"> · {{ payment.reference }}</span></span>
+              <span>{{ formatCurrency(payment.amount) }}</span>
+            </div>
+          </div>
+        </template>
+      </DialogContent>
+    </Dialog>
 
     <Dialog v-model:open="paymentOpen">
       <DialogContent>

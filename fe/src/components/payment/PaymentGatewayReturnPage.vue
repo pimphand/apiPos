@@ -29,6 +29,17 @@ const params = new URLSearchParams(window.location.search);
 const attemptId = params.get('attempt_id') ?? '';
 const orderToken = params.get('order_token') ?? '';
 
+function paymentMethodLabel(method: string): string {
+  const labels: Record<string, string> = {
+    CASH: 'admin.payments.cash',
+    CARD: 'admin.payments.card',
+    BANK_TRANSFER: 'admin.payments.bankTransfer',
+    EWALLET: 'admin.payments.ewallet',
+    OTHER: 'admin.payments.other',
+  };
+  return t(labels[method] ?? 'admin.payments.other');
+}
+
 async function loadPOSReceipt(result: GatewayCheckout) {
   if (!result.sale_id) throw new Error('Sale ID is missing from payment status');
   const [detail, storeSettings] = await Promise.all([saleService.get(result.sale_id), settingsService.get()]);
@@ -72,7 +83,7 @@ async function loadPublicReceipt() {
     invoice_number: onlineReceipt.invoice_number,
     created_at: onlineReceipt.created_at,
     customer_name: onlineReceipt.customer_name,
-    payment_method_label: t('admin.payments.midtrans'),
+    payment_method_label: paymentMethodLabel(onlineReceipt.payment_method),
     items: onlineReceipt.items.map((item) => ({
       name: item.product_name || t('posReceipt.item'),
       sku_code: item.sku_code,
@@ -84,7 +95,7 @@ async function loadPublicReceipt() {
     tax: onlineReceipt.tax,
     total: onlineReceipt.grand_total,
     paid: onlineReceipt.paid_amount,
-    change: 0,
+    change: Math.max(0, onlineReceipt.paid_amount - onlineReceipt.grand_total),
   };
 }
 
@@ -95,10 +106,20 @@ async function refreshStatus() {
   try {
     let status: string;
     if (orderToken) {
-      const result = await selfOrderService.getGatewayCheckoutStatus(orderToken);
-      checkout.value = result;
-      status = result.status;
-      if (status === 'PAID') await loadPublicReceipt();
+      const order = await selfOrderService.getOrderStatus(orderToken);
+      status = order.status;
+      if (status === 'PAID') {
+        await loadPublicReceipt();
+      } else {
+        try {
+          const result = await selfOrderService.getGatewayCheckoutStatus(orderToken);
+          checkout.value = result;
+          status = result.status;
+          if (status === 'PAID') await loadPublicReceipt();
+        } catch (err) {
+          if ((err as { response?: { status?: number } }).response?.status !== 404) throw err;
+        }
+      }
     } else if (attemptId) {
       if (!await authStore.restoreSession()) throw new Error(t('paymentReturn.loginRequired'));
       const result = await paymentService.getGatewayCheckoutStatus(attemptId);
@@ -110,7 +131,7 @@ async function refreshStatus() {
     }
 
     if (status === 'PAID' && receipt.value) view.value = 'paid';
-    else if (['FAILED', 'EXPIRED', 'CANCELLED'].includes(status)) view.value = 'failed';
+    else if (['FAILED', 'EXPIRED', 'CANCELLED', 'REFUNDED'].includes(status)) view.value = 'failed';
     else view.value = 'pending';
   } catch (err) {
     view.value = 'error';
