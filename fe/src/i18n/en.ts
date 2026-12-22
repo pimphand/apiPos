@@ -26,7 +26,6 @@ export default {
     stores: 'Stores',
     activityLogs: 'Activity Logs',
     settings: 'Settings',
-    paymentGateway: 'Payment Gateway',
     tables: 'Tables',
   },
   // Topbar

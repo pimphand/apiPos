@@ -73,8 +73,6 @@ interface MenuItem {
   superadminOnly?: boolean;
   /** Only visible to store admin & manager roles (store settings page). */
   adminOrManagerOnly?: boolean;
-  /** Only visible to store admins. */
-  adminOnly?: boolean;
   children?: SubMenuItem[];
 }
 
@@ -122,7 +120,6 @@ const menuGroups = computed(() => {
         { label: t('sidebar.stores'), icon: Store, href: '/admin/stores', superadminOnly: true },
         { label: t('sidebar.activityLogs'), icon: FileText, href: '/admin/activity-logs', permission: 'activity_logs.read' },
         { label: t('sidebar.settings'), icon: Settings, href: '/admin/settings', adminOrManagerOnly: true },
-        { label: t('sidebar.paymentGateway'), icon: CreditCard, href: '/admin/settings#payment-gateway', adminOnly: true },
       ],
     },
   ];
@@ -137,7 +134,6 @@ const menuGroups = computed(() => {
         const role = authStore.currentUser?.role_name;
         return role === 'admin' || role === 'manager';
       }
-      if (item.adminOnly) return authStore.currentUser?.role_name === 'admin';
       if (!item.permission) return true;
       return can(authStore.currentUser, item.permission);
     }),

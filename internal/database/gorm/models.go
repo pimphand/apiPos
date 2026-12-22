@@ -302,7 +302,7 @@ type PaymentAttempt struct {
 	Provider              string     `gorm:"type:varchar(20);not null;uniqueIndex:idx_payment_attempts_provider_order,priority:1" json:"provider"`
 	Environment           string     `gorm:"type:varchar(20);not null" json:"environment"`
 	InternalOrderID       string     `gorm:"type:varchar(50);not null;uniqueIndex:idx_payment_attempts_provider_order,priority:2" json:"internal_order_id"`
-	ProviderTransactionID string     `gorm:"type:varchar(100)" json:"provider_transaction_id,omitempty"`
+	ProviderTransactionID *string    `gorm:"type:varchar(100)" json:"provider_transaction_id,omitempty"`
 	Status                string     `gorm:"type:varchar(20);not null;index:idx_payment_attempts_store_status,priority:2" json:"status"`
 	ExpectedAmount        float64    `gorm:"type:numeric(15,2);not null" json:"expected_amount"`
 	Currency              string     `gorm:"type:char(3);not null;default:'IDR'" json:"currency"`

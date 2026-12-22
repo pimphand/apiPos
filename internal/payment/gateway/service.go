@@ -476,11 +476,11 @@ func (s *Service) applyProviderStatus(ctx context.Context, attempt *gormdb.Payme
 			return err
 		}
 		if !canReconcileAttempt(current.Status) ||
-			(current.Status == next && current.ProviderStatus == status.Status && current.ProviderTransactionID == status.TransactionID) {
+			(current.Status == next && current.ProviderStatus == status.Status && transactionIDValue(current.ProviderTransactionID) == status.TransactionID) {
 			return nil
 		}
 		if err := tx.Model(&current).Updates(map[string]any{
-			"status": next, "provider_status": status.Status, "provider_transaction_id": status.TransactionID,
+			"status": next, "provider_status": status.Status, "provider_transaction_id": nullableTransactionID(status.TransactionID),
 		}).Error; err != nil {
 			return err
 		}
@@ -540,7 +540,7 @@ func (s *Service) finalize(ctx context.Context, attempt *gormdb.PaymentAttempt, 
 		}
 		if err := tx.Model(&current).Updates(map[string]any{
 			"status": "PAID", "provider_status": status.Status,
-			"provider_transaction_id": status.TransactionID,
+			"provider_transaction_id": nullableTransactionID(status.TransactionID),
 		}).Error; err != nil {
 			return err
 		}
@@ -560,10 +560,24 @@ func (s *Service) finalize(ctx context.Context, attempt *gormdb.PaymentAttempt, 
 	return transitioned, nil
 }
 
+func nullableTransactionID(value string) any {
+	if value == "" {
+		return nil
+	}
+	return value
+}
+
+func transactionIDValue(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
+}
+
 func (s *Service) setAttemptStatus(ctx context.Context, attempt *gormdb.PaymentAttempt, status, providerStatus, transactionID string) error {
 	return s.repos.DB().WithContext(ctx).Model(&gormdb.PaymentAttempt{}).
 		Where("id = ? AND store_id = ? AND status = ?", attempt.ID, attempt.StoreID, "CREATING").
-		Updates(map[string]any{"status": status, "provider_status": providerStatus, "provider_transaction_id": transactionID}).Error
+		Updates(map[string]any{"status": status, "provider_status": providerStatus, "provider_transaction_id": nullableTransactionID(transactionID)}).Error
 }
 
 func (s *Service) credentialsFor(ctx context.Context, storeID uuid.UUID, provider, environment string) (Credentials, error) {
