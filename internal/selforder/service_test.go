@@ -2,6 +2,7 @@ package selforder
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"google.golang.org/grpc/codes"
@@ -10,12 +11,6 @@ import (
 )
 
 func TestValidatePaymentMethod(t *testing.T) {
-	t.Run("cash rejected", func(t *testing.T) {
-		err := ValidatePaymentMethod("CASH")
-		assert.Error(t, err)
-		assert.Equal(t, codes.InvalidArgument, apperror.MapError(err).GRPCStatus().Code())
-	})
-
 	t.Run("empty rejected", func(t *testing.T) {
 		err := ValidatePaymentMethod("")
 		assert.Error(t, err)
@@ -24,10 +19,11 @@ func TestValidatePaymentMethod(t *testing.T) {
 	t.Run("unknown rejected", func(t *testing.T) {
 		err := ValidatePaymentMethod("BITCOIN")
 		assert.Error(t, err)
+		assert.Equal(t, codes.InvalidArgument, apperror.MapError(err).GRPCStatus().Code())
 	})
 
-	t.Run("non-cash accepted", func(t *testing.T) {
-		for _, m := range []string{"CARD", "BANK_TRANSFER", "EWALLET", "OTHER"} {
+	t.Run("supported methods accepted", func(t *testing.T) {
+		for _, m := range []string{"CASH", "CARD", "BANK_TRANSFER", "EWALLET", "OTHER"} {
 			assert.NoError(t, ValidatePaymentMethod(m), "method %s must be accepted", m)
 		}
 	})
@@ -62,6 +58,14 @@ func TestGenerateInvoiceNumber(t *testing.T) {
 }
 
 func TestPaymentTimeoutConstant(t *testing.T) {
-	// Guard: the timeout must stay positive and sane (docs default 15 minutes).
-	assert.Greater(t, SelfOrderPaymentTimeout, int64(0))
+	assert.Equal(t, 5*time.Minute, SelfOrderCashierPaymentTimeout)
+}
+
+func TestPaymentExpiredAt(t *testing.T) {
+	createdAt := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	deadline := createdAt.Add(SelfOrderCashierPaymentTimeout)
+
+	assert.False(t, PaymentExpiredAt(createdAt, deadline.Add(-time.Nanosecond)))
+	assert.True(t, PaymentExpiredAt(createdAt, deadline))
+	assert.True(t, PaymentExpiredAt(createdAt, deadline.Add(time.Nanosecond)))
 }

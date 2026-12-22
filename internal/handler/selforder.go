@@ -2,10 +2,12 @@ package handler
 
 import (
 	"context"
+	"time"
 
 	selforderv1 "apiPos/gen/selforder/v1"
 	"apiPos/internal/apperror"
 	gormdb "apiPos/internal/database/gorm"
+	"apiPos/internal/payment/gateway"
 	"apiPos/internal/selforder"
 )
 
@@ -15,12 +17,70 @@ import (
 type SelfOrderHandler struct {
 	selforderv1.UnimplementedSelfOrderServiceServer
 	service *selforder.Service
+	gateway *gateway.Service
 	logs    *ActivityLogger
 }
 
 // NewSelfOrderHandler creates a new self-order Handler
-func NewSelfOrderHandler(service *selforder.Service, logs *ActivityLogger) *SelfOrderHandler {
-	return &SelfOrderHandler{service: service, logs: logs}
+func NewSelfOrderHandler(service *selforder.Service, gatewayService *gateway.Service, logs *ActivityLogger) *SelfOrderHandler {
+	return &SelfOrderHandler{service: service, gateway: gatewayService, logs: logs}
+}
+
+func (h *SelfOrderHandler) InitiateGatewayCheckout(ctx context.Context, req *selforderv1.PublicGatewayCheckoutRequest) (*selforderv1.PublicGatewayCheckoutResponse, error) {
+	result, err := h.gateway.InitiatePublic(ctx, req.OrderToken)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	h.logs.LogWithUser(ctx, "", result.StoreID, "", "CREATE", "payment_attempts", result.AttemptID,
+		`{"sale_id":"`+result.SaleID+`","provider":"`+result.Provider+`","environment":"`+result.Environment+`"}`)
+	return toProtoPublicGatewayCheckout(result), nil
+}
+
+func (h *SelfOrderHandler) GetGatewayCheckoutStatus(ctx context.Context, req *selforderv1.PublicGatewayCheckoutRequest) (*selforderv1.PublicGatewayCheckoutResponse, error) {
+	result, err := h.gateway.RefreshPublic(ctx, req.OrderToken)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	if result.Transitioned {
+		h.logs.LogWithUser(ctx, "", result.StoreID, "", "UPDATE", "payment_attempts", result.AttemptID,
+			`{"provider":"`+result.Provider+`","status":"`+result.Status+`"}`)
+	}
+	return toProtoPublicGatewayCheckout(result), nil
+}
+
+func (h *SelfOrderHandler) GetPublicOrderReceipt(ctx context.Context, req *selforderv1.GetPublicOrderReceiptRequest) (*selforderv1.PublicOrderReceiptResponse, error) {
+	receipt, err := h.service.GetPublicOrderReceipt(ctx, req.OrderToken)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	resp := &selforderv1.PublicOrderReceiptResponse{
+		InvoiceNumber: receipt.Sale.InvoiceNumber, StoreName: receipt.Store.Name,
+		StoreAddress: receipt.Store.Address, StorePhone: receipt.Store.Phone,
+		CreatedAt: receipt.Sale.CreatedAt.Format(time.RFC3339), Subtotal: receipt.Sale.Subtotal,
+		Discount: receipt.Sale.Discount, Tax: receipt.Sale.Tax, GrandTotal: receipt.Sale.GrandTotal,
+		PaymentMethod: receipt.Payment.PaymentMethod, PaidAmount: receipt.Payment.Amount,
+	}
+	for _, item := range receipt.Items {
+		sku := ""
+		if item.ProductSKUID != nil {
+			sku = item.ProductSKU.SKU
+		}
+		resp.Items = append(resp.Items, &selforderv1.PublicReceiptItem{
+			ProductName: item.Product.Name, SkuCode: sku, Quantity: item.Quantity,
+			UnitPrice: item.UnitPrice, Discount: item.Discount, Subtotal: item.Subtotal,
+		})
+	}
+	return resp, nil
+}
+
+func toProtoPublicGatewayCheckout(result *gateway.CheckoutResponse) *selforderv1.PublicGatewayCheckoutResponse {
+	return &selforderv1.PublicGatewayCheckoutResponse{
+		AttemptId: result.AttemptID, Provider: result.Provider,
+		Environment: result.Environment, Status: result.Status, Amount: result.Amount,
+		Currency: result.Currency, ClientKey: result.ClientKey,
+		SnapJsUrl: result.SnapJSURL, SnapToken: result.SnapToken,
+		RedirectUrl: result.RedirectURL, ExpiresAt: result.ExpiresAt,
+	}
 }
 
 // ResolveTable resolves a table token into table + store info.
@@ -144,8 +204,8 @@ func toProtoOrder(s *gormdb.Sale) *selforderv1.Order {
 		Tax:           s.Tax,
 		GrandTotal:    s.GrandTotal,
 		OrderToken:    "",
-		CreatedAt:     s.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
-		UpdatedAt:     s.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"),
+		CreatedAt:     s.CreatedAt.Format(time.RFC3339Nano),
+		UpdatedAt:     s.UpdatedAt.Format(time.RFC3339Nano),
 	}
 	if s.TableID != nil {
 		order.TableId = s.TableID.String()

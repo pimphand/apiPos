@@ -376,9 +376,49 @@ Environment variables:
 | DATABASE_USER | postgres | Database user |
 | DATABASE_PASSWORD | postgres | Database password |
 | JWT_SECRET | **wajib** (>= 32 byte) | JWT secret key. Server menolak start bila kosong, memakai nilai contoh, atau kurang dari 32 byte. Generate: `openssl rand -base64 48` |
+| PAYMENT_CREDENTIALS_ENCRYPTION_KEY | wajib sebelum mengatur gateway | Kunci base64 32 byte untuk mengenkripsi kredensial payment gateway. Generate: `openssl rand -base64 32`; simpan stabil dan jangan hilangkan. |
+| PUBLIC_APP_URL | URL publik frontend | Dipakai untuk URL redirect sukses/gagal Midtrans. Contoh lokal `http://localhost:4000`, production `https://pos.example.com`. |
 | JWT_ACCESS_TTL | 15m | JWT access token TTL |
 | JWT_REFRESH_TTL | 720h | JWT refresh token TTL |
 | TRUSTED_PROXIES | (kosong) | IP/CIDR proxy dipisah koma yang header `X-Forwarded-For`/`X-Real-IP`-nya dipercaya untuk rate limit per IP. Loopback selalu dipercaya (gateway internal). Di luar daftar ini, alamat TCP peer dipakai sehingga header tidak bisa dipalsukan |
+
+## Midtrans Payment Gateway
+
+1. Set `PAYMENT_CREDENTIALS_ENCRYPTION_KEY` in `.env`, then apply migrations with `make migrate-up`.
+2. Sign in as the store admin and open **Settings → Online Payment Gateway**.
+3. Save the Midtrans Merchant ID, Server Key, Client Key, and Signature Secret Key for Sandbox or Production, then activate that environment. The keys are encrypted in PostgreSQL; settings responses show masked hints only.
+4. Set `PUBLIC_APP_URL` to the public frontend origin and restart the app. In the Midtrans Dashboard set **Payment Notification URL** to `https://your-domain.example/api/v1/payment-gateways/midtrans/notifications`. The notification endpoint must be reachable over HTTPS.
+5. Each Snap transaction sends its own **Finish URL** and **Error URL** to `/payment/return/success` and `/payment/return/failure`. For a POS sale the URL carries `attempt_id`; for self-order it carries `order_token`. The return page ignores Midtrans query status and confirms payment from the backend.
+
+With `PUBLIC_APP_URL=https://pos.example.com`, the return URLs are:
+
+```text
+POS finish:       https://pos.example.com/payment/return/success?attempt_id=<attempt-uuid>
+POS error:        https://pos.example.com/payment/return/failure?attempt_id=<attempt-uuid>
+Self-order finish: https://pos.example.com/payment/return/success?order_token=<order-token>
+Self-order error: https://pos.example.com/payment/return/failure?order_token=<order-token>
+POS pending:       https://pos.example.com/payment/return/pending?attempt_id=<attempt-uuid>
+Self-order pending: https://pos.example.com/payment/return/pending?order_token=<order-token>
+```
+
+The pending URL is selected by the frontend Snap callback. The backend notification URL above is configured once in the Midtrans Dashboard.
+6. In the POS choose **Midtrans online**, or submit a self-order and tap **Pay online with Midtrans**. After confirmed payment, the return page shows the online receipt. **Download / Print PDF** opens the browser print dialog; choose **Save as PDF** to download it.
+
+Existing attempts keep the provider and environment selected at creation. Xendit and DOKU are listed as future providers and cannot be configured yet. Indonesian Rupiah gateway checkout currently requires a positive whole-rupiah sale total.
+
+Protected REST examples:
+
+```bash
+curl -X PUT "http://localhost:18734/api/v1/settings/payment-gateways/MIDTRANS/SANDBOX" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"merchant_id":"G123456789","server_key":"SB-Mid-server-...","client_key":"SB-Mid-client-...","signature_secret_key":"..."}'
+
+curl -X POST http://localhost:18734/api/v1/payments/gateway/checkout \
+  -H "Authorization: Bearer $ACCESS_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"sale_id":"<pending-sale-uuid>"}'
+```
+
+For a public self-order, POST an empty JSON object to `/api/v1/public/orders/{order_token}/checkout`. The public receipt is available at `GET /api/v1/public/orders/{order_token}/receipt` after payment. Do not treat Snap browser callbacks as proof of payment; poll the status endpoint or wait for the Midtrans notification.
 
 ## API Documentation
 

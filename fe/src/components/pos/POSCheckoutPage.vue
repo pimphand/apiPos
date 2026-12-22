@@ -5,6 +5,8 @@ import { customerService } from '@/services/customer';
 import { saleService } from '@/services/sale';
 import { cashierService } from '@/services/cashier';
 import { settingsService } from '@/services/settings';
+import { paymentService, type GatewayCheckout } from '@/services/payment';
+import { loadMidtransSnap, paymentReturnURL } from '@/lib/midtransSnap';
 import { categoryService } from '@/services/category';
 import { useCashierShift } from '@/composables/useCashierShift';
 import { useHeldOrders } from '@/composables/useHeldOrders';
@@ -215,9 +217,16 @@ const customersLoading = ref(false);
 
 const paymentOpen = ref(false);
 const processing = ref(false);
+const pendingGatewaySale = ref<{
+  detail: Awaited<ReturnType<typeof saleService.create>>;
+  lines: ReceiptLine[];
+  typedName: string;
+  notes: string;
+} | null>(null);
 
 // ---- Store settings (docs/pos-store-settings.md) -------------------------
 const settings = ref<StoreSettings | null>(null);
+const gatewayAvailable = ref(false);
 /** Store identity (name/address/phone) from GET /settings — printed on the nota. */
 const storeInfo = ref<StoreInfo>({ name: '', address: '', phone: '' });
 /** Default tax % for fresh carts — from store settings, fallback 11. */
@@ -239,6 +248,7 @@ const PAY_METHOD_KEYS: Record<string, string> = {
   CARD: 'card',
   BANK_TRANSFER: 'bankTransfer',
   EWALLET: 'ewallet',
+  MIDTRANS: 'midtrans',
   OTHER: 'other',
 };
 
@@ -247,14 +257,43 @@ async function loadStoreSettings() {
     const res = await settingsService.get();
     settings.value = res.settings;
     storeInfo.value = res.store_info || { name: '', address: '', phone: '' };
+    const gateways = await settingsService.listPaymentGateways();
+    gatewayAvailable.value = gateways.some((gateway) => gateway.available && gateway.active && gateway.enabled);
     cacheSnapshot();
   } catch {
     // Best-effort only — fall back to the last snapshot, then to the built-in
     // 11% default so checkout never depends on this call succeeding.
     const snapshot = loadOfflineSnapshot(currentStoreId.value);
     settings.value = snapshot?.settings ?? null;
+    gatewayAvailable.value = false;
     if (snapshot?.storeInfo) storeInfo.value = snapshot.storeInfo;
   }
+}
+
+async function openGatewayCheckout(checkout: GatewayCheckout) {
+  if (!checkout.snap_token || !checkout.snap_js_url || !checkout.client_key) {
+    ui.addToast('warning', t('admin.pos.midtransPending'));
+    return;
+  }
+  await loadMidtransSnap(checkout.snap_js_url, checkout.client_key);
+  const snap = (window as any).snap;
+  if (!snap?.pay) throw new Error('Midtrans checkout is unavailable');
+  const returnURL = (result: 'success' | 'failure' | 'pending') => paymentReturnURL(result, { attempt_id: checkout.attempt_id });
+  snap.pay(checkout.snap_token, {
+    onSuccess: () => { window.location.assign(returnURL('success')); },
+    onPending: () => { window.location.assign(returnURL('pending')); },
+    onError: () => { window.location.assign(returnURL('failure')); },
+    onClose: () => ui.addToast('warning', t('admin.pos.midtransClosed')),
+  });
+}
+
+async function startPendingGatewayPayment(pending: NonNullable<typeof pendingGatewaySale.value>) {
+  const checkout = await paymentService.createGatewayCheckout({ sale_id: pending.detail.sale.id });
+  if (checkout.status === 'PAID') {
+    window.location.assign(paymentReturnURL('success', { attempt_id: checkout.attempt_id }));
+    return;
+  }
+  await openGatewayCheckout(checkout);
 }
 
 const subtotal = computed(() => cart.value.reduce((sum, item) => sum + item.unit_price * item.quantity, 0));
@@ -774,6 +813,28 @@ async function submitSale(payload: {
   notes: string;
 }) {
   const offlineNow = !isOnline.value;
+  const onlineGateway = payload.payment_method === 'MIDTRANS';
+
+  if (pendingGatewaySale.value) {
+    if (!onlineGateway || offlineNow) {
+      ui.addToast('warning', t('admin.pos.midtransPending'));
+      return;
+    }
+    processing.value = true;
+    try {
+      await startPendingGatewayPayment(pendingGatewaySale.value);
+    } catch (err) {
+      ui.addToast('error', apiMessage(err));
+    } finally {
+      processing.value = false;
+    }
+    return;
+  }
+
+  if (onlineGateway && offlineNow) {
+    ui.addToast('error', t('admin.pos.midtransUnavailable'));
+    return;
+  }
 
   // Gate: never send a sale while the shift is not OPEN (server enforces it
   // too). Offline we can only trust the last cached OPEN shift; without one
@@ -787,7 +848,7 @@ async function submitSale(payload: {
     ui.addToast('error', t('posShift.notOpened'));
     return;
   }
-  if (payload.amount_paid < grandTotal.value) {
+  if (!onlineGateway && payload.amount_paid < grandTotal.value) {
     ui.addToast('error', t('admin.pos.insufficient'));
     return;
   }
@@ -812,8 +873,8 @@ async function submitSale(payload: {
     const body = buildSalePayload(
       storeId,
       typedName,
-      payload.payment_method,
-      paidAmount,
+      onlineGateway ? '' : payload.payment_method,
+      onlineGateway ? 0 : paidAmount,
       payload.notes
     );
 
@@ -832,6 +893,15 @@ async function submitSale(payload: {
 
     try {
       const detail = await saleService.create(body);
+      if (onlineGateway) {
+        pendingGatewaySale.value = { detail, lines: saleLines, typedName, notes: payload.notes };
+        try {
+          await startPendingGatewayPayment(pendingGatewaySale.value);
+        } catch (err) {
+          ui.addToast('error', apiMessage(err));
+        }
+        return;
+      }
       ui.addToast('success', t('admin.pos.toastSaleCreated'));
       paymentOpen.value = false;
 
@@ -1202,6 +1272,7 @@ onUnmounted(() => {
       :customers="customers"
       :grand-total="grandTotal"
       :processing="processing"
+      :gateway-available="gatewayAvailable"
       :customer-name="customerName"
       @update:open="paymentOpen = $event"
       @update:customer-name="customerName = $event"

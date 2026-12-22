@@ -26,18 +26,24 @@ const (
 	StatusCancelled = "CANCELLED"
 )
 
-// Payment methods allowed for self ordering (CASH is deliberately excluded —
-// there is no cashier at the table).
+// Payment methods accepted when a cashier confirms a self order.
 var allowedPaymentMethods = map[string]bool{
+	"CASH":          true,
 	"CARD":          true,
 	"BANK_TRANSFER": true,
 	"EWALLET":       true,
 	"OTHER":         true,
 }
 
-// SelfOrderPaymentTimeout is how long a submitted (PENDING) self order may
-// wait before the cleanup job cancels it and restores stock.
-const SelfOrderPaymentTimeout = 15 * time.Minute
+// SelfOrderCashierPaymentTimeout is the payment deadline unless checkout starts online.
+const SelfOrderCashierPaymentTimeout = 5 * time.Minute
+
+const gatewayNotificationGracePeriod = time.Minute
+
+// PaymentExpiredAt reports whether the order's payment window has ended.
+func PaymentExpiredAt(createdAt, now time.Time) bool {
+	return !now.Before(createdAt.Add(SelfOrderCashierPaymentTimeout))
+}
 
 // Service handles the public self-order business logic.
 type Service struct {
@@ -415,7 +421,7 @@ func (s *Service) PayPublicOrder(ctx context.Context, orderToken, paymentMethod 
 	if sale.Status != StatusPending {
 		return nil, apperror.Wrap(apperror.ErrInvalidSaleStatus, "Order is not awaiting payment", nil)
 	}
-	if time.Since(sale.CreatedAt) > SelfOrderPaymentTimeout {
+	if PaymentExpiredAt(sale.CreatedAt, time.Now()) {
 		return nil, apperror.Wrap(apperror.ErrFailedPrecondition, "Order has expired, please submit again", nil)
 	}
 	return nil, apperror.Wrap(apperror.ErrFailedPrecondition, "Payment must be confirmed at the counter", nil)
@@ -432,6 +438,43 @@ func (s *Service) GetOrderStatus(ctx context.Context, orderToken string) (*gormd
 		return nil, err
 	}
 	return sale, nil
+}
+
+type PublicReceipt struct {
+	Sale    gormdb.Sale
+	Store   gormdb.Store
+	Items   []gormdb.SaleItem
+	Payment gormdb.Payment
+}
+
+func (s *Service) GetPublicOrderReceipt(ctx context.Context, orderToken string) (*PublicReceipt, error) {
+	sale, err := s.saleByOrderToken(ctx, strings.TrimSpace(orderToken))
+	if err != nil {
+		return nil, err
+	}
+	if sale.OrderSource != "SELF_ORDER" {
+		return nil, apperror.Wrap(apperror.ErrNotFound, "Order not found", nil)
+	}
+	if sale.Status != StatusPaid {
+		return nil, apperror.Wrap(apperror.ErrFailedPrecondition, "Receipt is available after payment is confirmed", nil)
+	}
+	var receipt PublicReceipt
+	receipt.Sale = *sale
+	if err := s.repos.DB().WithContext(ctx).Where("id = ?", sale.StoreID).First(&receipt.Store).Error; err != nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to load receipt store", err)
+	}
+	if err := s.repos.DB().WithContext(ctx).
+		Preload("Product").Preload("ProductSKU").
+		Where("sale_id = ? AND store_id = ?", sale.ID, sale.StoreID).
+		Order("created_at ASC").Find(&receipt.Items).Error; err != nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to load receipt items", err)
+	}
+	if err := s.repos.DB().WithContext(ctx).
+		Where("sale_id = ? AND store_id = ?", sale.ID, sale.StoreID).
+		Order("paid_at DESC").First(&receipt.Payment).Error; err != nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to load receipt payment", err)
+	}
+	return &receipt, nil
 }
 
 // saleByOrderToken loads a sale by its unique order token.
@@ -453,15 +496,16 @@ type OrderItem struct {
 	Quantity     int32
 }
 
-// CancelExpiredPending cancels self orders stuck in PENDING past the payment
-// timeout and restores their stock. Runs per sale in its own transaction.
+// CancelExpiredPending cancels self orders past the cashier payment timeout,
+// allowing an active gateway attempt one minute for its final notification.
+// Runs per sale in its own transaction.
 // Returns the number of cancelled orders.
 func (s *Service) CancelExpiredPending(ctx context.Context) (int, error) {
-	cutoff := time.Now().Add(-SelfOrderPaymentTimeout)
+	cutoff := time.Now().Add(-SelfOrderCashierPaymentTimeout)
 
 	var expired []gormdb.Sale
 	if err := s.repos.DB().WithContext(ctx).
-		Where("order_source = ? AND status = ? AND created_at < ?", "SELF_ORDER", StatusPending, cutoff).
+		Where("order_source = ? AND status = ? AND created_at <= ?", "SELF_ORDER", StatusPending, cutoff).
 		Find(&expired).Error; err != nil {
 		return 0, apperror.Wrap(apperror.ErrInternal, "Failed to find expired orders", err)
 	}
@@ -480,6 +524,16 @@ func (s *Service) CancelExpiredPending(ctx context.Context) (int, error) {
 			}
 			if err != nil {
 				return err
+			}
+			var activeGatewayAttempts int64
+			if err := tx.Model(&gormdb.PaymentAttempt{}).
+				Where("sale_id = ? AND store_id = ? AND status IN ? AND expires_at > ?", sale.ID, sale.StoreID,
+					[]string{"CREATING", "PENDING"}, time.Now().Add(-gatewayNotificationGracePeriod)).
+				Count(&activeGatewayAttempts).Error; err != nil {
+				return err
+			}
+			if activeGatewayAttempts > 0 {
+				return nil
 			}
 			var items []gormdb.SaleItem
 			if err := tx.Where("sale_id = ?", sale.ID).Find(&items).Error; err != nil {
@@ -534,11 +588,10 @@ func (s *Service) CancelExpiredPending(ctx context.Context) (int, error) {
 	return cancelled, nil
 }
 
-// ValidatePaymentMethod rejects CASH (no cashier at the table) and unknown
-// methods for self ordering.
+// ValidatePaymentMethod rejects unsupported methods for self orders.
 func ValidatePaymentMethod(method string) error {
 	if !allowedPaymentMethods[method] {
-		return apperror.Wrap(apperror.ErrInvalidRequest, "Cash payment is not supported for self ordering", nil)
+		return apperror.Wrap(apperror.ErrInvalidRequest, "Payment method is not supported for self ordering", nil)
 	}
 	return nil
 }

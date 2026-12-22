@@ -830,6 +830,442 @@ func (x *OrderResponse) GetOrder() *Order {
 	return nil
 }
 
+type PublicGatewayCheckoutRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OrderToken    string                 `protobuf:"bytes,1,opt,name=order_token,json=orderToken,proto3" json:"order_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicGatewayCheckoutRequest) Reset() {
+	*x = PublicGatewayCheckoutRequest{}
+	mi := &file_selforder_v1_selforder_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicGatewayCheckoutRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicGatewayCheckoutRequest) ProtoMessage() {}
+
+func (x *PublicGatewayCheckoutRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_selforder_v1_selforder_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicGatewayCheckoutRequest.ProtoReflect.Descriptor instead.
+func (*PublicGatewayCheckoutRequest) Descriptor() ([]byte, []int) {
+	return file_selforder_v1_selforder_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *PublicGatewayCheckoutRequest) GetOrderToken() string {
+	if x != nil {
+		return x.OrderToken
+	}
+	return ""
+}
+
+type PublicGatewayCheckoutResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AttemptId     string                 `protobuf:"bytes,1,opt,name=attempt_id,json=attemptId,proto3" json:"attempt_id,omitempty"`
+	Provider      string                 `protobuf:"bytes,3,opt,name=provider,proto3" json:"provider,omitempty"`
+	Environment   string                 `protobuf:"bytes,4,opt,name=environment,proto3" json:"environment,omitempty"`
+	Status        string                 `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"`
+	Amount        float64                `protobuf:"fixed64,6,opt,name=amount,proto3" json:"amount,omitempty"`
+	Currency      string                 `protobuf:"bytes,7,opt,name=currency,proto3" json:"currency,omitempty"`
+	ClientKey     string                 `protobuf:"bytes,10,opt,name=client_key,json=clientKey,proto3" json:"client_key,omitempty"`
+	SnapJsUrl     string                 `protobuf:"bytes,11,opt,name=snap_js_url,json=snapJsUrl,proto3" json:"snap_js_url,omitempty"`
+	SnapToken     string                 `protobuf:"bytes,12,opt,name=snap_token,json=snapToken,proto3" json:"snap_token,omitempty"`
+	RedirectUrl   string                 `protobuf:"bytes,13,opt,name=redirect_url,json=redirectUrl,proto3" json:"redirect_url,omitempty"`
+	ExpiresAt     string                 `protobuf:"bytes,14,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicGatewayCheckoutResponse) Reset() {
+	*x = PublicGatewayCheckoutResponse{}
+	mi := &file_selforder_v1_selforder_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicGatewayCheckoutResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicGatewayCheckoutResponse) ProtoMessage() {}
+
+func (x *PublicGatewayCheckoutResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_selforder_v1_selforder_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicGatewayCheckoutResponse.ProtoReflect.Descriptor instead.
+func (*PublicGatewayCheckoutResponse) Descriptor() ([]byte, []int) {
+	return file_selforder_v1_selforder_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *PublicGatewayCheckoutResponse) GetAttemptId() string {
+	if x != nil {
+		return x.AttemptId
+	}
+	return ""
+}
+
+func (x *PublicGatewayCheckoutResponse) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *PublicGatewayCheckoutResponse) GetEnvironment() string {
+	if x != nil {
+		return x.Environment
+	}
+	return ""
+}
+
+func (x *PublicGatewayCheckoutResponse) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *PublicGatewayCheckoutResponse) GetAmount() float64 {
+	if x != nil {
+		return x.Amount
+	}
+	return 0
+}
+
+func (x *PublicGatewayCheckoutResponse) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+func (x *PublicGatewayCheckoutResponse) GetClientKey() string {
+	if x != nil {
+		return x.ClientKey
+	}
+	return ""
+}
+
+func (x *PublicGatewayCheckoutResponse) GetSnapJsUrl() string {
+	if x != nil {
+		return x.SnapJsUrl
+	}
+	return ""
+}
+
+func (x *PublicGatewayCheckoutResponse) GetSnapToken() string {
+	if x != nil {
+		return x.SnapToken
+	}
+	return ""
+}
+
+func (x *PublicGatewayCheckoutResponse) GetRedirectUrl() string {
+	if x != nil {
+		return x.RedirectUrl
+	}
+	return ""
+}
+
+func (x *PublicGatewayCheckoutResponse) GetExpiresAt() string {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return ""
+}
+
+type GetPublicOrderReceiptRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OrderToken    string                 `protobuf:"bytes,1,opt,name=order_token,json=orderToken,proto3" json:"order_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPublicOrderReceiptRequest) Reset() {
+	*x = GetPublicOrderReceiptRequest{}
+	mi := &file_selforder_v1_selforder_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPublicOrderReceiptRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPublicOrderReceiptRequest) ProtoMessage() {}
+
+func (x *GetPublicOrderReceiptRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_selforder_v1_selforder_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPublicOrderReceiptRequest.ProtoReflect.Descriptor instead.
+func (*GetPublicOrderReceiptRequest) Descriptor() ([]byte, []int) {
+	return file_selforder_v1_selforder_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *GetPublicOrderReceiptRequest) GetOrderToken() string {
+	if x != nil {
+		return x.OrderToken
+	}
+	return ""
+}
+
+type PublicOrderReceiptResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	InvoiceNumber string                 `protobuf:"bytes,1,opt,name=invoice_number,json=invoiceNumber,proto3" json:"invoice_number,omitempty"`
+	StoreName     string                 `protobuf:"bytes,2,opt,name=store_name,json=storeName,proto3" json:"store_name,omitempty"`
+	StoreAddress  string                 `protobuf:"bytes,3,opt,name=store_address,json=storeAddress,proto3" json:"store_address,omitempty"`
+	StorePhone    string                 `protobuf:"bytes,4,opt,name=store_phone,json=storePhone,proto3" json:"store_phone,omitempty"`
+	CustomerName  string                 `protobuf:"bytes,5,opt,name=customer_name,json=customerName,proto3" json:"customer_name,omitempty"`
+	CreatedAt     string                 `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Subtotal      float64                `protobuf:"fixed64,7,opt,name=subtotal,proto3" json:"subtotal,omitempty"`
+	Discount      float64                `protobuf:"fixed64,8,opt,name=discount,proto3" json:"discount,omitempty"`
+	Tax           float64                `protobuf:"fixed64,9,opt,name=tax,proto3" json:"tax,omitempty"`
+	GrandTotal    float64                `protobuf:"fixed64,10,opt,name=grand_total,json=grandTotal,proto3" json:"grand_total,omitempty"`
+	PaymentMethod string                 `protobuf:"bytes,11,opt,name=payment_method,json=paymentMethod,proto3" json:"payment_method,omitempty"`
+	PaidAmount    float64                `protobuf:"fixed64,12,opt,name=paid_amount,json=paidAmount,proto3" json:"paid_amount,omitempty"`
+	Items         []*PublicReceiptItem   `protobuf:"bytes,13,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicOrderReceiptResponse) Reset() {
+	*x = PublicOrderReceiptResponse{}
+	mi := &file_selforder_v1_selforder_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicOrderReceiptResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicOrderReceiptResponse) ProtoMessage() {}
+
+func (x *PublicOrderReceiptResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_selforder_v1_selforder_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicOrderReceiptResponse.ProtoReflect.Descriptor instead.
+func (*PublicOrderReceiptResponse) Descriptor() ([]byte, []int) {
+	return file_selforder_v1_selforder_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *PublicOrderReceiptResponse) GetInvoiceNumber() string {
+	if x != nil {
+		return x.InvoiceNumber
+	}
+	return ""
+}
+
+func (x *PublicOrderReceiptResponse) GetStoreName() string {
+	if x != nil {
+		return x.StoreName
+	}
+	return ""
+}
+
+func (x *PublicOrderReceiptResponse) GetStoreAddress() string {
+	if x != nil {
+		return x.StoreAddress
+	}
+	return ""
+}
+
+func (x *PublicOrderReceiptResponse) GetStorePhone() string {
+	if x != nil {
+		return x.StorePhone
+	}
+	return ""
+}
+
+func (x *PublicOrderReceiptResponse) GetCustomerName() string {
+	if x != nil {
+		return x.CustomerName
+	}
+	return ""
+}
+
+func (x *PublicOrderReceiptResponse) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+func (x *PublicOrderReceiptResponse) GetSubtotal() float64 {
+	if x != nil {
+		return x.Subtotal
+	}
+	return 0
+}
+
+func (x *PublicOrderReceiptResponse) GetDiscount() float64 {
+	if x != nil {
+		return x.Discount
+	}
+	return 0
+}
+
+func (x *PublicOrderReceiptResponse) GetTax() float64 {
+	if x != nil {
+		return x.Tax
+	}
+	return 0
+}
+
+func (x *PublicOrderReceiptResponse) GetGrandTotal() float64 {
+	if x != nil {
+		return x.GrandTotal
+	}
+	return 0
+}
+
+func (x *PublicOrderReceiptResponse) GetPaymentMethod() string {
+	if x != nil {
+		return x.PaymentMethod
+	}
+	return ""
+}
+
+func (x *PublicOrderReceiptResponse) GetPaidAmount() float64 {
+	if x != nil {
+		return x.PaidAmount
+	}
+	return 0
+}
+
+func (x *PublicOrderReceiptResponse) GetItems() []*PublicReceiptItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type PublicReceiptItem struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProductName   string                 `protobuf:"bytes,1,opt,name=product_name,json=productName,proto3" json:"product_name,omitempty"`
+	SkuCode       string                 `protobuf:"bytes,2,opt,name=sku_code,json=skuCode,proto3" json:"sku_code,omitempty"`
+	Quantity      int32                  `protobuf:"varint,3,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	UnitPrice     float64                `protobuf:"fixed64,4,opt,name=unit_price,json=unitPrice,proto3" json:"unit_price,omitempty"`
+	Discount      float64                `protobuf:"fixed64,5,opt,name=discount,proto3" json:"discount,omitempty"`
+	Subtotal      float64                `protobuf:"fixed64,6,opt,name=subtotal,proto3" json:"subtotal,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicReceiptItem) Reset() {
+	*x = PublicReceiptItem{}
+	mi := &file_selforder_v1_selforder_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicReceiptItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicReceiptItem) ProtoMessage() {}
+
+func (x *PublicReceiptItem) ProtoReflect() protoreflect.Message {
+	mi := &file_selforder_v1_selforder_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicReceiptItem.ProtoReflect.Descriptor instead.
+func (*PublicReceiptItem) Descriptor() ([]byte, []int) {
+	return file_selforder_v1_selforder_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *PublicReceiptItem) GetProductName() string {
+	if x != nil {
+		return x.ProductName
+	}
+	return ""
+}
+
+func (x *PublicReceiptItem) GetSkuCode() string {
+	if x != nil {
+		return x.SkuCode
+	}
+	return ""
+}
+
+func (x *PublicReceiptItem) GetQuantity() int32 {
+	if x != nil {
+		return x.Quantity
+	}
+	return 0
+}
+
+func (x *PublicReceiptItem) GetUnitPrice() float64 {
+	if x != nil {
+		return x.UnitPrice
+	}
+	return 0
+}
+
+func (x *PublicReceiptItem) GetDiscount() float64 {
+	if x != nil {
+		return x.Discount
+	}
+	return 0
+}
+
+func (x *PublicReceiptItem) GetSubtotal() float64 {
+	if x != nil {
+		return x.Subtotal
+	}
+	return 0
+}
+
 type Order struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -854,7 +1290,7 @@ type Order struct {
 
 func (x *Order) Reset() {
 	*x = Order{}
-	mi := &file_selforder_v1_selforder_proto_msgTypes[13]
+	mi := &file_selforder_v1_selforder_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -866,7 +1302,7 @@ func (x *Order) String() string {
 func (*Order) ProtoMessage() {}
 
 func (x *Order) ProtoReflect() protoreflect.Message {
-	mi := &file_selforder_v1_selforder_proto_msgTypes[13]
+	mi := &file_selforder_v1_selforder_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -879,7 +1315,7 @@ func (x *Order) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Order.ProtoReflect.Descriptor instead.
 func (*Order) Descriptor() ([]byte, []int) {
-	return file_selforder_v1_selforder_proto_rawDescGZIP(), []int{13}
+	return file_selforder_v1_selforder_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *Order) GetId() string {
@@ -1066,7 +1502,59 @@ const file_selforder_v1_selforder_proto_rawDesc = "" +
 	"\vorder_token\x18\x01 \x01(\tR\n" +
 	"orderToken\":\n" +
 	"\rOrderResponse\x12)\n" +
-	"\x05order\x18\x01 \x01(\v2\x13.selforder.v1.OrderR\x05order\"\xdc\x03\n" +
+	"\x05order\x18\x01 \x01(\v2\x13.selforder.v1.OrderR\x05order\"?\n" +
+	"\x1cPublicGatewayCheckoutRequest\x12\x1f\n" +
+	"\vorder_token\x18\x01 \x01(\tR\n" +
+	"orderToken\"\xfa\x02\n" +
+	"\x1dPublicGatewayCheckoutResponse\x12\x1d\n" +
+	"\n" +
+	"attempt_id\x18\x01 \x01(\tR\tattemptId\x12\x1a\n" +
+	"\bprovider\x18\x03 \x01(\tR\bprovider\x12 \n" +
+	"\venvironment\x18\x04 \x01(\tR\venvironment\x12\x16\n" +
+	"\x06status\x18\x05 \x01(\tR\x06status\x12\x16\n" +
+	"\x06amount\x18\x06 \x01(\x01R\x06amount\x12\x1a\n" +
+	"\bcurrency\x18\a \x01(\tR\bcurrency\x12\x1d\n" +
+	"\n" +
+	"client_key\x18\n" +
+	" \x01(\tR\tclientKey\x12\x1e\n" +
+	"\vsnap_js_url\x18\v \x01(\tR\tsnapJsUrl\x12\x1d\n" +
+	"\n" +
+	"snap_token\x18\f \x01(\tR\tsnapToken\x12!\n" +
+	"\fredirect_url\x18\r \x01(\tR\vredirectUrl\x12\x1d\n" +
+	"\n" +
+	"expires_at\x18\x0e \x01(\tR\texpiresAtJ\x04\b\x02\x10\x03J\x04\b\b\x10\tJ\x04\b\t\x10\n" +
+	"\"?\n" +
+	"\x1cGetPublicOrderReceiptRequest\x12\x1f\n" +
+	"\vorder_token\x18\x01 \x01(\tR\n" +
+	"orderToken\"\xd6\x03\n" +
+	"\x1aPublicOrderReceiptResponse\x12%\n" +
+	"\x0einvoice_number\x18\x01 \x01(\tR\rinvoiceNumber\x12\x1d\n" +
+	"\n" +
+	"store_name\x18\x02 \x01(\tR\tstoreName\x12#\n" +
+	"\rstore_address\x18\x03 \x01(\tR\fstoreAddress\x12\x1f\n" +
+	"\vstore_phone\x18\x04 \x01(\tR\n" +
+	"storePhone\x12#\n" +
+	"\rcustomer_name\x18\x05 \x01(\tR\fcustomerName\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\x06 \x01(\tR\tcreatedAt\x12\x1a\n" +
+	"\bsubtotal\x18\a \x01(\x01R\bsubtotal\x12\x1a\n" +
+	"\bdiscount\x18\b \x01(\x01R\bdiscount\x12\x10\n" +
+	"\x03tax\x18\t \x01(\x01R\x03tax\x12\x1f\n" +
+	"\vgrand_total\x18\n" +
+	" \x01(\x01R\n" +
+	"grandTotal\x12%\n" +
+	"\x0epayment_method\x18\v \x01(\tR\rpaymentMethod\x12\x1f\n" +
+	"\vpaid_amount\x18\f \x01(\x01R\n" +
+	"paidAmount\x125\n" +
+	"\x05items\x18\r \x03(\v2\x1f.selforder.v1.PublicReceiptItemR\x05items\"\xc4\x01\n" +
+	"\x11PublicReceiptItem\x12!\n" +
+	"\fproduct_name\x18\x01 \x01(\tR\vproductName\x12\x19\n" +
+	"\bsku_code\x18\x02 \x01(\tR\askuCode\x12\x1a\n" +
+	"\bquantity\x18\x03 \x01(\x05R\bquantity\x12\x1d\n" +
+	"\n" +
+	"unit_price\x18\x04 \x01(\x01R\tunitPrice\x12\x1a\n" +
+	"\bdiscount\x18\x05 \x01(\x01R\bdiscount\x12\x1a\n" +
+	"\bsubtotal\x18\x06 \x01(\x01R\bsubtotal\"\xdc\x03\n" +
 	"\x05Order\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12%\n" +
 	"\x0einvoice_number\x18\x02 \x01(\tR\rinvoiceNumber\x12\x19\n" +
@@ -1088,13 +1576,16 @@ const file_selforder_v1_selforder_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x0f \x01(\tR\tcreatedAt\x12\x1d\n" +
 	"\n" +
-	"updated_at\x18\x10 \x01(\tR\tupdatedAt2\x9e\x05\n" +
+	"updated_at\x18\x10 \x01(\tR\tupdatedAt2\xa3\t\n" +
 	"\x10SelfOrderService\x12~\n" +
 	"\fResolveTable\x12!.selforder.v1.ResolveTableRequest\x1a\x1f.selforder.v1.TableInfoResponse\"*\x82\xd3\xe4\x93\x02$\x12\"/api/v1/public/table/{table_token}\x12\x83\x01\n" +
 	"\rGetPublicMenu\x12\".selforder.v1.GetPublicMenuRequest\x1a#.selforder.v1.GetPublicMenuResponse\")\x82\xd3\xe4\x93\x02#\x12!/api/v1/public/menu/{table_token}\x12z\n" +
 	"\x11CreatePublicOrder\x12&.selforder.v1.CreatePublicOrderRequest\x1a\x1b.selforder.v1.OrderResponse\" \x82\xd3\xe4\x93\x02\x1a:\x01*\"\x15/api/v1/public/orders\x12\x86\x01\n" +
 	"\x0ePayPublicOrder\x12#.selforder.v1.PayPublicOrderRequest\x1a\x1b.selforder.v1.OrderResponse\"2\x82\xd3\xe4\x93\x02,:\x01*\"'/api/v1/public/orders/{order_token}/pay\x12\x7f\n" +
-	"\x0eGetOrderStatus\x12#.selforder.v1.GetOrderStatusRequest\x1a\x1b.selforder.v1.OrderResponse\"+\x82\xd3\xe4\x93\x02%\x12#/api/v1/public/orders/{order_token}B%Z#apiPos/gen/selforder/v1;selforderv1b\x06proto3"
+	"\x0eGetOrderStatus\x12#.selforder.v1.GetOrderStatusRequest\x1a\x1b.selforder.v1.OrderResponse\"+\x82\xd3\xe4\x93\x02%\x12#/api/v1/public/orders/{order_token}\x12\xab\x01\n" +
+	"\x17InitiateGatewayCheckout\x12*.selforder.v1.PublicGatewayCheckoutRequest\x1a+.selforder.v1.PublicGatewayCheckoutResponse\"7\x82\xd3\xe4\x93\x021:\x01*\",/api/v1/public/orders/{order_token}/checkout\x12\xaf\x01\n" +
+	"\x18GetGatewayCheckoutStatus\x12*.selforder.v1.PublicGatewayCheckoutRequest\x1a+.selforder.v1.PublicGatewayCheckoutResponse\":\x82\xd3\xe4\x93\x024\x122/api/v1/public/orders/{order_token}/payment-status\x12\xa2\x01\n" +
+	"\x15GetPublicOrderReceipt\x12*.selforder.v1.GetPublicOrderReceiptRequest\x1a(.selforder.v1.PublicOrderReceiptResponse\"3\x82\xd3\xe4\x93\x02-\x12+/api/v1/public/orders/{order_token}/receiptB%Z#apiPos/gen/selforder/v1;selforderv1b\x06proto3"
 
 var (
 	file_selforder_v1_selforder_proto_rawDescOnce sync.Once
@@ -1108,22 +1599,27 @@ func file_selforder_v1_selforder_proto_rawDescGZIP() []byte {
 	return file_selforder_v1_selforder_proto_rawDescData
 }
 
-var file_selforder_v1_selforder_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_selforder_v1_selforder_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_selforder_v1_selforder_proto_goTypes = []any{
-	(*ResolveTableRequest)(nil),      // 0: selforder.v1.ResolveTableRequest
-	(*TableInfo)(nil),                // 1: selforder.v1.TableInfo
-	(*TableInfoResponse)(nil),        // 2: selforder.v1.TableInfoResponse
-	(*GetPublicMenuRequest)(nil),     // 3: selforder.v1.GetPublicMenuRequest
-	(*GetPublicMenuResponse)(nil),    // 4: selforder.v1.GetPublicMenuResponse
-	(*PublicCategory)(nil),           // 5: selforder.v1.PublicCategory
-	(*PublicProduct)(nil),            // 6: selforder.v1.PublicProduct
-	(*PublicVariant)(nil),            // 7: selforder.v1.PublicVariant
-	(*CreatePublicOrderRequest)(nil), // 8: selforder.v1.CreatePublicOrderRequest
-	(*OrderItem)(nil),                // 9: selforder.v1.OrderItem
-	(*PayPublicOrderRequest)(nil),    // 10: selforder.v1.PayPublicOrderRequest
-	(*GetOrderStatusRequest)(nil),    // 11: selforder.v1.GetOrderStatusRequest
-	(*OrderResponse)(nil),            // 12: selforder.v1.OrderResponse
-	(*Order)(nil),                    // 13: selforder.v1.Order
+	(*ResolveTableRequest)(nil),           // 0: selforder.v1.ResolveTableRequest
+	(*TableInfo)(nil),                     // 1: selforder.v1.TableInfo
+	(*TableInfoResponse)(nil),             // 2: selforder.v1.TableInfoResponse
+	(*GetPublicMenuRequest)(nil),          // 3: selforder.v1.GetPublicMenuRequest
+	(*GetPublicMenuResponse)(nil),         // 4: selforder.v1.GetPublicMenuResponse
+	(*PublicCategory)(nil),                // 5: selforder.v1.PublicCategory
+	(*PublicProduct)(nil),                 // 6: selforder.v1.PublicProduct
+	(*PublicVariant)(nil),                 // 7: selforder.v1.PublicVariant
+	(*CreatePublicOrderRequest)(nil),      // 8: selforder.v1.CreatePublicOrderRequest
+	(*OrderItem)(nil),                     // 9: selforder.v1.OrderItem
+	(*PayPublicOrderRequest)(nil),         // 10: selforder.v1.PayPublicOrderRequest
+	(*GetOrderStatusRequest)(nil),         // 11: selforder.v1.GetOrderStatusRequest
+	(*OrderResponse)(nil),                 // 12: selforder.v1.OrderResponse
+	(*PublicGatewayCheckoutRequest)(nil),  // 13: selforder.v1.PublicGatewayCheckoutRequest
+	(*PublicGatewayCheckoutResponse)(nil), // 14: selforder.v1.PublicGatewayCheckoutResponse
+	(*GetPublicOrderReceiptRequest)(nil),  // 15: selforder.v1.GetPublicOrderReceiptRequest
+	(*PublicOrderReceiptResponse)(nil),    // 16: selforder.v1.PublicOrderReceiptResponse
+	(*PublicReceiptItem)(nil),             // 17: selforder.v1.PublicReceiptItem
+	(*Order)(nil),                         // 18: selforder.v1.Order
 }
 var file_selforder_v1_selforder_proto_depIdxs = []int32{
 	1,  // 0: selforder.v1.TableInfoResponse.table:type_name -> selforder.v1.TableInfo
@@ -1131,22 +1627,29 @@ var file_selforder_v1_selforder_proto_depIdxs = []int32{
 	6,  // 2: selforder.v1.GetPublicMenuResponse.products:type_name -> selforder.v1.PublicProduct
 	7,  // 3: selforder.v1.PublicProduct.variants:type_name -> selforder.v1.PublicVariant
 	9,  // 4: selforder.v1.CreatePublicOrderRequest.items:type_name -> selforder.v1.OrderItem
-	13, // 5: selforder.v1.OrderResponse.order:type_name -> selforder.v1.Order
-	0,  // 6: selforder.v1.SelfOrderService.ResolveTable:input_type -> selforder.v1.ResolveTableRequest
-	3,  // 7: selforder.v1.SelfOrderService.GetPublicMenu:input_type -> selforder.v1.GetPublicMenuRequest
-	8,  // 8: selforder.v1.SelfOrderService.CreatePublicOrder:input_type -> selforder.v1.CreatePublicOrderRequest
-	10, // 9: selforder.v1.SelfOrderService.PayPublicOrder:input_type -> selforder.v1.PayPublicOrderRequest
-	11, // 10: selforder.v1.SelfOrderService.GetOrderStatus:input_type -> selforder.v1.GetOrderStatusRequest
-	2,  // 11: selforder.v1.SelfOrderService.ResolveTable:output_type -> selforder.v1.TableInfoResponse
-	4,  // 12: selforder.v1.SelfOrderService.GetPublicMenu:output_type -> selforder.v1.GetPublicMenuResponse
-	12, // 13: selforder.v1.SelfOrderService.CreatePublicOrder:output_type -> selforder.v1.OrderResponse
-	12, // 14: selforder.v1.SelfOrderService.PayPublicOrder:output_type -> selforder.v1.OrderResponse
-	12, // 15: selforder.v1.SelfOrderService.GetOrderStatus:output_type -> selforder.v1.OrderResponse
-	11, // [11:16] is the sub-list for method output_type
-	6,  // [6:11] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	18, // 5: selforder.v1.OrderResponse.order:type_name -> selforder.v1.Order
+	17, // 6: selforder.v1.PublicOrderReceiptResponse.items:type_name -> selforder.v1.PublicReceiptItem
+	0,  // 7: selforder.v1.SelfOrderService.ResolveTable:input_type -> selforder.v1.ResolveTableRequest
+	3,  // 8: selforder.v1.SelfOrderService.GetPublicMenu:input_type -> selforder.v1.GetPublicMenuRequest
+	8,  // 9: selforder.v1.SelfOrderService.CreatePublicOrder:input_type -> selforder.v1.CreatePublicOrderRequest
+	10, // 10: selforder.v1.SelfOrderService.PayPublicOrder:input_type -> selforder.v1.PayPublicOrderRequest
+	11, // 11: selforder.v1.SelfOrderService.GetOrderStatus:input_type -> selforder.v1.GetOrderStatusRequest
+	13, // 12: selforder.v1.SelfOrderService.InitiateGatewayCheckout:input_type -> selforder.v1.PublicGatewayCheckoutRequest
+	13, // 13: selforder.v1.SelfOrderService.GetGatewayCheckoutStatus:input_type -> selforder.v1.PublicGatewayCheckoutRequest
+	15, // 14: selforder.v1.SelfOrderService.GetPublicOrderReceipt:input_type -> selforder.v1.GetPublicOrderReceiptRequest
+	2,  // 15: selforder.v1.SelfOrderService.ResolveTable:output_type -> selforder.v1.TableInfoResponse
+	4,  // 16: selforder.v1.SelfOrderService.GetPublicMenu:output_type -> selforder.v1.GetPublicMenuResponse
+	12, // 17: selforder.v1.SelfOrderService.CreatePublicOrder:output_type -> selforder.v1.OrderResponse
+	12, // 18: selforder.v1.SelfOrderService.PayPublicOrder:output_type -> selforder.v1.OrderResponse
+	12, // 19: selforder.v1.SelfOrderService.GetOrderStatus:output_type -> selforder.v1.OrderResponse
+	14, // 20: selforder.v1.SelfOrderService.InitiateGatewayCheckout:output_type -> selforder.v1.PublicGatewayCheckoutResponse
+	14, // 21: selforder.v1.SelfOrderService.GetGatewayCheckoutStatus:output_type -> selforder.v1.PublicGatewayCheckoutResponse
+	16, // 22: selforder.v1.SelfOrderService.GetPublicOrderReceipt:output_type -> selforder.v1.PublicOrderReceiptResponse
+	15, // [15:23] is the sub-list for method output_type
+	7,  // [7:15] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_selforder_v1_selforder_proto_init() }
@@ -1160,7 +1663,7 @@ func file_selforder_v1_selforder_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_selforder_v1_selforder_proto_rawDesc), len(file_selforder_v1_selforder_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   14,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

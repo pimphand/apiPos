@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/base64"
 	"strings"
 	"testing"
 
@@ -31,4 +32,18 @@ func TestValidateAcceptsLongSecret(t *testing.T) {
 func TestValidateTrimsSurroundingWhitespace(t *testing.T) {
 	cfg := &Config{JWT: JWTConfig{Secret: "  " + strings.Repeat("a", 40) + "  "}}
 	assert.NoError(t, cfg.Validate())
+}
+
+func TestValidatePaymentCredentialsEncryptionKey(t *testing.T) {
+	cfg := &Config{JWT: JWTConfig{Secret: strings.Repeat("a", 32)}, PaymentCredentialsEncryptionKey: base64.StdEncoding.EncodeToString(make([]byte, 32))}
+	assert.NoError(t, cfg.Validate())
+	cfg.PaymentCredentialsEncryptionKey = base64.StdEncoding.EncodeToString(make([]byte, 31))
+	assert.ErrorContains(t, cfg.Validate(), "32-byte key")
+}
+
+func TestValidatePublicAppURL(t *testing.T) {
+	cfg := &Config{JWT: JWTConfig{Secret: strings.Repeat("a", 32)}, PublicAppURL: "https://pos.example.com"}
+	assert.NoError(t, cfg.Validate())
+	cfg.PublicAppURL = "//pos.example.com"
+	assert.ErrorContains(t, cfg.Validate(), "PUBLIC_APP_URL")
 }

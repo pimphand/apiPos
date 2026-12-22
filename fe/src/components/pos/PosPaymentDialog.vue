@@ -35,6 +35,7 @@ const props = defineProps<{
   customers: Customer[];
   grandTotal: number;
   processing?: boolean;
+  gatewayAvailable?: boolean;
   customerName: string; // v-model — '' means walk-in
 }>();
 
@@ -98,7 +99,7 @@ function cancel() {
 }
 
 function submit() {
-  if (props.processing || amountPaid.value < props.grandTotal) return;
+  if (props.processing || (paymentMethod.value !== 'MIDTRANS' && amountPaid.value < props.grandTotal)) return;
   emit('submit', {
     customer_name: customerName.value.trim(),
     payment_method: paymentMethod.value,
@@ -138,6 +139,7 @@ function submit() {
               <SelectItem value="CARD">Card</SelectItem>
               <SelectItem value="BANK_TRANSFER">Bank Transfer</SelectItem>
               <SelectItem value="EWALLET">E-Wallet</SelectItem>
+              <SelectItem value="MIDTRANS" :disabled="!gatewayAvailable">Midtrans online</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -147,7 +149,7 @@ function submit() {
           <div class="text-2xl font-bold tabular-nums">{{ formatCurrency(grandTotal) }}</div>
         </div>
 
-        <div class="space-y-2">
+        <div v-if="paymentMethod !== 'MIDTRANS'" class="space-y-2">
           <Label>{{ t('admin.pos.amountPaid') }}</Label>
           <Input
             v-model="amountPaid"
@@ -182,6 +184,9 @@ function submit() {
             </div>
           </div>
         </div>
+        <p v-else class="rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
+          {{ t('admin.pos.midtransHint') }}
+        </p>
 
         <div class="space-y-2">
           <Label>{{ t('admin.pos.orderNotes') }}</Label>
@@ -194,22 +199,22 @@ function submit() {
         </div>
 
         <div
-          v-if="amountPaid > 0 && amountPaid < grandTotal"
+          v-if="paymentMethod !== 'MIDTRANS' && amountPaid > 0 && amountPaid < grandTotal"
           class="text-center text-destructive font-medium"
         >
           {{ t('admin.pos.insufficient') }}
         </div>
-        <div v-else-if="amountPaid === 0" class="text-center text-muted-foreground text-sm">
+        <div v-else-if="paymentMethod !== 'MIDTRANS' && amountPaid === 0" class="text-center text-muted-foreground text-sm">
           {{ t('admin.pos.inputAmountToSeeChange') }}
         </div>
-        <div v-else class="text-center text-emerald-600 font-medium">
+        <div v-else-if="paymentMethod !== 'MIDTRANS'" class="text-center text-emerald-600 font-medium">
           {{ t('admin.pos.change') }}: {{ formatCurrency(change) }}
         </div>
       </div>
 
       <DialogFooter>
         <Button variant="outline" @click="cancel">{{ t('admin.shared.cancel') }}</Button>
-        <Button :disabled="processing || amountPaid < grandTotal" @click="submit">
+        <Button :disabled="processing || (paymentMethod !== 'MIDTRANS' && amountPaid < grandTotal) || (paymentMethod === 'MIDTRANS' && !gatewayAvailable)" @click="submit">
           {{ processing ? t('admin.pos.processing') : t('admin.pos.pay') }}
         </Button>
       </DialogFooter>

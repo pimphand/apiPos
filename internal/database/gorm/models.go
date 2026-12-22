@@ -274,6 +274,48 @@ func (Payment) TableName() string {
 	return "payments"
 }
 
+// PaymentGatewayAccount stores one encrypted Midtrans credential set per
+// store and environment. Only safe hints are exposed by gateway APIs.
+type PaymentGatewayAccount struct {
+	ID                   uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID              uuid.UUID `gorm:"type:uuid;not null;uniqueIndex:idx_payment_gateway_accounts_store_provider_env,priority:1;index:idx_payment_gateway_accounts_store_active" json:"store_id"`
+	Provider             string    `gorm:"type:varchar(20);not null;uniqueIndex:idx_payment_gateway_accounts_store_provider_env,priority:2" json:"provider"`
+	Environment          string    `gorm:"type:varchar(20);not null;uniqueIndex:idx_payment_gateway_accounts_store_provider_env,priority:3" json:"environment"`
+	Enabled              bool      `gorm:"not null;default:true" json:"enabled"`
+	Active               bool      `gorm:"not null;default:false;index:idx_payment_gateway_accounts_store_active" json:"active"`
+	EncryptedCredentials []byte    `gorm:"type:bytea;not null" json:"-"`
+	ServerKeyHint        string    `gorm:"type:varchar(8);not null;default:''" json:"server_key_hint"`
+	ClientKeyHint        string    `gorm:"type:varchar(8);not null;default:''" json:"client_key_hint"`
+	SignatureKeyHint     string    `gorm:"type:varchar(8);not null;default:''" json:"signature_key_hint"`
+	CreatedAt            time.Time `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt            time.Time `gorm:"autoUpdateTime" json:"updated_at"`
+}
+
+func (PaymentGatewayAccount) TableName() string { return "payment_gateway_accounts" }
+
+// PaymentAttempt tracks a provider checkout before money is received. A
+// terminal attempt never regresses when duplicate or delayed notifications land.
+type PaymentAttempt struct {
+	ID                    uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID               uuid.UUID  `gorm:"type:uuid;not null;index:idx_payment_attempts_store_status,priority:1" json:"store_id"`
+	SaleID                uuid.UUID  `gorm:"type:uuid;not null;index:idx_payment_attempts_sale_created,priority:1" json:"sale_id"`
+	Provider              string     `gorm:"type:varchar(20);not null;uniqueIndex:idx_payment_attempts_provider_order,priority:1" json:"provider"`
+	Environment           string     `gorm:"type:varchar(20);not null" json:"environment"`
+	InternalOrderID       string     `gorm:"type:varchar(50);not null;uniqueIndex:idx_payment_attempts_provider_order,priority:2" json:"internal_order_id"`
+	ProviderTransactionID string     `gorm:"type:varchar(100)" json:"provider_transaction_id,omitempty"`
+	Status                string     `gorm:"type:varchar(20);not null;index:idx_payment_attempts_store_status,priority:2" json:"status"`
+	ExpectedAmount        float64    `gorm:"type:numeric(15,2);not null" json:"expected_amount"`
+	Currency              string     `gorm:"type:char(3);not null;default:'IDR'" json:"currency"`
+	ExpiresAt             *time.Time `gorm:"type:timestamptz" json:"expires_at,omitempty"`
+	CheckoutToken         string     `gorm:"type:text" json:"-"`
+	CheckoutURL           string     `gorm:"type:text" json:"-"`
+	ProviderStatus        string     `gorm:"type:varchar(50)" json:"provider_status,omitempty"`
+	CreatedAt             time.Time  `gorm:"autoCreateTime;index:idx_payment_attempts_sale_created,priority:2" json:"created_at"`
+	UpdatedAt             time.Time  `gorm:"autoUpdateTime" json:"updated_at"`
+}
+
+func (PaymentAttempt) TableName() string { return "payment_attempts" }
+
 // InventoryTransaction represents the inventory_transactions table
 type InventoryTransaction struct {
 	ID            uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`

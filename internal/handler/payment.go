@@ -7,6 +7,7 @@ import (
 	"apiPos/internal/apperror"
 	gormdb "apiPos/internal/database/gorm"
 	"apiPos/internal/payment"
+	"apiPos/internal/payment/gateway"
 	"apiPos/internal/response"
 )
 
@@ -14,12 +15,45 @@ import (
 type PaymentHandler struct {
 	paymentv1.UnimplementedPaymentServiceServer
 	service *payment.Service
+	gateway *gateway.Service
 	logs    *ActivityLogger
 }
 
 // NewPaymentHandler creates a new payment Handler
-func NewPaymentHandler(service *payment.Service, logs *ActivityLogger) *PaymentHandler {
-	return &PaymentHandler{service: service, logs: logs}
+func NewPaymentHandler(service *payment.Service, gatewayService *gateway.Service, logs *ActivityLogger) *PaymentHandler {
+	return &PaymentHandler{service: service, gateway: gatewayService, logs: logs}
+}
+
+func (h *PaymentHandler) CreateGatewayCheckout(ctx context.Context, req *paymentv1.CreateGatewayCheckoutRequest) (*paymentv1.GatewayCheckoutResponse, error) {
+	result, err := h.gateway.InitiatePOS(ctx, req.SaleId)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	h.logs.Log(ctx, "CREATE", "payment_attempts", result.AttemptID,
+		`{"sale_id":"`+result.SaleID+`","provider":"`+result.Provider+`","environment":"`+result.Environment+`"}`)
+	return toProtoGatewayCheckout(result), nil
+}
+
+func (h *PaymentHandler) GetGatewayCheckoutStatus(ctx context.Context, req *paymentv1.GetGatewayCheckoutStatusRequest) (*paymentv1.GatewayCheckoutResponse, error) {
+	result, err := h.gateway.RefreshPOS(ctx, req.AttemptId)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	if result.Transitioned {
+		h.logs.Log(ctx, "UPDATE", "payment_attempts", result.AttemptID,
+			`{"provider":"`+result.Provider+`","status":"`+result.Status+`"}`)
+	}
+	return toProtoGatewayCheckout(result), nil
+}
+
+func toProtoGatewayCheckout(result *gateway.CheckoutResponse) *paymentv1.GatewayCheckoutResponse {
+	return &paymentv1.GatewayCheckoutResponse{
+		AttemptId: result.AttemptID, SaleId: result.SaleID, Provider: result.Provider,
+		Environment: result.Environment, Status: result.Status, Amount: result.Amount,
+		Currency: result.Currency, ClientKey: result.ClientKey,
+		SnapJsUrl: result.SnapJSURL, SnapToken: result.SnapToken,
+		RedirectUrl: result.RedirectURL, ExpiresAt: result.ExpiresAt,
+	}
 }
 
 // CreatePayment creates a new payment for a sale

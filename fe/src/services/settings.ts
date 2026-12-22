@@ -91,4 +91,43 @@ export const settingsService = {
     const infoRaw = (body.store_info ?? body) as Record<string, unknown>;
     return normalizeStoreInfo(infoRaw ?? {});
   },
+
+  async listPaymentGateways(): Promise<PaymentGatewayAccountStatus[]> {
+    const response = await http.get<{ accounts?: PaymentGatewayAccountStatus[] }>('/v1/settings/payment-gateways');
+    return response.data.accounts ?? [];
+  },
+
+  async savePaymentGateway(data: {
+    provider: string;
+    environment: string;
+    merchant_id: string;
+    server_key: string;
+    client_key: string;
+    signature_secret_key: string;
+  }): Promise<PaymentGatewayAccountStatus[]> {
+    const response = await http.put<{ accounts?: PaymentGatewayAccountStatus[] }>(
+      `/v1/settings/payment-gateways/${data.provider}/${data.environment}`,
+      { merchant_id: data.merchant_id, server_key: data.server_key, client_key: data.client_key, signature_secret_key: data.signature_secret_key }
+    );
+    return response.data.accounts ?? [];
+  },
+
+  async activatePaymentGateway(provider: string, environment: string): Promise<PaymentGatewayAccountStatus[]> {
+    const response = await http.post<{ accounts?: PaymentGatewayAccountStatus[] }>(
+      `/v1/settings/payment-gateways/${provider}/${environment}/activate`, {}
+    );
+    return response.data.accounts ?? [];
+  },
 };
+
+export interface PaymentGatewayAccountStatus {
+  provider: string;
+  environment: string;
+  available: boolean;
+  configured: boolean;
+  enabled: boolean;
+  active: boolean;
+  server_key_hint?: string;
+  client_key_hint?: string;
+  signature_key_hint?: string;
+}

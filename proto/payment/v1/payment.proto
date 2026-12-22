@@ -50,6 +50,16 @@ service PaymentService {
       get: "/api/v1/sales/{sale_id}/payment-summary"
     };
   }
+
+  // CreateGatewayCheckout initiates an online checkout for a pending store sale.
+  rpc CreateGatewayCheckout(CreateGatewayCheckoutRequest) returns (GatewayCheckoutResponse) {
+    option (google.api.http) = { post: "/api/v1/payments/gateway/checkout" body: "*" };
+  }
+
+  // GetGatewayCheckoutStatus checks provider status server-to-server and may finalize payment.
+  rpc GetGatewayCheckoutStatus(GetGatewayCheckoutStatusRequest) returns (GatewayCheckoutResponse) {
+    option (google.api.http) = { get: "/api/v1/payments/gateway/attempts/{attempt_id}" };
+  }
 }
 
 message CreatePaymentRequest {
@@ -117,4 +127,22 @@ message Payment {
   string reference = 5;
   string paid_at = 6;
   string created_at = 7;
+}
+
+message CreateGatewayCheckoutRequest { string sale_id = 1; }
+message GetGatewayCheckoutStatusRequest { string attempt_id = 1; }
+message GatewayCheckoutResponse {
+  string attempt_id = 1;
+  string sale_id = 2;
+  string provider = 3;
+  string environment = 4;
+  string status = 5;
+  double amount = 6;
+  string currency = 7;
+  reserved 8, 9;
+  string client_key = 10;
+  string snap_js_url = 11;
+  string snap_token = 12;
+  string redirect_url = 13;
+  string expires_at = 14;
 }

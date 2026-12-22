@@ -1,0 +1,17 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PaymentGatewayReturnPage from '@/components/payment/PaymentGatewayReturnPage.vue';
+
+export function getStaticPaths() {
+  return ['success', 'failure', 'pending'].map((result) => ({
+    params: { result },
+    props: { result },
+  }));
+}
+
+const { result } = Astro.props as { result: 'success' | 'failure' | 'pending' };
+---
+
+<BaseLayout title="Online Payment - POS Application">
+  <PaymentGatewayReturnPage client:only="vue" result={result} />
+</BaseLayout>

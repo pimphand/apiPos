@@ -7,6 +7,16 @@ import type {
 } from '@/types';
 
 export const paymentService = {
+  async createGatewayCheckout(data: { sale_id: string }): Promise<GatewayCheckout> {
+    const response = await http.post<GatewayCheckout>('/v1/payments/gateway/checkout', data);
+    return response.data;
+  },
+
+  async getGatewayCheckoutStatus(attemptId: string): Promise<GatewayCheckout> {
+    const response = await http.get<GatewayCheckout>(`/v1/payments/gateway/attempts/${encodeURIComponent(attemptId)}`);
+    return response.data;
+  },
+
   async create(data: CreatePaymentRequest): Promise<Payment> {
     const response = await http.post<{ payment: Payment }>('/v1/payments', data);
     return response.data.payment;
@@ -41,3 +51,17 @@ export const paymentService = {
     return response.data;
   },
 };
+
+export interface GatewayCheckout {
+  attempt_id: string;
+  sale_id: string;
+  provider: string;
+  environment: string;
+  status: string;
+  amount: number;
+  currency: string;
+  client_key?: string;
+  snap_js_url?: string;
+  snap_token?: string;
+  redirect_url?: string;
+}

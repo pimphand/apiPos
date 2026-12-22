@@ -19,11 +19,14 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	SelfOrderService_ResolveTable_FullMethodName      = "/selforder.v1.SelfOrderService/ResolveTable"
-	SelfOrderService_GetPublicMenu_FullMethodName     = "/selforder.v1.SelfOrderService/GetPublicMenu"
-	SelfOrderService_CreatePublicOrder_FullMethodName = "/selforder.v1.SelfOrderService/CreatePublicOrder"
-	SelfOrderService_PayPublicOrder_FullMethodName    = "/selforder.v1.SelfOrderService/PayPublicOrder"
-	SelfOrderService_GetOrderStatus_FullMethodName    = "/selforder.v1.SelfOrderService/GetOrderStatus"
+	SelfOrderService_ResolveTable_FullMethodName             = "/selforder.v1.SelfOrderService/ResolveTable"
+	SelfOrderService_GetPublicMenu_FullMethodName            = "/selforder.v1.SelfOrderService/GetPublicMenu"
+	SelfOrderService_CreatePublicOrder_FullMethodName        = "/selforder.v1.SelfOrderService/CreatePublicOrder"
+	SelfOrderService_PayPublicOrder_FullMethodName           = "/selforder.v1.SelfOrderService/PayPublicOrder"
+	SelfOrderService_GetOrderStatus_FullMethodName           = "/selforder.v1.SelfOrderService/GetOrderStatus"
+	SelfOrderService_InitiateGatewayCheckout_FullMethodName  = "/selforder.v1.SelfOrderService/InitiateGatewayCheckout"
+	SelfOrderService_GetGatewayCheckoutStatus_FullMethodName = "/selforder.v1.SelfOrderService/GetGatewayCheckoutStatus"
+	SelfOrderService_GetPublicOrderReceipt_FullMethodName    = "/selforder.v1.SelfOrderService/GetPublicOrderReceipt"
 )
 
 // SelfOrderServiceClient is the client API for SelfOrderService service.
@@ -52,6 +55,12 @@ type SelfOrderServiceClient interface {
 	// reachable with the order_token of the order itself (no cross-tenant
 	// enumeration).
 	GetOrderStatus(ctx context.Context, in *GetOrderStatusRequest, opts ...grpc.CallOption) (*OrderResponse, error)
+	// InitiateGatewayCheckout creates or resumes a Midtrans checkout for this order.
+	InitiateGatewayCheckout(ctx context.Context, in *PublicGatewayCheckoutRequest, opts ...grpc.CallOption) (*PublicGatewayCheckoutResponse, error)
+	// GetGatewayCheckoutStatus polls trusted provider status for this order token.
+	GetGatewayCheckoutStatus(ctx context.Context, in *PublicGatewayCheckoutRequest, opts ...grpc.CallOption) (*PublicGatewayCheckoutResponse, error)
+	// GetPublicOrderReceipt returns an online receipt after the order is paid.
+	GetPublicOrderReceipt(ctx context.Context, in *GetPublicOrderReceiptRequest, opts ...grpc.CallOption) (*PublicOrderReceiptResponse, error)
 }
 
 type selfOrderServiceClient struct {
@@ -112,6 +121,36 @@ func (c *selfOrderServiceClient) GetOrderStatus(ctx context.Context, in *GetOrde
 	return out, nil
 }
 
+func (c *selfOrderServiceClient) InitiateGatewayCheckout(ctx context.Context, in *PublicGatewayCheckoutRequest, opts ...grpc.CallOption) (*PublicGatewayCheckoutResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PublicGatewayCheckoutResponse)
+	err := c.cc.Invoke(ctx, SelfOrderService_InitiateGatewayCheckout_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *selfOrderServiceClient) GetGatewayCheckoutStatus(ctx context.Context, in *PublicGatewayCheckoutRequest, opts ...grpc.CallOption) (*PublicGatewayCheckoutResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PublicGatewayCheckoutResponse)
+	err := c.cc.Invoke(ctx, SelfOrderService_GetGatewayCheckoutStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *selfOrderServiceClient) GetPublicOrderReceipt(ctx context.Context, in *GetPublicOrderReceiptRequest, opts ...grpc.CallOption) (*PublicOrderReceiptResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PublicOrderReceiptResponse)
+	err := c.cc.Invoke(ctx, SelfOrderService_GetPublicOrderReceipt_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SelfOrderServiceServer is the server API for SelfOrderService service.
 // All implementations must embed UnimplementedSelfOrderServiceServer
 // for forward compatibility.
@@ -138,6 +177,12 @@ type SelfOrderServiceServer interface {
 	// reachable with the order_token of the order itself (no cross-tenant
 	// enumeration).
 	GetOrderStatus(context.Context, *GetOrderStatusRequest) (*OrderResponse, error)
+	// InitiateGatewayCheckout creates or resumes a Midtrans checkout for this order.
+	InitiateGatewayCheckout(context.Context, *PublicGatewayCheckoutRequest) (*PublicGatewayCheckoutResponse, error)
+	// GetGatewayCheckoutStatus polls trusted provider status for this order token.
+	GetGatewayCheckoutStatus(context.Context, *PublicGatewayCheckoutRequest) (*PublicGatewayCheckoutResponse, error)
+	// GetPublicOrderReceipt returns an online receipt after the order is paid.
+	GetPublicOrderReceipt(context.Context, *GetPublicOrderReceiptRequest) (*PublicOrderReceiptResponse, error)
 	mustEmbedUnimplementedSelfOrderServiceServer()
 }
 
@@ -162,6 +207,15 @@ func (UnimplementedSelfOrderServiceServer) PayPublicOrder(context.Context, *PayP
 }
 func (UnimplementedSelfOrderServiceServer) GetOrderStatus(context.Context, *GetOrderStatusRequest) (*OrderResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetOrderStatus not implemented")
+}
+func (UnimplementedSelfOrderServiceServer) InitiateGatewayCheckout(context.Context, *PublicGatewayCheckoutRequest) (*PublicGatewayCheckoutResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method InitiateGatewayCheckout not implemented")
+}
+func (UnimplementedSelfOrderServiceServer) GetGatewayCheckoutStatus(context.Context, *PublicGatewayCheckoutRequest) (*PublicGatewayCheckoutResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetGatewayCheckoutStatus not implemented")
+}
+func (UnimplementedSelfOrderServiceServer) GetPublicOrderReceipt(context.Context, *GetPublicOrderReceiptRequest) (*PublicOrderReceiptResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetPublicOrderReceipt not implemented")
 }
 func (UnimplementedSelfOrderServiceServer) mustEmbedUnimplementedSelfOrderServiceServer() {}
 func (UnimplementedSelfOrderServiceServer) testEmbeddedByValue()                          {}
@@ -274,6 +328,60 @@ func _SelfOrderService_GetOrderStatus_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SelfOrderService_InitiateGatewayCheckout_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PublicGatewayCheckoutRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SelfOrderServiceServer).InitiateGatewayCheckout(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SelfOrderService_InitiateGatewayCheckout_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SelfOrderServiceServer).InitiateGatewayCheckout(ctx, req.(*PublicGatewayCheckoutRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SelfOrderService_GetGatewayCheckoutStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PublicGatewayCheckoutRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SelfOrderServiceServer).GetGatewayCheckoutStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SelfOrderService_GetGatewayCheckoutStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SelfOrderServiceServer).GetGatewayCheckoutStatus(ctx, req.(*PublicGatewayCheckoutRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SelfOrderService_GetPublicOrderReceipt_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetPublicOrderReceiptRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SelfOrderServiceServer).GetPublicOrderReceipt(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SelfOrderService_GetPublicOrderReceipt_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SelfOrderServiceServer).GetPublicOrderReceipt(ctx, req.(*GetPublicOrderReceiptRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // SelfOrderService_ServiceDesc is the grpc.ServiceDesc for SelfOrderService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -300,6 +408,18 @@ var SelfOrderService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetOrderStatus",
 			Handler:    _SelfOrderService_GetOrderStatus_Handler,
+		},
+		{
+			MethodName: "InitiateGatewayCheckout",
+			Handler:    _SelfOrderService_InitiateGatewayCheckout_Handler,
+		},
+		{
+			MethodName: "GetGatewayCheckoutStatus",
+			Handler:    _SelfOrderService_GetGatewayCheckoutStatus_Handler,
+		},
+		{
+			MethodName: "GetPublicOrderReceipt",
+			Handler:    _SelfOrderService_GetPublicOrderReceipt_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

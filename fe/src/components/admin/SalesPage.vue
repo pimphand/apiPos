@@ -49,7 +49,7 @@ const canConfirm = computed(() =>
 const amountDue = computed(() => detail.value
   ? Math.max(0, Math.round((detail.value.sale.grand_total - detail.value.amount_paid) * 100) / 100)
   : 0);
-const paymentMethods = ['CARD', 'BANK_TRANSFER', 'EWALLET', 'OTHER'];
+const paymentMethods = ['CASH', 'CARD', 'BANK_TRANSFER', 'EWALLET', 'OTHER'];
 
 const saleStatusKey = (s: string) =>
   `admin.sales.status${s.charAt(0)}${s.slice(1).toLowerCase()}` as const;

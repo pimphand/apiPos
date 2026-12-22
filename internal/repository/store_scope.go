@@ -20,6 +20,8 @@ var tenantTables = map[string]bool{
 	"sales":                  true,
 	"sale_items":             true,
 	"payments":               true,
+	"payment_gateway_accounts": true,
+	"payment_attempts":        true,
 	"inventory_transactions": true,
 	"cashier_shifts":         true,
 	"activity_logs":          true,

@@ -46,6 +46,8 @@ type testTenant struct {
 	customer gormdb.Customer
 	sale     gormdb.Sale
 	txn      gormdb.InventoryTransaction
+	gateway  gormdb.PaymentGatewayAccount
+	attempt  gormdb.PaymentAttempt
 }
 
 func TestTenantIsolation(t *testing.T) {
@@ -137,6 +139,18 @@ func TestTenantIsolation(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, low.Products, 1, "low stock alert must only contain the caller's store")
 		assert.Equal(t, tenantA.product.ID, low.Products[0].ProductID)
+	})
+
+	t.Run("payment gateway", func(t *testing.T) {
+		ctxA := auth.ContextWithClaims(ctx, &auth.Claims{StoreID: tenantA.store.ID.String(), RoleName: "admin"})
+		var accounts []gormdb.PaymentGatewayAccount
+		require.NoError(t, repos.DB().WithContext(ctxA).Where("provider = ?", "MIDTRANS").Find(&accounts).Error)
+		require.Len(t, accounts, 1)
+		assert.Equal(t, tenantA.store.ID, accounts[0].StoreID)
+
+		var attempt gormdb.PaymentAttempt
+		err := repos.DB().WithContext(ctxA).Where("id = ?", tenantB.attempt.ID).First(&attempt).Error
+		assert.ErrorIs(t, err, gorm.ErrRecordNotFound, "a tenant must not view another store's payment attempt")
 	})
 
 	t.Run("report", func(t *testing.T) {
@@ -252,6 +266,8 @@ func newTestDB(t *testing.T, dsn string) *gorm.DB {
 		&gormdb.Sale{},
 		&gormdb.SaleItem{},
 		&gormdb.Payment{},
+		&gormdb.PaymentGatewayAccount{},
+		&gormdb.PaymentAttempt{},
 		&gormdb.InventoryTransaction{},
 		&gormdb.CashierShift{},
 		&gormdb.ShiftItem{},
@@ -369,6 +385,15 @@ func seedTenant(t *testing.T, db *gorm.DB, role gormdb.Role, suffix string, amou
 		AfterStock:  2,
 		CreatedBy:   tenant.user.ID,
 	}
+	tenant.gateway = gormdb.PaymentGatewayAccount{
+		ID: uuid.New(), StoreID: tenant.store.ID, Provider: "MIDTRANS", Environment: "SANDBOX",
+		Enabled: true, Active: true, EncryptedCredentials: []byte("encrypted"),
+	}
+	tenant.attempt = gormdb.PaymentAttempt{
+		ID: uuid.New(), StoreID: tenant.store.ID, SaleID: tenant.sale.ID, Provider: "MIDTRANS",
+		Environment: "SANDBOX", InternalOrderID: "POS-" + uuid.NewString(), Status: "PAID",
+		ExpectedAmount: amount, Currency: "IDR",
+	}
 
 	require.NoError(t, db.Create(&tenant.store).Error)
 	require.NoError(t, db.Create(&tenant.user).Error)
@@ -379,6 +404,8 @@ func seedTenant(t *testing.T, db *gorm.DB, role gormdb.Role, suffix string, amou
 	require.NoError(t, db.Create(&item).Error)
 	require.NoError(t, db.Create(&payment).Error)
 	require.NoError(t, db.Create(&tenant.txn).Error)
+	require.NoError(t, db.Create(&tenant.gateway).Error)
+	require.NoError(t, db.Create(&tenant.attempt).Error)
 
 	return tenant
 }

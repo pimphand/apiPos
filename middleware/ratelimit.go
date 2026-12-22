@@ -32,6 +32,8 @@ type rateLimitRule struct {
 var selfOrderRateLimits = []rateLimitRule{
 	{method: "/selforder.v1.SelfOrderService/CreatePublicOrder", limit: 10, window: time.Minute},
 	{method: "/selforder.v1.SelfOrderService/PayPublicOrder", limit: 60, window: time.Minute},
+	{method: "/selforder.v1.SelfOrderService/InitiateGatewayCheckout", limit: 10, window: time.Minute},
+	{method: "/selforder.v1.SelfOrderService/GetGatewayCheckoutStatus", limit: 60, window: time.Minute},
 	{method: "/selforder.v1.SelfOrderService/*", limit: 120, window: time.Minute},
 }
 

@@ -1,7 +1,9 @@
 package config
 
 import (
+	"encoding/base64"
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -14,12 +16,14 @@ import (
 
 // Config holds all configuration for the application.
 type Config struct {
-	App    AppConfig
-	GRPC   GRPCConfig
-	HTTP   HTTPConfig
-	DB     DatabaseConfig
-	JWT    JWTConfig
-	Format FormatConfig
+	App                             AppConfig
+	GRPC                            GRPCConfig
+	HTTP                            HTTPConfig
+	DB                              DatabaseConfig
+	JWT                             JWTConfig
+	PaymentCredentialsEncryptionKey string
+	PublicAppURL                    string
+	Format                          FormatConfig
 }
 
 // AppConfig holds application-level configuration.
@@ -104,6 +108,18 @@ func (c *Config) Validate() error {
 	if len(secret) < minJWTSecretBytes {
 		return fmt.Errorf("JWT_SECRET must be at least %d bytes, got %d", minJWTSecretBytes, len(secret))
 	}
+	if key := strings.TrimSpace(c.PaymentCredentialsEncryptionKey); key != "" {
+		decoded, err := base64.StdEncoding.DecodeString(key)
+		if err != nil || len(decoded) != 32 {
+			return fmt.Errorf("PAYMENT_CREDENTIALS_ENCRYPTION_KEY must be a base64-encoded 32-byte key")
+		}
+	}
+	if publicURL := strings.TrimSpace(c.PublicAppURL); publicURL != "" {
+		parsed, err := url.Parse(publicURL)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.RawQuery != "" || parsed.Fragment != "" {
+			return fmt.Errorf("PUBLIC_APP_URL must be an absolute HTTP(S) site URL without query or fragment")
+		}
+	}
 
 	return nil
 }
@@ -135,6 +151,8 @@ func Load() *Config {
 			AccessTTL:  getEnvAsDuration("JWT_ACCESS_TTL", 15*time.Minute),
 			RefreshTTL: getEnvAsDuration("JWT_REFRESH_TTL", 720*time.Hour),
 		},
+		PaymentCredentialsEncryptionKey: getEnv("PAYMENT_CREDENTIALS_ENCRYPTION_KEY", ""),
+		PublicAppURL:                    getEnv("PUBLIC_APP_URL", ""),
 		Format: FormatConfig{
 			Date:     getEnv("APP_DATE_FORMAT", timeutil.DefaultDateLayout),
 			DateTime: getEnv("APP_DATETIME_FORMAT", timeutil.DefaultDateTimeLayout),

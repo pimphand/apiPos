@@ -34,6 +34,21 @@ service SettingsService {
       body: "*"
     };
   }
+
+  // ListPaymentGatewayAccounts lists safe configuration state and masked key hints.
+  rpc ListPaymentGatewayAccounts(GetSettingsRequest) returns (PaymentGatewayAccountsResponse) {
+    option (google.api.http) = { get: "/api/v1/settings/payment-gateways" };
+  }
+
+  // SavePaymentGatewayAccount encrypts provider credentials at rest.
+  rpc SavePaymentGatewayAccount(SavePaymentGatewayAccountRequest) returns (PaymentGatewayAccountsResponse) {
+    option (google.api.http) = { put: "/api/v1/settings/payment-gateways/{provider}/{environment}" body: "*" };
+  }
+
+  // ActivatePaymentGateway selects one configured provider environment for new checkouts.
+  rpc ActivatePaymentGateway(ActivatePaymentGatewayRequest) returns (PaymentGatewayAccountsResponse) {
+    option (google.api.http) = { post: "/api/v1/settings/payment-gateways/{provider}/{environment}/activate" body: "*" };
+  }
 }
 
 // StoreSettings holds per-store business settings used by the POS.
@@ -122,4 +137,34 @@ message StoreInfo {
 message UpdateStoreInfoRequest {
   string address = 1;
   string phone = 2;
+}
+
+message SavePaymentGatewayAccountRequest {
+  string provider = 1;
+  string environment = 2;
+  string server_key = 3;
+  string client_key = 4;
+  string signature_secret_key = 5;
+  string merchant_id = 6;
+}
+
+message ActivatePaymentGatewayRequest {
+  string provider = 1;
+  string environment = 2;
+}
+
+message PaymentGatewayAccountsResponse {
+  repeated PaymentGatewayAccountStatus accounts = 1;
+}
+
+message PaymentGatewayAccountStatus {
+  string provider = 1;
+  string environment = 2;
+  bool available = 3;
+  bool configured = 4;
+  bool enabled = 5;
+  bool active = 6;
+  string server_key_hint = 7;
+  string client_key_hint = 8;
+  string signature_key_hint = 9;
 }

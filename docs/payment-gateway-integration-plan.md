@@ -30,13 +30,13 @@ For Midtrans, use Snap: the backend creates the transaction token with the Serve
 
 ### Persistence
 
-Add a `payment_attempts` table for provider transactions, separate from `payments`, which should continue to mean money received. Store:
+Add a `payment_attempts` table for provider transactions, separate from `payments`, which should continue to mean money received. Use monotonic states such as `CREATING`, `PENDING`, `PAID`, `FAILED`, `EXPIRED`, and `CANCELLED`. Store:
 
 - `id`, `store_id`, `sale_id`, `provider`, `environment`
 - internal order/reference ID, provider transaction ID, current status
 - expected amount/currency and expiry
 - checkout token/URL if needed, with sensitive fields omitted from API responses
-- timestamps and provider response fields needed for reconciliation
+- timestamps and sanitized provider response fields needed for reconciliation
 
 Use a unique provider-order reference and a transaction when finalizing an attempt. A repeated success notification must not create another `payments` row or post accounting twice. Retain the provider on each attempt so switching the active provider does not break pending checkouts.
 
@@ -48,12 +48,19 @@ Encrypt credentials at rest using a dedicated `PAYMENT_CREDENTIALS_ENCRYPTION_KE
 
 - Add settings endpoints to list supported providers, save a provider account, and activate one configured provider. Restrict credential changes and activation to the store admin; audit changes without logging credential values.
 - Add an authenticated checkout-initiation endpoint for POS sales and a token-authorized checkout-initiation endpoint for public self-orders. The server loads the sale and amount; clients cannot choose amount, store, or provider transaction ID.
-- Create the sale as `PENDING`, then create a payment attempt and ask the active adapter to create checkout. Return only the customer-facing next action.
+- In a DB transaction, create/load a `CREATING` attempt with a stable internal order ID. Call the provider after commit, then save the checkout token/URL and move the attempt to `PENDING`. On an ambiguous network timeout, reuse the same attempt/order ID and reconcile through the provider status API instead of creating another charge.
+- Return only the customer-facing next action. A provider request failure must not create a `payments` row or mark the sale paid.
 - Add public provider notification endpoints, starting with `/api/v1/payment-gateways/midtrans/notifications`. Resolve the local attempt from its internal order reference, verify the notification, and check amount, currency, merchant/order reference, and allowed status before finalizing.
 - Treat browser return as a display/polling signal only. Do not mark a sale paid from a redirect or client-submitted reference. Only a verified notification or server-to-server status check can finalize it.
 - Finalization must atomically update the attempt, create one `payments` row, mark the sale `PAID`, and perform the existing accounting/realtime actions. Failure, expiry, and cancellation must leave the sale unpaid and use the current stock-release/expiry behavior where applicable.
 
 Midtrans notification signatures use the provider's `signature_key`; Midtrans also recommends authenticating payment status before taking financial action. See [HTTP notifications](https://docs.midtrans.com/docs/https-notification-webhooks). The frontend callback is not trusted as proof of payment.
+
+### Redirects and online receipts
+
+- Configure the public frontend origin as `PUBLIC_APP_URL` (for example `https://pos.example.com`). Each Snap transaction receives `callbacks.finish` and `callbacks.error` URLs under `/payment/return/success` and `/payment/return/failure`. POS redirects carry `attempt_id`; public self-order redirects carry `order_token`. The frontend also uses `/payment/return/pending` for Snap's pending callback.
+- Configure Midtrans **Payment Notification URL** as `https://<public-domain>/api/v1/payment-gateways/midtrans/notifications`. It must be publicly reachable over HTTPS; a localhost URL is only suitable for browser redirect development, not provider notifications.
+- The return page checks status through the backend and only shows a paid receipt after server-side confirmation. Public self-order receipts are served at `GET /api/v1/public/orders/{order_token}/receipt`; POS receipts are loaded through the authenticated sale API. The shared receipt view opens the browser print dialog so the customer can print or save a PDF.
 
 ### Settings UI
 
@@ -83,3 +90,9 @@ Later adapters fit the same boundary: Xendit Payment Requests v3 with authentica
 - A store cannot create or view another store's provider configuration or attempts.
 - Switching the active provider affects new attempts only; existing attempts continue to use the provider recorded at creation.
 - Adding Xendit or DOKU later requires an adapter and provider settings, without changing sale/payment business rules.
+
+## Implementation status
+
+Implemented: encrypted per-store Midtrans Sandbox/Production settings, active-provider selection, Snap checkout creation, authenticated POS and public self-order initiation, verified Midtrans notifications, server-side status polling, success/failure/pending return pages, online receipts with browser PDF printing, and transactional/idempotent sale finalization. Cash and staff-confirmed payments continue using the existing payment endpoints. Xendit and DOKU remain unavailable until their adapters are implemented.
+
+The merchant must configure the HTTPS notification URL in Midtrans Dashboard. A live Sandbox transaction still needs merchant credentials and a publicly reachable HTTPS callback to verify end to end.

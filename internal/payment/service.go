@@ -141,7 +141,7 @@ func (s *Service) CreatePayment(ctx context.Context, req CreatePaymentRequest) (
 				fmt.Sprintf("Payment amount (%.2f) exceeds remaining (%.2f)", req.Amount, remaining.InexactFloat64()), nil)
 		}
 		if isSelfOrder {
-			if time.Since(sale.CreatedAt) >= selforder.SelfOrderPaymentTimeout {
+			if selforder.PaymentExpiredAt(sale.CreatedAt, time.Now()) {
 				return apperror.Wrap(apperror.ErrFailedPrecondition, "Order has expired", nil)
 			}
 			if err := selforder.ValidatePaymentMethod(req.PaymentMethod); err != nil {

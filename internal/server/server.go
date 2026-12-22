@@ -51,6 +51,7 @@ import (
 	"apiPos/internal/handler"
 	"apiPos/internal/inventory"
 	"apiPos/internal/payment"
+	paymentgateway "apiPos/internal/payment/gateway"
 	"apiPos/internal/permission"
 	"apiPos/internal/product"
 	"apiPos/internal/productsku"
@@ -69,33 +70,34 @@ import (
 
 // Server holds the gRPC server and its dependencies
 type Server struct {
-	grpcServer         *grpc.Server
-	config             *config.Config
-	db                 *gormdb.DB
-	repositories       *repository.Repositories
-	authService        *auth.AuthService
-	userService        *user.Service
-	categoryService    *category.Service
-	productService     *product.Service
-	productSKUService  *productsku.Service
-	inventoryService   *inventory.Service
-	customerService    *customer.Service
-	saleService        *sale.Service
-	paymentService     *payment.Service
-	cashierService     *cashier.Service
-	reportService      *report.Service
-	accountingReport   *accountringreport.Service
-	accountingAdmin    *accounting.AdminService
-	accountingExport   *accountexport.Service
-	accountingPosting  *accounting.PostingService
-	roleService        *role.Service
-	permissionService  *permission.Service
-	activityLogService *activitylog.Service
-	storeService       *store.Service
-	settingsService    *settings.Service
-	selfOrderService   *selforder.Service
-	tableService       *table.Service
-	realtimeHub        *realtime.Hub
+	grpcServer            *grpc.Server
+	config                *config.Config
+	db                    *gormdb.DB
+	repositories          *repository.Repositories
+	authService           *auth.AuthService
+	userService           *user.Service
+	categoryService       *category.Service
+	productService        *product.Service
+	productSKUService     *productsku.Service
+	inventoryService      *inventory.Service
+	customerService       *customer.Service
+	saleService           *sale.Service
+	paymentService        *payment.Service
+	paymentGatewayService *paymentgateway.Service
+	cashierService        *cashier.Service
+	reportService         *report.Service
+	accountingReport      *accountringreport.Service
+	accountingAdmin       *accounting.AdminService
+	accountingExport      *accountexport.Service
+	accountingPosting     *accounting.PostingService
+	roleService           *role.Service
+	permissionService     *permission.Service
+	activityLogService    *activitylog.Service
+	storeService          *store.Service
+	settingsService       *settings.Service
+	selfOrderService      *selforder.Service
+	tableService          *table.Service
+	realtimeHub           *realtime.Hub
 }
 
 // New creates a new gRPC server
@@ -110,6 +112,7 @@ func New(cfg *config.Config, db *gormdb.DB) *Server {
 	customerService := customer.NewService(repos)
 	saleService := sale.NewService(repos)
 	paymentService := payment.NewService(repos)
+	paymentGatewayService := paymentgateway.NewService(repos, cfg.PaymentCredentialsEncryptionKey, cfg.PublicAppURL)
 	cashierService := cashier.NewService(repos)
 	reportService := report.NewService(repos)
 	accountingReport := accountringreport.NewService(repos)
@@ -125,32 +128,33 @@ func New(cfg *config.Config, db *gormdb.DB) *Server {
 	tableService := table.NewService(repos)
 
 	return &Server{
-		config:             cfg,
-		db:                 db,
-		repositories:       repos,
-		authService:        authService,
-		userService:        userService,
-		categoryService:    categoryService,
-		productService:     productService,
-		productSKUService:  productSKUService,
-		inventoryService:   inventoryService,
-		customerService:    customerService,
-		saleService:        saleService,
-		paymentService:     paymentService,
-		cashierService:     cashierService,
-		reportService:      reportService,
-		accountingReport:   accountingReport,
-		accountingAdmin:    accountingAdmin,
-		accountingExport:   accountingExport,
-		accountingPosting:  accountingPosting,
-		roleService:        roleService,
-		permissionService:  permissionService,
-		activityLogService: activityLogService,
-		storeService:       storeService,
-		settingsService:    settingsService,
-		selfOrderService:   selfOrderService,
-		tableService:       tableService,
-		realtimeHub:        realtime.Default(),
+		config:                cfg,
+		db:                    db,
+		repositories:          repos,
+		authService:           authService,
+		userService:           userService,
+		categoryService:       categoryService,
+		productService:        productService,
+		productSKUService:     productSKUService,
+		inventoryService:      inventoryService,
+		customerService:       customerService,
+		saleService:           saleService,
+		paymentService:        paymentService,
+		paymentGatewayService: paymentGatewayService,
+		cashierService:        cashierService,
+		reportService:         reportService,
+		accountingReport:      accountingReport,
+		accountingAdmin:       accountingAdmin,
+		accountingExport:      accountingExport,
+		accountingPosting:     accountingPosting,
+		roleService:           roleService,
+		permissionService:     permissionService,
+		activityLogService:    activityLogService,
+		storeService:          storeService,
+		settingsService:       settingsService,
+		selfOrderService:      selfOrderService,
+		tableService:          tableService,
+		realtimeHub:           realtime.Default(),
 	}
 }
 
@@ -214,7 +218,7 @@ func (s *Server) startGRPC() error {
 
 // runExpiredOrderCleanup periodically cancels expired PENDING self orders.
 func (s *Server) runExpiredOrderCleanup() {
-	ticker := time.NewTicker(time.Minute)
+	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()
 	for range ticker.C {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -366,6 +370,7 @@ func (s *Server) startHTTP() error {
 	httpMux.HandleFunc("POST /api/v1/realtime/ticket", realtimeGateway.IssueTicket)
 	httpMux.HandleFunc("/api/v1/products/import", importHandler.ServeHTTP)
 	httpMux.HandleFunc("/api/v1/products/import-sample", importHandler.ServeSampleCSV)
+	httpMux.Handle("/api/v1/payment-gateways/midtrans/notifications", handler.NewPaymentGatewayWebhookHandler(s.paymentGatewayService, handler.NewActivityLogger(s.activityLogService)))
 	httpMux.Handle("/api/", enableCORS(mux))
 
 	addr := fmt.Sprintf(":%d", s.config.HTTP.Port)
@@ -467,7 +472,7 @@ func (s *Server) registerServices() {
 	saleHandler := handler.NewSaleHandler(s.saleService, s.repositories, logs)
 	salev1.RegisterSaleServiceServer(s.grpcServer, saleHandler)
 
-	paymentHandler := handler.NewPaymentHandler(s.paymentService, logs)
+	paymentHandler := handler.NewPaymentHandler(s.paymentService, s.paymentGatewayService, logs)
 	paymentv1.RegisterPaymentServiceServer(s.grpcServer, paymentHandler)
 
 	cashierHandler := handler.NewCashierHandler(s.cashierService, s.repositories, logs)
@@ -488,10 +493,10 @@ func (s *Server) registerServices() {
 	storeHandler := handler.NewStoreHandler(s.storeService, logs)
 	storev1.RegisterStoreServiceServer(s.grpcServer, storeHandler)
 
-	settingsHandler := handler.NewSettingsHandler(s.settingsService, logs)
+	settingsHandler := handler.NewSettingsHandler(s.settingsService, s.paymentGatewayService, logs)
 	settingsv1.RegisterSettingsServiceServer(s.grpcServer, settingsHandler)
 
-	selfOrderHandler := handler.NewSelfOrderHandler(s.selfOrderService, logs)
+	selfOrderHandler := handler.NewSelfOrderHandler(s.selfOrderService, s.paymentGatewayService, logs)
 	selforderv1.RegisterSelfOrderServiceServer(s.grpcServer, selfOrderHandler)
 
 	tableHandler := handler.NewTableHandler(s.tableService, logs)
@@ -581,12 +586,17 @@ func endpointPermissions() map[string]string {
 		"/sale.v1.SaleService/RefundSale":       "sales.refund",
 
 		// ── Payment ───────────────────────────────────────────────
-		"/payment.v1.PaymentService/CreatePayment":     "payments.create",
-		"/payment.v1.PaymentService/GetPayment":        "payments.read",
-		"/payment.v1.PaymentService/GetPaymentsBySale": "payments.read",
-		"/payment.v1.PaymentService/ListPayments":      "payments.read",
-		"/payment.v1.PaymentService/DeletePayment":     "payments.delete",
-		"/payment.v1.PaymentService/GetPaymentSummary": "payments.read",
+		"/payment.v1.PaymentService/CreatePayment":                "payments.create",
+		"/payment.v1.PaymentService/GetPayment":                   "payments.read",
+		"/payment.v1.PaymentService/GetPaymentsBySale":            "payments.read",
+		"/payment.v1.PaymentService/ListPayments":                 "payments.read",
+		"/payment.v1.PaymentService/DeletePayment":                "payments.delete",
+		"/payment.v1.PaymentService/GetPaymentSummary":            "payments.read",
+		"/payment.v1.PaymentService/CreateGatewayCheckout":        "payments.create",
+		"/payment.v1.PaymentService/GetGatewayCheckoutStatus":     "payments.create",
+		"/settings.v1.SettingsService/ListPaymentGatewayAccounts": "payments.gateway.read",
+		"/settings.v1.SettingsService/SavePaymentGatewayAccount":  "payments.gateway.manage",
+		"/settings.v1.SettingsService/ActivatePaymentGateway":     "payments.gateway.manage",
 
 		// ── Cashier ───────────────────────────────────────────────
 		"/cashier.v1.CashierService/OpenShift":       "cashier.open_shift",

@@ -683,6 +683,226 @@ func (x *Payment) GetCreatedAt() string {
 	return ""
 }
 
+type CreateGatewayCheckoutRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SaleId        string                 `protobuf:"bytes,1,opt,name=sale_id,json=saleId,proto3" json:"sale_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateGatewayCheckoutRequest) Reset() {
+	*x = CreateGatewayCheckoutRequest{}
+	mi := &file_payment_v1_payment_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateGatewayCheckoutRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateGatewayCheckoutRequest) ProtoMessage() {}
+
+func (x *CreateGatewayCheckoutRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_payment_v1_payment_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateGatewayCheckoutRequest.ProtoReflect.Descriptor instead.
+func (*CreateGatewayCheckoutRequest) Descriptor() ([]byte, []int) {
+	return file_payment_v1_payment_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *CreateGatewayCheckoutRequest) GetSaleId() string {
+	if x != nil {
+		return x.SaleId
+	}
+	return ""
+}
+
+type GetGatewayCheckoutStatusRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AttemptId     string                 `protobuf:"bytes,1,opt,name=attempt_id,json=attemptId,proto3" json:"attempt_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetGatewayCheckoutStatusRequest) Reset() {
+	*x = GetGatewayCheckoutStatusRequest{}
+	mi := &file_payment_v1_payment_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetGatewayCheckoutStatusRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetGatewayCheckoutStatusRequest) ProtoMessage() {}
+
+func (x *GetGatewayCheckoutStatusRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_payment_v1_payment_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetGatewayCheckoutStatusRequest.ProtoReflect.Descriptor instead.
+func (*GetGatewayCheckoutStatusRequest) Descriptor() ([]byte, []int) {
+	return file_payment_v1_payment_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *GetGatewayCheckoutStatusRequest) GetAttemptId() string {
+	if x != nil {
+		return x.AttemptId
+	}
+	return ""
+}
+
+type GatewayCheckoutResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AttemptId     string                 `protobuf:"bytes,1,opt,name=attempt_id,json=attemptId,proto3" json:"attempt_id,omitempty"`
+	SaleId        string                 `protobuf:"bytes,2,opt,name=sale_id,json=saleId,proto3" json:"sale_id,omitempty"`
+	Provider      string                 `protobuf:"bytes,3,opt,name=provider,proto3" json:"provider,omitempty"`
+	Environment   string                 `protobuf:"bytes,4,opt,name=environment,proto3" json:"environment,omitempty"`
+	Status        string                 `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"`
+	Amount        float64                `protobuf:"fixed64,6,opt,name=amount,proto3" json:"amount,omitempty"`
+	Currency      string                 `protobuf:"bytes,7,opt,name=currency,proto3" json:"currency,omitempty"`
+	ClientKey     string                 `protobuf:"bytes,10,opt,name=client_key,json=clientKey,proto3" json:"client_key,omitempty"`
+	SnapJsUrl     string                 `protobuf:"bytes,11,opt,name=snap_js_url,json=snapJsUrl,proto3" json:"snap_js_url,omitempty"`
+	SnapToken     string                 `protobuf:"bytes,12,opt,name=snap_token,json=snapToken,proto3" json:"snap_token,omitempty"`
+	RedirectUrl   string                 `protobuf:"bytes,13,opt,name=redirect_url,json=redirectUrl,proto3" json:"redirect_url,omitempty"`
+	ExpiresAt     string                 `protobuf:"bytes,14,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GatewayCheckoutResponse) Reset() {
+	*x = GatewayCheckoutResponse{}
+	mi := &file_payment_v1_payment_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GatewayCheckoutResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GatewayCheckoutResponse) ProtoMessage() {}
+
+func (x *GatewayCheckoutResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_payment_v1_payment_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GatewayCheckoutResponse.ProtoReflect.Descriptor instead.
+func (*GatewayCheckoutResponse) Descriptor() ([]byte, []int) {
+	return file_payment_v1_payment_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *GatewayCheckoutResponse) GetAttemptId() string {
+	if x != nil {
+		return x.AttemptId
+	}
+	return ""
+}
+
+func (x *GatewayCheckoutResponse) GetSaleId() string {
+	if x != nil {
+		return x.SaleId
+	}
+	return ""
+}
+
+func (x *GatewayCheckoutResponse) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *GatewayCheckoutResponse) GetEnvironment() string {
+	if x != nil {
+		return x.Environment
+	}
+	return ""
+}
+
+func (x *GatewayCheckoutResponse) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *GatewayCheckoutResponse) GetAmount() float64 {
+	if x != nil {
+		return x.Amount
+	}
+	return 0
+}
+
+func (x *GatewayCheckoutResponse) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+func (x *GatewayCheckoutResponse) GetClientKey() string {
+	if x != nil {
+		return x.ClientKey
+	}
+	return ""
+}
+
+func (x *GatewayCheckoutResponse) GetSnapJsUrl() string {
+	if x != nil {
+		return x.SnapJsUrl
+	}
+	return ""
+}
+
+func (x *GatewayCheckoutResponse) GetSnapToken() string {
+	if x != nil {
+		return x.SnapToken
+	}
+	return ""
+}
+
+func (x *GatewayCheckoutResponse) GetRedirectUrl() string {
+	if x != nil {
+		return x.RedirectUrl
+	}
+	return ""
+}
+
+func (x *GatewayCheckoutResponse) GetExpiresAt() string {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return ""
+}
+
 var File_payment_v1_payment_proto protoreflect.FileDescriptor
 
 const file_payment_v1_payment_proto_rawDesc = "" +
@@ -736,7 +956,31 @@ const file_payment_v1_payment_proto_rawDesc = "" +
 	"\treference\x18\x05 \x01(\tR\treference\x12\x17\n" +
 	"\apaid_at\x18\x06 \x01(\tR\x06paidAt\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\a \x01(\tR\tcreatedAt2\xe1\x05\n" +
+	"created_at\x18\a \x01(\tR\tcreatedAt\"7\n" +
+	"\x1cCreateGatewayCheckoutRequest\x12\x17\n" +
+	"\asale_id\x18\x01 \x01(\tR\x06saleId\"@\n" +
+	"\x1fGetGatewayCheckoutStatusRequest\x12\x1d\n" +
+	"\n" +
+	"attempt_id\x18\x01 \x01(\tR\tattemptId\"\x87\x03\n" +
+	"\x17GatewayCheckoutResponse\x12\x1d\n" +
+	"\n" +
+	"attempt_id\x18\x01 \x01(\tR\tattemptId\x12\x17\n" +
+	"\asale_id\x18\x02 \x01(\tR\x06saleId\x12\x1a\n" +
+	"\bprovider\x18\x03 \x01(\tR\bprovider\x12 \n" +
+	"\venvironment\x18\x04 \x01(\tR\venvironment\x12\x16\n" +
+	"\x06status\x18\x05 \x01(\tR\x06status\x12\x16\n" +
+	"\x06amount\x18\x06 \x01(\x01R\x06amount\x12\x1a\n" +
+	"\bcurrency\x18\a \x01(\tR\bcurrency\x12\x1d\n" +
+	"\n" +
+	"client_key\x18\n" +
+	" \x01(\tR\tclientKey\x12\x1e\n" +
+	"\vsnap_js_url\x18\v \x01(\tR\tsnapJsUrl\x12\x1d\n" +
+	"\n" +
+	"snap_token\x18\f \x01(\tR\tsnapToken\x12!\n" +
+	"\fredirect_url\x18\r \x01(\tR\vredirectUrl\x12\x1d\n" +
+	"\n" +
+	"expires_at\x18\x0e \x01(\tR\texpiresAtJ\x04\b\b\x10\tJ\x04\b\t\x10\n" +
+	"2\x9f\b\n" +
 	"\x0ePaymentService\x12k\n" +
 	"\rCreatePayment\x12 .payment.v1.CreatePaymentRequest\x1a\x1b.payment.v1.PaymentResponse\"\x1b\x82\xd3\xe4\x93\x02\x15:\x01*\"\x10/api/v1/payments\x12g\n" +
 	"\n" +
@@ -744,7 +988,9 @@ const file_payment_v1_payment_proto_rawDesc = "" +
 	"\x11GetPaymentsBySale\x12$.payment.v1.GetPaymentsBySaleRequest\x1a .payment.v1.ListPaymentsResponse\"(\x82\xd3\xe4\x93\x02\"\x12 /api/v1/sales/{sale_id}/payments\x12k\n" +
 	"\fListPayments\x12\x1f.payment.v1.ListPaymentsRequest\x1a .payment.v1.ListPaymentsResponse\"\x18\x82\xd3\xe4\x93\x02\x12\x12\x10/api/v1/payments\x12s\n" +
 	"\rDeletePayment\x12 .payment.v1.DeletePaymentRequest\x1a!.payment.v1.DeletePaymentResponse\"\x1d\x82\xd3\xe4\x93\x02\x17*\x15/api/v1/payments/{id}\x12\x8e\x01\n" +
-	"\x11GetPaymentSummary\x12$.payment.v1.GetPaymentSummaryRequest\x1a\".payment.v1.PaymentSummaryResponse\"/\x82\xd3\xe4\x93\x02)\x12'/api/v1/sales/{sale_id}/payment-summaryB!Z\x1fapiPos/gen/payment/v1;paymentv1b\x06proto3"
+	"\x11GetPaymentSummary\x12$.payment.v1.GetPaymentSummaryRequest\x1a\".payment.v1.PaymentSummaryResponse\"/\x82\xd3\xe4\x93\x02)\x12'/api/v1/sales/{sale_id}/payment-summary\x12\x94\x01\n" +
+	"\x15CreateGatewayCheckout\x12(.payment.v1.CreateGatewayCheckoutRequest\x1a#.payment.v1.GatewayCheckoutResponse\",\x82\xd3\xe4\x93\x02&:\x01*\"!/api/v1/payments/gateway/checkout\x12\xa4\x01\n" +
+	"\x18GetGatewayCheckoutStatus\x12+.payment.v1.GetGatewayCheckoutStatusRequest\x1a#.payment.v1.GatewayCheckoutResponse\"6\x82\xd3\xe4\x93\x020\x12./api/v1/payments/gateway/attempts/{attempt_id}B!Z\x1fapiPos/gen/payment/v1;paymentv1b\x06proto3"
 
 var (
 	file_payment_v1_payment_proto_rawDescOnce sync.Once
@@ -758,19 +1004,22 @@ func file_payment_v1_payment_proto_rawDescGZIP() []byte {
 	return file_payment_v1_payment_proto_rawDescData
 }
 
-var file_payment_v1_payment_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_payment_v1_payment_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_payment_v1_payment_proto_goTypes = []any{
-	(*CreatePaymentRequest)(nil),     // 0: payment.v1.CreatePaymentRequest
-	(*GetPaymentRequest)(nil),        // 1: payment.v1.GetPaymentRequest
-	(*GetPaymentsBySaleRequest)(nil), // 2: payment.v1.GetPaymentsBySaleRequest
-	(*ListPaymentsRequest)(nil),      // 3: payment.v1.ListPaymentsRequest
-	(*ListPaymentsResponse)(nil),     // 4: payment.v1.ListPaymentsResponse
-	(*DeletePaymentRequest)(nil),     // 5: payment.v1.DeletePaymentRequest
-	(*DeletePaymentResponse)(nil),    // 6: payment.v1.DeletePaymentResponse
-	(*GetPaymentSummaryRequest)(nil), // 7: payment.v1.GetPaymentSummaryRequest
-	(*PaymentSummaryResponse)(nil),   // 8: payment.v1.PaymentSummaryResponse
-	(*PaymentResponse)(nil),          // 9: payment.v1.PaymentResponse
-	(*Payment)(nil),                  // 10: payment.v1.Payment
+	(*CreatePaymentRequest)(nil),            // 0: payment.v1.CreatePaymentRequest
+	(*GetPaymentRequest)(nil),               // 1: payment.v1.GetPaymentRequest
+	(*GetPaymentsBySaleRequest)(nil),        // 2: payment.v1.GetPaymentsBySaleRequest
+	(*ListPaymentsRequest)(nil),             // 3: payment.v1.ListPaymentsRequest
+	(*ListPaymentsResponse)(nil),            // 4: payment.v1.ListPaymentsResponse
+	(*DeletePaymentRequest)(nil),            // 5: payment.v1.DeletePaymentRequest
+	(*DeletePaymentResponse)(nil),           // 6: payment.v1.DeletePaymentResponse
+	(*GetPaymentSummaryRequest)(nil),        // 7: payment.v1.GetPaymentSummaryRequest
+	(*PaymentSummaryResponse)(nil),          // 8: payment.v1.PaymentSummaryResponse
+	(*PaymentResponse)(nil),                 // 9: payment.v1.PaymentResponse
+	(*Payment)(nil),                         // 10: payment.v1.Payment
+	(*CreateGatewayCheckoutRequest)(nil),    // 11: payment.v1.CreateGatewayCheckoutRequest
+	(*GetGatewayCheckoutStatusRequest)(nil), // 12: payment.v1.GetGatewayCheckoutStatusRequest
+	(*GatewayCheckoutResponse)(nil),         // 13: payment.v1.GatewayCheckoutResponse
 }
 var file_payment_v1_payment_proto_depIdxs = []int32{
 	10, // 0: payment.v1.ListPaymentsResponse.payments:type_name -> payment.v1.Payment
@@ -782,14 +1031,18 @@ var file_payment_v1_payment_proto_depIdxs = []int32{
 	3,  // 6: payment.v1.PaymentService.ListPayments:input_type -> payment.v1.ListPaymentsRequest
 	5,  // 7: payment.v1.PaymentService.DeletePayment:input_type -> payment.v1.DeletePaymentRequest
 	7,  // 8: payment.v1.PaymentService.GetPaymentSummary:input_type -> payment.v1.GetPaymentSummaryRequest
-	9,  // 9: payment.v1.PaymentService.CreatePayment:output_type -> payment.v1.PaymentResponse
-	9,  // 10: payment.v1.PaymentService.GetPayment:output_type -> payment.v1.PaymentResponse
-	4,  // 11: payment.v1.PaymentService.GetPaymentsBySale:output_type -> payment.v1.ListPaymentsResponse
-	4,  // 12: payment.v1.PaymentService.ListPayments:output_type -> payment.v1.ListPaymentsResponse
-	6,  // 13: payment.v1.PaymentService.DeletePayment:output_type -> payment.v1.DeletePaymentResponse
-	8,  // 14: payment.v1.PaymentService.GetPaymentSummary:output_type -> payment.v1.PaymentSummaryResponse
-	9,  // [9:15] is the sub-list for method output_type
-	3,  // [3:9] is the sub-list for method input_type
+	11, // 9: payment.v1.PaymentService.CreateGatewayCheckout:input_type -> payment.v1.CreateGatewayCheckoutRequest
+	12, // 10: payment.v1.PaymentService.GetGatewayCheckoutStatus:input_type -> payment.v1.GetGatewayCheckoutStatusRequest
+	9,  // 11: payment.v1.PaymentService.CreatePayment:output_type -> payment.v1.PaymentResponse
+	9,  // 12: payment.v1.PaymentService.GetPayment:output_type -> payment.v1.PaymentResponse
+	4,  // 13: payment.v1.PaymentService.GetPaymentsBySale:output_type -> payment.v1.ListPaymentsResponse
+	4,  // 14: payment.v1.PaymentService.ListPayments:output_type -> payment.v1.ListPaymentsResponse
+	6,  // 15: payment.v1.PaymentService.DeletePayment:output_type -> payment.v1.DeletePaymentResponse
+	8,  // 16: payment.v1.PaymentService.GetPaymentSummary:output_type -> payment.v1.PaymentSummaryResponse
+	13, // 17: payment.v1.PaymentService.CreateGatewayCheckout:output_type -> payment.v1.GatewayCheckoutResponse
+	13, // 18: payment.v1.PaymentService.GetGatewayCheckoutStatus:output_type -> payment.v1.GatewayCheckoutResponse
+	11, // [11:19] is the sub-list for method output_type
+	3,  // [3:11] is the sub-list for method input_type
 	3,  // [3:3] is the sub-list for extension type_name
 	3,  // [3:3] is the sub-list for extension extendee
 	0,  // [0:3] is the sub-list for field type_name
@@ -806,7 +1059,7 @@ func file_payment_v1_payment_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_payment_v1_payment_proto_rawDesc), len(file_payment_v1_payment_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

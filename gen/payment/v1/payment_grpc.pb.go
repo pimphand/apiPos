@@ -19,12 +19,14 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	PaymentService_CreatePayment_FullMethodName     = "/payment.v1.PaymentService/CreatePayment"
-	PaymentService_GetPayment_FullMethodName        = "/payment.v1.PaymentService/GetPayment"
-	PaymentService_GetPaymentsBySale_FullMethodName = "/payment.v1.PaymentService/GetPaymentsBySale"
-	PaymentService_ListPayments_FullMethodName      = "/payment.v1.PaymentService/ListPayments"
-	PaymentService_DeletePayment_FullMethodName     = "/payment.v1.PaymentService/DeletePayment"
-	PaymentService_GetPaymentSummary_FullMethodName = "/payment.v1.PaymentService/GetPaymentSummary"
+	PaymentService_CreatePayment_FullMethodName            = "/payment.v1.PaymentService/CreatePayment"
+	PaymentService_GetPayment_FullMethodName               = "/payment.v1.PaymentService/GetPayment"
+	PaymentService_GetPaymentsBySale_FullMethodName        = "/payment.v1.PaymentService/GetPaymentsBySale"
+	PaymentService_ListPayments_FullMethodName             = "/payment.v1.PaymentService/ListPayments"
+	PaymentService_DeletePayment_FullMethodName            = "/payment.v1.PaymentService/DeletePayment"
+	PaymentService_GetPaymentSummary_FullMethodName        = "/payment.v1.PaymentService/GetPaymentSummary"
+	PaymentService_CreateGatewayCheckout_FullMethodName    = "/payment.v1.PaymentService/CreateGatewayCheckout"
+	PaymentService_GetGatewayCheckoutStatus_FullMethodName = "/payment.v1.PaymentService/GetGatewayCheckoutStatus"
 )
 
 // PaymentServiceClient is the client API for PaymentService service.
@@ -44,6 +46,10 @@ type PaymentServiceClient interface {
 	DeletePayment(ctx context.Context, in *DeletePaymentRequest, opts ...grpc.CallOption) (*DeletePaymentResponse, error)
 	// GetPaymentSummary gets payment summary for a sale
 	GetPaymentSummary(ctx context.Context, in *GetPaymentSummaryRequest, opts ...grpc.CallOption) (*PaymentSummaryResponse, error)
+	// CreateGatewayCheckout initiates an online checkout for a pending store sale.
+	CreateGatewayCheckout(ctx context.Context, in *CreateGatewayCheckoutRequest, opts ...grpc.CallOption) (*GatewayCheckoutResponse, error)
+	// GetGatewayCheckoutStatus checks provider status server-to-server and may finalize payment.
+	GetGatewayCheckoutStatus(ctx context.Context, in *GetGatewayCheckoutStatusRequest, opts ...grpc.CallOption) (*GatewayCheckoutResponse, error)
 }
 
 type paymentServiceClient struct {
@@ -114,6 +120,26 @@ func (c *paymentServiceClient) GetPaymentSummary(ctx context.Context, in *GetPay
 	return out, nil
 }
 
+func (c *paymentServiceClient) CreateGatewayCheckout(ctx context.Context, in *CreateGatewayCheckoutRequest, opts ...grpc.CallOption) (*GatewayCheckoutResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GatewayCheckoutResponse)
+	err := c.cc.Invoke(ctx, PaymentService_CreateGatewayCheckout_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentServiceClient) GetGatewayCheckoutStatus(ctx context.Context, in *GetGatewayCheckoutStatusRequest, opts ...grpc.CallOption) (*GatewayCheckoutResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GatewayCheckoutResponse)
+	err := c.cc.Invoke(ctx, PaymentService_GetGatewayCheckoutStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PaymentServiceServer is the server API for PaymentService service.
 // All implementations must embed UnimplementedPaymentServiceServer
 // for forward compatibility.
@@ -131,6 +157,10 @@ type PaymentServiceServer interface {
 	DeletePayment(context.Context, *DeletePaymentRequest) (*DeletePaymentResponse, error)
 	// GetPaymentSummary gets payment summary for a sale
 	GetPaymentSummary(context.Context, *GetPaymentSummaryRequest) (*PaymentSummaryResponse, error)
+	// CreateGatewayCheckout initiates an online checkout for a pending store sale.
+	CreateGatewayCheckout(context.Context, *CreateGatewayCheckoutRequest) (*GatewayCheckoutResponse, error)
+	// GetGatewayCheckoutStatus checks provider status server-to-server and may finalize payment.
+	GetGatewayCheckoutStatus(context.Context, *GetGatewayCheckoutStatusRequest) (*GatewayCheckoutResponse, error)
 	mustEmbedUnimplementedPaymentServiceServer()
 }
 
@@ -158,6 +188,12 @@ func (UnimplementedPaymentServiceServer) DeletePayment(context.Context, *DeleteP
 }
 func (UnimplementedPaymentServiceServer) GetPaymentSummary(context.Context, *GetPaymentSummaryRequest) (*PaymentSummaryResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetPaymentSummary not implemented")
+}
+func (UnimplementedPaymentServiceServer) CreateGatewayCheckout(context.Context, *CreateGatewayCheckoutRequest) (*GatewayCheckoutResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateGatewayCheckout not implemented")
+}
+func (UnimplementedPaymentServiceServer) GetGatewayCheckoutStatus(context.Context, *GetGatewayCheckoutStatusRequest) (*GatewayCheckoutResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetGatewayCheckoutStatus not implemented")
 }
 func (UnimplementedPaymentServiceServer) mustEmbedUnimplementedPaymentServiceServer() {}
 func (UnimplementedPaymentServiceServer) testEmbeddedByValue()                        {}
@@ -288,6 +324,42 @@ func _PaymentService_GetPaymentSummary_Handler(srv interface{}, ctx context.Cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PaymentService_CreateGatewayCheckout_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateGatewayCheckoutRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentServiceServer).CreateGatewayCheckout(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentService_CreateGatewayCheckout_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentServiceServer).CreateGatewayCheckout(ctx, req.(*CreateGatewayCheckoutRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentService_GetGatewayCheckoutStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetGatewayCheckoutStatusRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentServiceServer).GetGatewayCheckoutStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentService_GetGatewayCheckoutStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentServiceServer).GetGatewayCheckoutStatus(ctx, req.(*GetGatewayCheckoutStatusRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // PaymentService_ServiceDesc is the grpc.ServiceDesc for PaymentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -318,6 +390,14 @@ var PaymentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetPaymentSummary",
 			Handler:    _PaymentService_GetPaymentSummary_Handler,
+		},
+		{
+			MethodName: "CreateGatewayCheckout",
+			Handler:    _PaymentService_CreateGatewayCheckout_Handler,
+		},
+		{
+			MethodName: "GetGatewayCheckoutStatus",
+			Handler:    _PaymentService_GetGatewayCheckoutStatus_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

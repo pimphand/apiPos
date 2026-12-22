@@ -4260,9 +4260,256 @@
           }
         }
       }
+    },
+    "/api/v1/settings/payment-gateways": {
+      "get": {
+        "tags": ["Settings"],
+        "summary": "List Payment Gateway Settings",
+        "description": "Lists supported providers and safe configuration state for the authenticated store. Secret values are never returned.",
+        "operationId": "settings_payment_gateways_list",
+        "security": [{"BearerAuth": []}],
+        "responses": {
+          "200": {"description": "Provider configurations", "schema": {"$ref": "#/definitions/PaymentGatewayAccountsResponse"}},
+          "401": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      }
+    },
+    "/api/v1/settings/payment-gateways/{provider}/{environment}": {
+      "put": {
+        "tags": ["Settings"],
+        "summary": "Save Payment Gateway Credentials",
+        "description": "Stores Midtrans sandbox or production credentials encrypted on the server. The response contains masked hints only.",
+        "operationId": "settings_payment_gateways_save",
+        "security": [{"BearerAuth": []}],
+        "parameters": [
+          {"name": "provider", "in": "path", "required": true, "type": "string", "enum": ["MIDTRANS"]},
+          {"name": "environment", "in": "path", "required": true, "type": "string", "enum": ["SANDBOX", "PRODUCTION"]},
+          {"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/SavePaymentGatewayAccountRequest"}}
+        ],
+        "responses": {
+          "200": {"description": "Updated provider configurations", "schema": {"$ref": "#/definitions/PaymentGatewayAccountsResponse"}},
+          "400": {"$ref": "#/definitions/ErrorResponse"},
+          "403": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      }
+    },
+    "/api/v1/settings/payment-gateways/{provider}/{environment}/activate": {
+      "post": {
+        "tags": ["Settings"],
+        "summary": "Activate Payment Gateway",
+        "description": "Activates one configured provider environment for new checkouts. Existing attempts retain their provider and environment.",
+        "operationId": "settings_payment_gateways_activate",
+        "security": [{"BearerAuth": []}],
+        "parameters": [
+          {"name": "provider", "in": "path", "required": true, "type": "string"},
+          {"name": "environment", "in": "path", "required": true, "type": "string"}
+        ],
+        "responses": {
+          "200": {"description": "Updated provider configurations", "schema": {"$ref": "#/definitions/PaymentGatewayAccountsResponse"}},
+          "400": {"$ref": "#/definitions/ErrorResponse"},
+          "403": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      }
+    },
+    "/api/v1/payments/gateway/checkout": {
+      "post": {
+        "tags": ["Payments"],
+        "summary": "Start Online Payment",
+        "description": "Creates or resumes a provider checkout for a pending sale. Amount, store, and provider order ID are loaded server-side.",
+        "operationId": "payment_gateway_checkout_create",
+        "security": [{"BearerAuth": []}],
+        "parameters": [{"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/CreateGatewayCheckoutRequest"}}],
+        "responses": {
+          "200": {"description": "Customer checkout action", "schema": {"$ref": "#/definitions/GatewayCheckoutResponse"}},
+          "400": {"$ref": "#/definitions/ErrorResponse"},
+          "403": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      }
+    },
+    "/api/v1/payments/gateway/attempts/{attemptId}": {
+      "get": {
+        "tags": ["Payments"],
+        "summary": "Check Online Payment Status",
+        "description": "Queries the provider server-to-server. Browser callbacks are never accepted as proof of payment.",
+        "operationId": "payment_gateway_checkout_status",
+        "security": [{"BearerAuth": []}],
+        "parameters": [{"name": "attemptId", "in": "path", "required": true, "type": "string"}],
+        "responses": {
+          "200": {"description": "Current payment attempt status", "schema": {"$ref": "#/definitions/GatewayCheckoutResponse"}},
+          "404": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      }
+    },
+    "/api/v1/public/orders/{orderToken}/checkout": {
+      "post": {
+        "tags": ["Self Order"],
+        "summary": "Start Self-Order Online Payment",
+        "description": "Starts a Midtrans checkout using the order token as authorization. The server loads the amount and tenant from the order.",
+        "operationId": "selforder_gateway_checkout_create",
+        "parameters": [{"name": "orderToken", "in": "path", "required": true, "type": "string"}],
+        "responses": {
+          "200": {"description": "Customer checkout action", "schema": {"$ref": "#/definitions/PublicGatewayCheckoutResponse"}},
+          "400": {"$ref": "#/definitions/ErrorResponse"},
+          "404": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      }
+    },
+    "/api/v1/public/orders/{orderToken}/payment-status": {
+      "get": {
+        "tags": ["Self Order"],
+        "summary": "Check Self-Order Online Payment Status",
+        "description": "Uses the order token to query provider status server-to-server.",
+        "operationId": "selforder_gateway_checkout_status",
+        "parameters": [{"name": "orderToken", "in": "path", "required": true, "type": "string"}],
+        "responses": {
+          "200": {"description": "Current payment attempt status", "schema": {"$ref": "#/definitions/PublicGatewayCheckoutResponse"}},
+          "404": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      }
+    },
+    "/api/v1/public/orders/{orderToken}/receipt": {
+      "get": {
+        "tags": ["Self Order"],
+        "summary": "Get Paid Self-Order Receipt",
+        "description": "Returns an online receipt after the order is paid. The order token authorizes access to this public receipt.",
+        "operationId": "selforder_public_receipt_get",
+        "parameters": [{"name": "orderToken", "in": "path", "required": true, "type": "string"}],
+        "responses": {
+          "200": {"description": "Paid order receipt", "schema": {"$ref": "#/definitions/PublicOrderReceiptResponse"}},
+          "404": {"$ref": "#/definitions/ErrorResponse"},
+          "412": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      }
+    },
+    "/api/v1/payment-gateways/midtrans/notifications": {
+      "post": {
+        "tags": ["Payments"],
+        "summary": "Receive Midtrans Notification",
+        "description": "Public provider webhook. The backend verifies signature_key and confirms current provider status before finalizing the sale.",
+        "operationId": "payment_gateway_midtrans_notification",
+        "parameters": [{"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/MidtransNotification"}}],
+        "responses": {
+          "200": {"description": "Notification accepted", "schema": {"$ref": "#/definitions/PaymentGatewayNotificationResponse"}},
+          "400": {"$ref": "#/definitions/ErrorResponse"},
+          "401": {"description": "Invalid signature"},
+          "500": {"description": "Provider status could not be checked; Midtrans may retry"}
+        }
+      }
     }
   },
   "definitions": {
+    "CreateGatewayCheckoutRequest": {
+      "type": "object",
+      "required": ["sale_id"],
+      "properties": {"sale_id": {"type": "string", "format": "uuid", "example": "550e8400-e29b-41d4-a716-446655440000"}}
+    },
+    "GatewayCheckoutResponse": {
+      "type": "object",
+      "properties": {
+        "attempt_id": {"type": "string", "format": "uuid", "example": "6bc8ec0c-75fd-45c2-9e63-f9a9bcc04319"},
+        "sale_id": {"type": "string", "format": "uuid", "example": "550e8400-e29b-41d4-a716-446655440000"},
+        "provider": {"type": "string", "example": "MIDTRANS"},
+        "environment": {"type": "string", "example": "SANDBOX"},
+        "status": {"type": "string", "example": "PENDING"},
+        "amount": {"type": "number", "format": "double", "example": 110000},
+        "currency": {"type": "string", "example": "IDR"},
+        "client_key": {"type": "string", "example": "SB-Mid-client-example"},
+        "snap_js_url": {"type": "string", "format": "uri", "example": "https://app.sandbox.midtrans.com/snap/snap.js"},
+        "snap_token": {"type": "string", "example": "opaque-customer-checkout-token"},
+        "redirect_url": {"type": "string", "format": "uri", "example": "https://app.sandbox.midtrans.com/snap/v2/vtweb/example"},
+        "expires_at": {"type": "string", "format": "date-time", "example": "2026-12-22T10:00:00Z"}
+      }
+    },
+    "PublicGatewayCheckoutResponse": {
+      "type": "object",
+      "properties": {
+        "attempt_id": {"type": "string", "format": "uuid", "example": "6bc8ec0c-75fd-45c2-9e63-f9a9bcc04319"},
+        "provider": {"type": "string", "example": "MIDTRANS"},
+        "environment": {"type": "string", "example": "SANDBOX"},
+        "status": {"type": "string", "example": "PENDING"},
+        "amount": {"type": "number", "format": "double", "example": 110000},
+        "currency": {"type": "string", "example": "IDR"},
+        "client_key": {"type": "string", "example": "SB-Mid-client-example"},
+        "snap_js_url": {"type": "string", "format": "uri", "example": "https://app.sandbox.midtrans.com/snap/snap.js"},
+        "snap_token": {"type": "string", "example": "opaque-customer-checkout-token"},
+        "redirect_url": {"type": "string", "format": "uri", "example": "https://app.sandbox.midtrans.com/snap/v2/vtweb/example"},
+        "expires_at": {"type": "string", "format": "date-time", "example": "2026-12-22T10:00:00Z"}
+      }
+    },
+    "PublicOrderReceiptResponse": {
+      "type": "object",
+      "properties": {
+        "invoice_number": {"type": "string", "example": "INV-20261222-0001"},
+        "store_name": {"type": "string", "example": "Kedai Kopi"},
+        "store_address": {"type": "string", "example": "Jl. Merdeka 1"},
+        "store_phone": {"type": "string", "example": "+62 812 0000 0000"},
+        "customer_name": {"type": "string", "example": "Pelanggan"},
+        "created_at": {"type": "string", "format": "date-time", "example": "2026-12-22T10:00:00Z"},
+        "subtotal": {"type": "number", "format": "double", "example": 100000},
+        "discount": {"type": "number", "format": "double", "example": 0},
+        "tax": {"type": "number", "format": "double", "example": 11000},
+        "grand_total": {"type": "number", "format": "double", "example": 111000},
+        "payment_method": {"type": "string", "example": "EWALLET"},
+        "paid_amount": {"type": "number", "format": "double", "example": 111000},
+        "items": {"type": "array", "items": {"$ref": "#/definitions/PublicReceiptItem"}}
+      }
+    },
+    "PublicReceiptItem": {
+      "type": "object",
+      "properties": {
+        "product_name": {"type": "string", "example": "Kopi susu"},
+        "sku_code": {"type": "string", "example": "KOPI-SUSU"},
+        "quantity": {"type": "integer", "format": "int32", "example": 2},
+        "unit_price": {"type": "number", "format": "double", "example": 50000},
+        "discount": {"type": "number", "format": "double", "example": 0},
+        "subtotal": {"type": "number", "format": "double", "example": 100000}
+      }
+    },
+    "SavePaymentGatewayAccountRequest": {
+      "type": "object",
+      "required": ["merchant_id", "server_key", "client_key", "signature_secret_key"],
+      "properties": {
+        "merchant_id": {"type": "string", "example": "G123456789"},
+        "server_key": {"type": "string", "example": "SB-Mid-server-example"},
+        "client_key": {"type": "string", "example": "SB-Mid-client-example"},
+        "signature_secret_key": {"type": "string", "example": "server-side-signature-secret"}
+      }
+    },
+    "PaymentGatewayAccountsResponse": {
+      "type": "object",
+      "properties": {"accounts": {"type": "array", "items": {"$ref": "#/definitions/PaymentGatewayAccountStatus"}}}
+    },
+    "PaymentGatewayAccountStatus": {
+      "type": "object",
+      "properties": {
+        "provider": {"type": "string", "example": "MIDTRANS"},
+        "environment": {"type": "string", "example": "SANDBOX"},
+        "available": {"type": "boolean", "example": true},
+        "configured": {"type": "boolean", "example": true},
+        "enabled": {"type": "boolean", "example": true},
+        "active": {"type": "boolean", "example": true},
+        "server_key_hint": {"type": "string", "example": "••••1234"},
+        "client_key_hint": {"type": "string", "example": "••••5678"},
+        "signature_key_hint": {"type": "string", "example": "••••abcd"}
+      }
+    },
+    "MidtransNotification": {
+      "type": "object",
+      "required": ["order_id", "status_code", "gross_amount", "signature_key"],
+      "properties": {
+        "order_id": {"type": "string", "example": "POS-6bc8ec0c-75fd-45c2-9e63-f9a9bcc04319"},
+        "transaction_id": {"type": "string", "example": "midtrans-transaction-id"},
+        "status_code": {"type": "string", "example": "200"},
+        "transaction_status": {"type": "string", "example": "settlement"},
+        "gross_amount": {"type": "string", "example": "110000.00"},
+        "currency": {"type": "string", "example": "IDR"},
+        "signature_key": {"type": "string", "example": "sha512-signature"}
+      }
+    },
+    "PaymentGatewayNotificationResponse": {
+      "type": "object",
+      "properties": {"status": {"type": "string", "example": "ok"}}
+    },
     "ErrorResponse": {
       "type": "object",
       "properties": {

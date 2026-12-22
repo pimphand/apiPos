@@ -54,6 +54,24 @@ service SelfOrderService {
       get: "/api/v1/public/orders/{order_token}"
     };
   }
+
+  // InitiateGatewayCheckout creates or resumes a Midtrans checkout for this order.
+  rpc InitiateGatewayCheckout(PublicGatewayCheckoutRequest) returns (PublicGatewayCheckoutResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/public/orders/{order_token}/checkout"
+      body: "*"
+    };
+  }
+
+  // GetGatewayCheckoutStatus polls trusted provider status for this order token.
+  rpc GetGatewayCheckoutStatus(PublicGatewayCheckoutRequest) returns (PublicGatewayCheckoutResponse) {
+    option (google.api.http) = { get: "/api/v1/public/orders/{order_token}/payment-status" };
+  }
+
+  // GetPublicOrderReceipt returns an online receipt after the order is paid.
+  rpc GetPublicOrderReceipt(GetPublicOrderReceiptRequest) returns (PublicOrderReceiptResponse) {
+    option (google.api.http) = { get: "/api/v1/public/orders/{order_token}/receipt" };
+  }
 }
 
 message ResolveTableRequest {
@@ -139,6 +157,49 @@ message GetOrderStatusRequest {
 
 message OrderResponse {
   Order order = 1;
+}
+
+message PublicGatewayCheckoutRequest { string order_token = 1; }
+message PublicGatewayCheckoutResponse {
+  string attempt_id = 1;
+  reserved 2;
+  string provider = 3;
+  string environment = 4;
+  string status = 5;
+  double amount = 6;
+  string currency = 7;
+  reserved 8, 9;
+  string client_key = 10;
+  string snap_js_url = 11;
+  string snap_token = 12;
+  string redirect_url = 13;
+  string expires_at = 14;
+}
+
+message GetPublicOrderReceiptRequest { string order_token = 1; }
+message PublicOrderReceiptResponse {
+  string invoice_number = 1;
+  string store_name = 2;
+  string store_address = 3;
+  string store_phone = 4;
+  string customer_name = 5;
+  string created_at = 6;
+  double subtotal = 7;
+  double discount = 8;
+  double tax = 9;
+  double grand_total = 10;
+  string payment_method = 11;
+  double paid_amount = 12;
+  repeated PublicReceiptItem items = 13;
+}
+
+message PublicReceiptItem {
+  string product_name = 1;
+  string sku_code = 2;
+  int32 quantity = 3;
+  double unit_price = 4;
+  double discount = 5;
+  double subtotal = 6;
 }
 
 message Order {

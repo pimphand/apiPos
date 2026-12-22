@@ -603,6 +603,294 @@ func (x *UpdateStoreInfoRequest) GetPhone() string {
 	return ""
 }
 
+type SavePaymentGatewayAccountRequest struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Provider           string                 `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
+	Environment        string                 `protobuf:"bytes,2,opt,name=environment,proto3" json:"environment,omitempty"`
+	ServerKey          string                 `protobuf:"bytes,3,opt,name=server_key,json=serverKey,proto3" json:"server_key,omitempty"`
+	ClientKey          string                 `protobuf:"bytes,4,opt,name=client_key,json=clientKey,proto3" json:"client_key,omitempty"`
+	SignatureSecretKey string                 `protobuf:"bytes,5,opt,name=signature_secret_key,json=signatureSecretKey,proto3" json:"signature_secret_key,omitempty"`
+	MerchantId         string                 `protobuf:"bytes,6,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *SavePaymentGatewayAccountRequest) Reset() {
+	*x = SavePaymentGatewayAccountRequest{}
+	mi := &file_settings_v1_settings_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SavePaymentGatewayAccountRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SavePaymentGatewayAccountRequest) ProtoMessage() {}
+
+func (x *SavePaymentGatewayAccountRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_settings_v1_settings_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SavePaymentGatewayAccountRequest.ProtoReflect.Descriptor instead.
+func (*SavePaymentGatewayAccountRequest) Descriptor() ([]byte, []int) {
+	return file_settings_v1_settings_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *SavePaymentGatewayAccountRequest) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *SavePaymentGatewayAccountRequest) GetEnvironment() string {
+	if x != nil {
+		return x.Environment
+	}
+	return ""
+}
+
+func (x *SavePaymentGatewayAccountRequest) GetServerKey() string {
+	if x != nil {
+		return x.ServerKey
+	}
+	return ""
+}
+
+func (x *SavePaymentGatewayAccountRequest) GetClientKey() string {
+	if x != nil {
+		return x.ClientKey
+	}
+	return ""
+}
+
+func (x *SavePaymentGatewayAccountRequest) GetSignatureSecretKey() string {
+	if x != nil {
+		return x.SignatureSecretKey
+	}
+	return ""
+}
+
+func (x *SavePaymentGatewayAccountRequest) GetMerchantId() string {
+	if x != nil {
+		return x.MerchantId
+	}
+	return ""
+}
+
+type ActivatePaymentGatewayRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Provider      string                 `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
+	Environment   string                 `protobuf:"bytes,2,opt,name=environment,proto3" json:"environment,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ActivatePaymentGatewayRequest) Reset() {
+	*x = ActivatePaymentGatewayRequest{}
+	mi := &file_settings_v1_settings_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActivatePaymentGatewayRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActivatePaymentGatewayRequest) ProtoMessage() {}
+
+func (x *ActivatePaymentGatewayRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_settings_v1_settings_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActivatePaymentGatewayRequest.ProtoReflect.Descriptor instead.
+func (*ActivatePaymentGatewayRequest) Descriptor() ([]byte, []int) {
+	return file_settings_v1_settings_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ActivatePaymentGatewayRequest) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *ActivatePaymentGatewayRequest) GetEnvironment() string {
+	if x != nil {
+		return x.Environment
+	}
+	return ""
+}
+
+type PaymentGatewayAccountsResponse struct {
+	state         protoimpl.MessageState         `protogen:"open.v1"`
+	Accounts      []*PaymentGatewayAccountStatus `protobuf:"bytes,1,rep,name=accounts,proto3" json:"accounts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PaymentGatewayAccountsResponse) Reset() {
+	*x = PaymentGatewayAccountsResponse{}
+	mi := &file_settings_v1_settings_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PaymentGatewayAccountsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PaymentGatewayAccountsResponse) ProtoMessage() {}
+
+func (x *PaymentGatewayAccountsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_settings_v1_settings_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PaymentGatewayAccountsResponse.ProtoReflect.Descriptor instead.
+func (*PaymentGatewayAccountsResponse) Descriptor() ([]byte, []int) {
+	return file_settings_v1_settings_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *PaymentGatewayAccountsResponse) GetAccounts() []*PaymentGatewayAccountStatus {
+	if x != nil {
+		return x.Accounts
+	}
+	return nil
+}
+
+type PaymentGatewayAccountStatus struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Provider         string                 `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
+	Environment      string                 `protobuf:"bytes,2,opt,name=environment,proto3" json:"environment,omitempty"`
+	Available        bool                   `protobuf:"varint,3,opt,name=available,proto3" json:"available,omitempty"`
+	Configured       bool                   `protobuf:"varint,4,opt,name=configured,proto3" json:"configured,omitempty"`
+	Enabled          bool                   `protobuf:"varint,5,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	Active           bool                   `protobuf:"varint,6,opt,name=active,proto3" json:"active,omitempty"`
+	ServerKeyHint    string                 `protobuf:"bytes,7,opt,name=server_key_hint,json=serverKeyHint,proto3" json:"server_key_hint,omitempty"`
+	ClientKeyHint    string                 `protobuf:"bytes,8,opt,name=client_key_hint,json=clientKeyHint,proto3" json:"client_key_hint,omitempty"`
+	SignatureKeyHint string                 `protobuf:"bytes,9,opt,name=signature_key_hint,json=signatureKeyHint,proto3" json:"signature_key_hint,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *PaymentGatewayAccountStatus) Reset() {
+	*x = PaymentGatewayAccountStatus{}
+	mi := &file_settings_v1_settings_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PaymentGatewayAccountStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PaymentGatewayAccountStatus) ProtoMessage() {}
+
+func (x *PaymentGatewayAccountStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_settings_v1_settings_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PaymentGatewayAccountStatus.ProtoReflect.Descriptor instead.
+func (*PaymentGatewayAccountStatus) Descriptor() ([]byte, []int) {
+	return file_settings_v1_settings_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *PaymentGatewayAccountStatus) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *PaymentGatewayAccountStatus) GetEnvironment() string {
+	if x != nil {
+		return x.Environment
+	}
+	return ""
+}
+
+func (x *PaymentGatewayAccountStatus) GetAvailable() bool {
+	if x != nil {
+		return x.Available
+	}
+	return false
+}
+
+func (x *PaymentGatewayAccountStatus) GetConfigured() bool {
+	if x != nil {
+		return x.Configured
+	}
+	return false
+}
+
+func (x *PaymentGatewayAccountStatus) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *PaymentGatewayAccountStatus) GetActive() bool {
+	if x != nil {
+		return x.Active
+	}
+	return false
+}
+
+func (x *PaymentGatewayAccountStatus) GetServerKeyHint() string {
+	if x != nil {
+		return x.ServerKeyHint
+	}
+	return ""
+}
+
+func (x *PaymentGatewayAccountStatus) GetClientKeyHint() string {
+	if x != nil {
+		return x.ClientKeyHint
+	}
+	return ""
+}
+
+func (x *PaymentGatewayAccountStatus) GetSignatureKeyHint() string {
+	if x != nil {
+		return x.SignatureKeyHint
+	}
+	return ""
+}
+
 var File_settings_v1_settings_proto protoreflect.FileDescriptor
 
 const file_settings_v1_settings_proto_rawDesc = "" +
@@ -662,11 +950,41 @@ const file_settings_v1_settings_proto_rawDesc = "" +
 	"\x05phone\x18\x03 \x01(\tR\x05phone\"H\n" +
 	"\x16UpdateStoreInfoRequest\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x14\n" +
-	"\x05phone\x18\x02 \x01(\tR\x05phone2\xeb\x02\n" +
+	"\x05phone\x18\x02 \x01(\tR\x05phone\"\xf1\x01\n" +
+	" SavePaymentGatewayAccountRequest\x12\x1a\n" +
+	"\bprovider\x18\x01 \x01(\tR\bprovider\x12 \n" +
+	"\venvironment\x18\x02 \x01(\tR\venvironment\x12\x1d\n" +
+	"\n" +
+	"server_key\x18\x03 \x01(\tR\tserverKey\x12\x1d\n" +
+	"\n" +
+	"client_key\x18\x04 \x01(\tR\tclientKey\x120\n" +
+	"\x14signature_secret_key\x18\x05 \x01(\tR\x12signatureSecretKey\x12\x1f\n" +
+	"\vmerchant_id\x18\x06 \x01(\tR\n" +
+	"merchantId\"]\n" +
+	"\x1dActivatePaymentGatewayRequest\x12\x1a\n" +
+	"\bprovider\x18\x01 \x01(\tR\bprovider\x12 \n" +
+	"\venvironment\x18\x02 \x01(\tR\venvironment\"f\n" +
+	"\x1ePaymentGatewayAccountsResponse\x12D\n" +
+	"\baccounts\x18\x01 \x03(\v2(.settings.v1.PaymentGatewayAccountStatusR\baccounts\"\xc9\x02\n" +
+	"\x1bPaymentGatewayAccountStatus\x12\x1a\n" +
+	"\bprovider\x18\x01 \x01(\tR\bprovider\x12 \n" +
+	"\venvironment\x18\x02 \x01(\tR\venvironment\x12\x1c\n" +
+	"\tavailable\x18\x03 \x01(\bR\tavailable\x12\x1e\n" +
+	"\n" +
+	"configured\x18\x04 \x01(\bR\n" +
+	"configured\x12\x18\n" +
+	"\aenabled\x18\x05 \x01(\bR\aenabled\x12\x16\n" +
+	"\x06active\x18\x06 \x01(\bR\x06active\x12&\n" +
+	"\x0fserver_key_hint\x18\a \x01(\tR\rserverKeyHint\x12&\n" +
+	"\x0fclient_key_hint\x18\b \x01(\tR\rclientKeyHint\x12,\n" +
+	"\x12signature_key_hint\x18\t \x01(\tR\x10signatureKeyHint2\x88\a\n" +
 	"\x0fSettingsService\x12g\n" +
 	"\vGetSettings\x12\x1f.settings.v1.GetSettingsRequest\x1a\x1d.settings.v1.SettingsResponse\"\x18\x82\xd3\xe4\x93\x02\x12\x12\x10/api/v1/settings\x12p\n" +
 	"\x0eUpdateSettings\x12\".settings.v1.UpdateSettingsRequest\x1a\x1d.settings.v1.SettingsResponse\"\x1b\x82\xd3\xe4\x93\x02\x15:\x01*\x1a\x10/api/v1/settings\x12}\n" +
-	"\x0fUpdateStoreInfo\x12#.settings.v1.UpdateStoreInfoRequest\x1a\x1d.settings.v1.SettingsResponse\"&\x82\xd3\xe4\x93\x02 :\x01*\x1a\x1b/api/v1/settings/store-infoB#Z!apiPos/gen/settings/v1;settingsv1b\x06proto3"
+	"\x0fUpdateStoreInfo\x12#.settings.v1.UpdateStoreInfoRequest\x1a\x1d.settings.v1.SettingsResponse\"&\x82\xd3\xe4\x93\x02 :\x01*\x1a\x1b/api/v1/settings/store-info\x12\x95\x01\n" +
+	"\x1aListPaymentGatewayAccounts\x12\x1f.settings.v1.GetSettingsRequest\x1a+.settings.v1.PaymentGatewayAccountsResponse\")\x82\xd3\xe4\x93\x02#\x12!/api/v1/settings/payment-gateways\x12\xbe\x01\n" +
+	"\x19SavePaymentGatewayAccount\x12-.settings.v1.SavePaymentGatewayAccountRequest\x1a+.settings.v1.PaymentGatewayAccountsResponse\"E\x82\xd3\xe4\x93\x02?:\x01*\x1a:/api/v1/settings/payment-gateways/{provider}/{environment}\x12\xc1\x01\n" +
+	"\x16ActivatePaymentGateway\x12*.settings.v1.ActivatePaymentGatewayRequest\x1a+.settings.v1.PaymentGatewayAccountsResponse\"N\x82\xd3\xe4\x93\x02H:\x01*\"C/api/v1/settings/payment-gateways/{provider}/{environment}/activateB#Z!apiPos/gen/settings/v1;settingsv1b\x06proto3"
 
 var (
 	file_settings_v1_settings_proto_rawDescOnce sync.Once
@@ -680,29 +998,40 @@ func file_settings_v1_settings_proto_rawDescGZIP() []byte {
 	return file_settings_v1_settings_proto_rawDescData
 }
 
-var file_settings_v1_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_settings_v1_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_settings_v1_settings_proto_goTypes = []any{
-	(*StoreSettings)(nil),          // 0: settings.v1.StoreSettings
-	(*GetSettingsRequest)(nil),     // 1: settings.v1.GetSettingsRequest
-	(*UpdateSettingsRequest)(nil),  // 2: settings.v1.UpdateSettingsRequest
-	(*SettingsResponse)(nil),       // 3: settings.v1.SettingsResponse
-	(*StoreInfo)(nil),              // 4: settings.v1.StoreInfo
-	(*UpdateStoreInfoRequest)(nil), // 5: settings.v1.UpdateStoreInfoRequest
+	(*StoreSettings)(nil),                    // 0: settings.v1.StoreSettings
+	(*GetSettingsRequest)(nil),               // 1: settings.v1.GetSettingsRequest
+	(*UpdateSettingsRequest)(nil),            // 2: settings.v1.UpdateSettingsRequest
+	(*SettingsResponse)(nil),                 // 3: settings.v1.SettingsResponse
+	(*StoreInfo)(nil),                        // 4: settings.v1.StoreInfo
+	(*UpdateStoreInfoRequest)(nil),           // 5: settings.v1.UpdateStoreInfoRequest
+	(*SavePaymentGatewayAccountRequest)(nil), // 6: settings.v1.SavePaymentGatewayAccountRequest
+	(*ActivatePaymentGatewayRequest)(nil),    // 7: settings.v1.ActivatePaymentGatewayRequest
+	(*PaymentGatewayAccountsResponse)(nil),   // 8: settings.v1.PaymentGatewayAccountsResponse
+	(*PaymentGatewayAccountStatus)(nil),      // 9: settings.v1.PaymentGatewayAccountStatus
 }
 var file_settings_v1_settings_proto_depIdxs = []int32{
 	0, // 0: settings.v1.SettingsResponse.settings:type_name -> settings.v1.StoreSettings
 	4, // 1: settings.v1.SettingsResponse.store_info:type_name -> settings.v1.StoreInfo
-	1, // 2: settings.v1.SettingsService.GetSettings:input_type -> settings.v1.GetSettingsRequest
-	2, // 3: settings.v1.SettingsService.UpdateSettings:input_type -> settings.v1.UpdateSettingsRequest
-	5, // 4: settings.v1.SettingsService.UpdateStoreInfo:input_type -> settings.v1.UpdateStoreInfoRequest
-	3, // 5: settings.v1.SettingsService.GetSettings:output_type -> settings.v1.SettingsResponse
-	3, // 6: settings.v1.SettingsService.UpdateSettings:output_type -> settings.v1.SettingsResponse
-	3, // 7: settings.v1.SettingsService.UpdateStoreInfo:output_type -> settings.v1.SettingsResponse
-	5, // [5:8] is the sub-list for method output_type
-	2, // [2:5] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	9, // 2: settings.v1.PaymentGatewayAccountsResponse.accounts:type_name -> settings.v1.PaymentGatewayAccountStatus
+	1, // 3: settings.v1.SettingsService.GetSettings:input_type -> settings.v1.GetSettingsRequest
+	2, // 4: settings.v1.SettingsService.UpdateSettings:input_type -> settings.v1.UpdateSettingsRequest
+	5, // 5: settings.v1.SettingsService.UpdateStoreInfo:input_type -> settings.v1.UpdateStoreInfoRequest
+	1, // 6: settings.v1.SettingsService.ListPaymentGatewayAccounts:input_type -> settings.v1.GetSettingsRequest
+	6, // 7: settings.v1.SettingsService.SavePaymentGatewayAccount:input_type -> settings.v1.SavePaymentGatewayAccountRequest
+	7, // 8: settings.v1.SettingsService.ActivatePaymentGateway:input_type -> settings.v1.ActivatePaymentGatewayRequest
+	3, // 9: settings.v1.SettingsService.GetSettings:output_type -> settings.v1.SettingsResponse
+	3, // 10: settings.v1.SettingsService.UpdateSettings:output_type -> settings.v1.SettingsResponse
+	3, // 11: settings.v1.SettingsService.UpdateStoreInfo:output_type -> settings.v1.SettingsResponse
+	8, // 12: settings.v1.SettingsService.ListPaymentGatewayAccounts:output_type -> settings.v1.PaymentGatewayAccountsResponse
+	8, // 13: settings.v1.SettingsService.SavePaymentGatewayAccount:output_type -> settings.v1.PaymentGatewayAccountsResponse
+	8, // 14: settings.v1.SettingsService.ActivatePaymentGateway:output_type -> settings.v1.PaymentGatewayAccountsResponse
+	9, // [9:15] is the sub-list for method output_type
+	3, // [3:9] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_settings_v1_settings_proto_init() }
@@ -716,7 +1045,7 @@ func file_settings_v1_settings_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_settings_v1_settings_proto_rawDesc), len(file_settings_v1_settings_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

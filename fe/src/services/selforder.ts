@@ -137,6 +137,71 @@ export const selfOrderService = {
     const order = (res.data?.order ?? res.data) as Record<string, unknown>;
     return normalizeOrder(order);
   },
+
+  async initiateGatewayCheckout(token: string): Promise<PublicGatewayCheckout> {
+    const res = await http.post<PublicGatewayCheckout>(`/v1/public/orders/${encodeURIComponent(token)}/checkout`, {});
+    return res.data;
+  },
+
+  async getGatewayCheckoutStatus(token: string): Promise<PublicGatewayCheckout> {
+    const res = await http.get<PublicGatewayCheckout>(`/v1/public/orders/${encodeURIComponent(token)}/payment-status`);
+    return res.data;
+  },
+
+  async getPublicOrderReceipt(token: string): Promise<PublicOrderReceipt> {
+    const res = await http.get<Record<string, unknown>>(`/v1/public/orders/${encodeURIComponent(token)}/receipt`);
+    const raw = res.data ?? {};
+    return {
+      invoice_number: str(raw.invoice_number ?? raw.invoiceNumber),
+      store_name: str(raw.store_name ?? raw.storeName),
+      store_address: str(raw.store_address ?? raw.storeAddress),
+      store_phone: str(raw.store_phone ?? raw.storePhone),
+      customer_name: str(raw.customer_name ?? raw.customerName),
+      created_at: str(raw.created_at ?? raw.createdAt),
+      subtotal: num(raw.subtotal),
+      discount: num(raw.discount),
+      tax: num(raw.tax),
+      grand_total: num(raw.grand_total ?? raw.grandTotal),
+      payment_method: str(raw.payment_method ?? raw.paymentMethod),
+      paid_amount: num(raw.paid_amount ?? raw.paidAmount),
+      items: Array.isArray(raw.items) ? (raw.items as Record<string, unknown>[]).map((item) => ({
+        product_name: str(item.product_name ?? item.productName),
+        sku_code: str(item.sku_code ?? item.skuCode),
+        quantity: num(item.quantity),
+        unit_price: num(item.unit_price ?? item.unitPrice),
+        discount: num(item.discount),
+        subtotal: num(item.subtotal),
+      })) : [],
+    };
+  },
 };
+
+export interface PublicGatewayCheckout {
+  attempt_id: string;
+  sale_id?: string;
+  provider: string;
+  status: string;
+  expires_at?: string;
+  client_key?: string;
+  snap_js_url?: string;
+  snap_token?: string;
+  redirect_url?: string;
+}
+
+export interface PublicOrderReceipt {
+  invoice_number: string;
+  store_name: string;
+  store_address: string;
+  store_phone: string;
+  customer_name: string;
+  created_at: string;
+  subtotal: number;
+  discount: number;
+  tax: number;
+  grand_total: number;
+  payment_method: string;
+  paid_amount: number;
+  items: Array<{ product_name: string; sku_code: string; quantity: number; unit_price: number; discount: number; subtotal: number }>;
+}
 
 export default selfOrderService;

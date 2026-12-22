@@ -2375,6 +2375,70 @@
         ]
       }
     },
+    "/api/v1/payments/gateway/attempts/{attemptId}": {
+      "get": {
+        "summary": "GetGatewayCheckoutStatus checks provider status server-to-server and may finalize payment.",
+        "operationId": "PaymentService_GetGatewayCheckoutStatus",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GatewayCheckoutResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "attemptId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "PaymentService"
+        ]
+      }
+    },
+    "/api/v1/payments/gateway/checkout": {
+      "post": {
+        "summary": "CreateGatewayCheckout initiates an online checkout for a pending store sale.",
+        "operationId": "PaymentService_CreateGatewayCheckout",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GatewayCheckoutResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateGatewayCheckoutRequest"
+            }
+          }
+        ],
+        "tags": [
+          "PaymentService"
+        ]
+      }
+    },
     "/api/v1/payments/{id}": {
       "get": {
         "summary": "GetPayment gets a payment by ID",
@@ -3588,6 +3652,45 @@
         ]
       }
     },
+    "/api/v1/public/orders/{orderToken}/checkout": {
+      "post": {
+        "summary": "InitiateGatewayCheckout creates or resumes a Midtrans checkout for this order.",
+        "operationId": "SelfOrderService_InitiateGatewayCheckout",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PublicGatewayCheckoutResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orderToken",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/SelfOrderServiceInitiateGatewayCheckoutBody"
+            }
+          }
+        ],
+        "tags": [
+          "SelfOrderService"
+        ]
+      }
+    },
     "/api/v1/public/orders/{orderToken}/pay": {
       "post": {
         "summary": "PayPublicOrder is a legacy read-only check. It succeeds only after an\nauthorized staff member has confirmed payment through PaymentService.",
@@ -3620,6 +3723,68 @@
             "schema": {
               "$ref": "#/definitions/SelfOrderServicePayPublicOrderBody"
             }
+          }
+        ],
+        "tags": [
+          "SelfOrderService"
+        ]
+      }
+    },
+    "/api/v1/public/orders/{orderToken}/payment-status": {
+      "get": {
+        "summary": "GetGatewayCheckoutStatus polls trusted provider status for this order token.",
+        "operationId": "SelfOrderService_GetGatewayCheckoutStatus",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PublicGatewayCheckoutResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orderToken",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "SelfOrderService"
+        ]
+      }
+    },
+    "/api/v1/public/orders/{orderToken}/receipt": {
+      "get": {
+        "summary": "GetPublicOrderReceipt returns an online receipt after the order is paid.",
+        "operationId": "SelfOrderService_GetPublicOrderReceipt",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PublicOrderReceiptResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orderToken",
+            "in": "path",
+            "required": true,
+            "type": "string"
           }
         ],
         "tags": [
@@ -4600,6 +4765,119 @@
         ]
       }
     },
+    "/api/v1/settings/payment-gateways": {
+      "get": {
+        "summary": "ListPaymentGatewayAccounts lists safe configuration state and masked key hints.",
+        "operationId": "SettingsService_ListPaymentGatewayAccounts",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PaymentGatewayAccountsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "tags": [
+          "SettingsService"
+        ]
+      }
+    },
+    "/api/v1/settings/payment-gateways/{provider}/{environment}": {
+      "put": {
+        "summary": "SavePaymentGatewayAccount encrypts provider credentials at rest.",
+        "operationId": "SettingsService_SavePaymentGatewayAccount",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PaymentGatewayAccountsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "environment",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/SettingsServiceSavePaymentGatewayAccountBody"
+            }
+          }
+        ],
+        "tags": [
+          "SettingsService"
+        ]
+      }
+    },
+    "/api/v1/settings/payment-gateways/{provider}/{environment}/activate": {
+      "post": {
+        "summary": "ActivatePaymentGateway selects one configured provider environment for new checkouts.",
+        "operationId": "SettingsService_ActivatePaymentGateway",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PaymentGatewayAccountsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "environment",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/SettingsServiceActivatePaymentGatewayBody"
+            }
+          }
+        ],
+        "tags": [
+          "SettingsService"
+        ]
+      }
+    },
     "/api/v1/settings/store-info": {
       "put": {
         "summary": "UpdateStoreInfo saves the store's own contact info (address \u0026 phone).\nThe store name is identity and stays read-only here.",
@@ -5557,6 +5835,9 @@
         }
       }
     },
+    "SelfOrderServiceInitiateGatewayCheckoutBody": {
+      "type": "object"
+    },
     "SelfOrderServicePayPublicOrderBody": {
       "type": "object",
       "properties": {
@@ -5567,6 +5848,26 @@
         "reference": {
           "type": "string",
           "description": "Legacy field. Ignored."
+        }
+      }
+    },
+    "SettingsServiceActivatePaymentGatewayBody": {
+      "type": "object"
+    },
+    "SettingsServiceSavePaymentGatewayAccountBody": {
+      "type": "object",
+      "properties": {
+        "serverKey": {
+          "type": "string"
+        },
+        "clientKey": {
+          "type": "string"
+        },
+        "signatureSecretKey": {
+          "type": "string"
+        },
+        "merchantId": {
+          "type": "string"
         }
       }
     },
@@ -6513,6 +6814,14 @@
         }
       }
     },
+    "v1CreateGatewayCheckoutRequest": {
+      "type": "object",
+      "properties": {
+        "saleId": {
+          "type": "string"
+        }
+      }
+    },
     "v1CreateManualJournalRequest": {
       "type": "object",
       "properties": {
@@ -6982,6 +7291,48 @@
           "type": "string"
         },
         "contentType": {
+          "type": "string"
+        }
+      }
+    },
+    "v1GatewayCheckoutResponse": {
+      "type": "object",
+      "properties": {
+        "attemptId": {
+          "type": "string"
+        },
+        "saleId": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "environment": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "number",
+          "format": "double"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "clientKey": {
+          "type": "string"
+        },
+        "snapJsUrl": {
+          "type": "string"
+        },
+        "snapToken": {
+          "type": "string"
+        },
+        "redirectUrl": {
+          "type": "string"
+        },
+        "expiresAt": {
           "type": "string"
         }
       }
@@ -7926,6 +8277,50 @@
         }
       }
     },
+    "v1PaymentGatewayAccountStatus": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string"
+        },
+        "environment": {
+          "type": "string"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "configured": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "serverKeyHint": {
+          "type": "string"
+        },
+        "clientKeyHint": {
+          "type": "string"
+        },
+        "signatureKeyHint": {
+          "type": "string"
+        }
+      }
+    },
+    "v1PaymentGatewayAccountsResponse": {
+      "type": "object",
+      "properties": {
+        "accounts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PaymentGatewayAccountStatus"
+          }
+        }
+      }
+    },
     "v1PaymentMethodReport": {
       "type": "object",
       "properties": {
@@ -8220,6 +8615,98 @@
         }
       }
     },
+    "v1PublicGatewayCheckoutResponse": {
+      "type": "object",
+      "properties": {
+        "attemptId": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "environment": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "number",
+          "format": "double"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "clientKey": {
+          "type": "string"
+        },
+        "snapJsUrl": {
+          "type": "string"
+        },
+        "snapToken": {
+          "type": "string"
+        },
+        "redirectUrl": {
+          "type": "string"
+        },
+        "expiresAt": {
+          "type": "string"
+        }
+      }
+    },
+    "v1PublicOrderReceiptResponse": {
+      "type": "object",
+      "properties": {
+        "invoiceNumber": {
+          "type": "string"
+        },
+        "storeName": {
+          "type": "string"
+        },
+        "storeAddress": {
+          "type": "string"
+        },
+        "storePhone": {
+          "type": "string"
+        },
+        "customerName": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "subtotal": {
+          "type": "number",
+          "format": "double"
+        },
+        "discount": {
+          "type": "number",
+          "format": "double"
+        },
+        "tax": {
+          "type": "number",
+          "format": "double"
+        },
+        "grandTotal": {
+          "type": "number",
+          "format": "double"
+        },
+        "paymentMethod": {
+          "type": "string"
+        },
+        "paidAmount": {
+          "type": "number",
+          "format": "double"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PublicReceiptItem"
+          }
+        }
+      }
+    },
     "v1PublicProduct": {
       "type": "object",
       "properties": {
@@ -8247,6 +8734,33 @@
             "type": "object",
             "$ref": "#/definitions/v1PublicVariant"
           }
+        }
+      }
+    },
+    "v1PublicReceiptItem": {
+      "type": "object",
+      "properties": {
+        "productName": {
+          "type": "string"
+        },
+        "skuCode": {
+          "type": "string"
+        },
+        "quantity": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "unitPrice": {
+          "type": "number",
+          "format": "double"
+        },
+        "discount": {
+          "type": "number",
+          "format": "double"
+        },
+        "subtotal": {
+          "type": "number",
+          "format": "double"
         }
       }
     },

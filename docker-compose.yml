@@ -86,6 +86,8 @@ services:
       # No default: a placeholder secret lets anyone forge tokens. Required,
       # >= 32 bytes (generate with: openssl rand -base64 48).
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required (>= 32 bytes; openssl rand -base64 48)}
+      PAYMENT_CREDENTIALS_ENCRYPTION_KEY: ${PAYMENT_CREDENTIALS_ENCRYPTION_KEY:-}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-}
       JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
       JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-720h}
     ports:

@@ -2,7 +2,8 @@
 
 > Dokumen spesifikasi & panduan implementasi fitur **self order dine-in**:
 > pelanggan memesan langsung dari mejanya dengan **scan QR yang ditempel di
-> meja** dan membayar di kasir. Setelah kasir mengonfirmasi pembayaran, POS
+> meja**, lalu memilih pembayaran di kasir atau lewat payment gateway. Setelah
+> pembayaran dikonfirmasi, POS
 > menampilkan pesanan dengan **notifikasi suara**.
 >
 > **Keputusan desain (disepakati):**
@@ -22,11 +23,12 @@
 - Pelanggan datang ke restoran, duduk di meja, **scan QR meja** dengan HP.
 - Browser mengarah ke halaman order khusus meja itu (`/o/:table_token`).
 - Pelanggan memilih produk (termasuk varian/SKU), menambah catatan, lalu
-  **membayar langsung** (metode non-tunai, mis. QRIS/EWALLET).
-- **Jika pembayaran sukses**: sale dibuat **`PAID`** (sumber `SELF_ORDER`),
+  memilih bayar di kasir atau lewat Midtrans.
+- **Jika pembayaran sukses**: sale berstatus **`PAID`** (sumber `SELF_ORDER`),
   dapur menerima Nota Dapur, dan **kasir di POS mendapat notifikasi suara**
   + daftar pesanan masuk.
-- **Jika pembayaran gagal/batal**: tidak ada sale, stok tidak terpotong.
+- **Jika pembayaran gagal/batal**: order PENDING kedaluwarsa, lalu stok
+  dikembalikan oleh cleanup.
 
 Tujuan utama:
 
@@ -41,17 +43,17 @@ Tujuan utama:
 | D1 | **QR per meja** → token meja unik global (`tables.qr_token`) | QR yang ditempel hanya memuat token; tidak ada informasi tenant yang bisa dimanipulasi klien. |
 | D2 | **Isolasi tenant via resolusi server-side** | Endpoint publik menerima `table_token`; store_id ditentukan **di server** dari tabel `tables`. Klien **tidak pernah** mengirim store_id → mustahil akses lintas tenant. |
 | D3 | **`code` meja unique per store** (`UNIQUE(store_id, code)`) + `qr_token` unique global | Dua meja di toko yang sama tidak boleh bernomor sama; token QR dijamin unik di seluruh sistem. |
-| D4 | **Pembayaran langsung pelanggan** | Sale hanya dibuat `PAID` setelah pembayaran sukses; metode tunai (CASH) **tidak** tersedia di alur self order (tidak ada kasir di meja). |
-| D5 | **Dua langkah: submit (PENDING) → pay (PAID)** | Stok dikunci saat submit agar dapur tidak kehabisan; sale tidak "masuk kasir" sampai lunas. Submit tanpa bayar di-*cleanup* otomatis. |
+| D4 | **Pelanggan memilih bayar di kasir atau online lewat Midtrans** | Sale menjadi `PAID` setelah kasir mencatat pembayaran atau gateway mengonfirmasi pembayaran. |
+| D5 | **Dua langkah: submit (PENDING) → pay (PAID)** | Pembayaran di kasir harus selesai dalam 5 menit sejak order dibuat. Jika checkout Midtrans dimulai sebelum batas itu, waktu berlaku mengikuti masa checkout gateway. Order yang kedaluwarsa dibatalkan dan stok dikembalikan. |
 | D6 | **`order_source='SELF_ORDER'` & `order_status` terpisah dari status pembayaran** | Laporan/shift bisa membedakan; dapur melacak ORDERED→PREPARING→READY→COMPLETED sementara `status` pembayaran tetap PAID. |
 | D7 | **Reuse `sales.notes` + kitchen print (000016)** | Catatan pelanggan → Nota Dapur; toggle `show_kitchen_print` tetap berlaku. |
 | D8 | **Notifikasi suara POS via event realtime** | `sale.created` memuat `order_source=SELF_ORDER` → POS memutar bunyi + toast/panel (hanya saat `status=PAID`, lihat D12). Tidak ada polling. |
 | D9 | **Menu publik hanya data aman** | Tanpa cost price, stok detail (cukup flag tersedia), data internal; token meja/store tidak pernah tampil di log/UI. |
 | D10 | **Manajemen meja di halaman admin (per store)** | Admin/manager CRUD meja + cetak QR; hanya meja store-nya sendiri (selalu difilter `store_id`). |
 | D11 | **Sale self-order tanpa kasir → `cashier_id`/`created_by` nullable** | Tidak ada user di meja; `sales.cashier_id` & `inventory_transactions.created_by` dibuat nullable (NULL = aksi pelanggan), mengikuti pola `activity_logs.user_id`. |
-| D12 | **Satu event `sale.created` hanya saat PAID** | Submit (PENDING) tidak memicu event/notifikasi apa pun; satu event `sale.created` (dengan `status=PAID`) dipublish hanya setelah pembayaran sukses → kasir dapat membuka transaksi PENDING dari halaman Penjualan untuk konfirmasi. |
+| D12 | **Satu event `sale.created` hanya saat PAID** | Submit (PENDING) tidak memicu event/notifikasi apa pun; order PENDING dapat dibuka dari halaman Penjualan untuk dikonfirmasi kasir; satu event `sale.created` (dengan `status=PAID`) dipublish setelah pembayaran sukses. |
 | D13 | **Rate limit per IP pada endpoint publik (interceptor in-process)** | Interceptor gRPC per-IP (sliding window, mis. 10 submit + 60 pay/menit) dipasang hanya pada service `selforder.v1.*`; cukup untuk single-instance MVP, ganti ke store bersama (Redis) bila multi-instance. |
-| D14 | **Self-order tidak tercatat di shift kasir** | Tanpa cashier → `sales.shift_id` NULL & tanpa baris `shift_items`; revenue self-order (selalu non-tunai) tidak ikut hitung shift, tetap muncul di laporan sales per store. |
+| D14 | **Self-order tidak tercatat di shift kasir** | Tanpa cashier saat order dibuat → `sales.shift_id` NULL & tanpa baris `shift_items`; pembayaran self-order tidak masuk ringkasan shift, tetapi tetap muncul di laporan sales per store. |
 
 ## 3. Alur (flow)
 
@@ -66,7 +68,9 @@ Pilih item & varian → nama (opsional) + catatan (opsional) → Submit
         ↓
 POST /api/v1/public/orders            → Sale dibuat PENDING + order_token
         ↓
-Kasir verifikasi dana dan mencatatnya dari Penjualan (POST /api/v1/payments)
+Pilih metode dalam 5 menit: bayar di kasir atau mulai checkout Midtrans
+        ├─ Kasir mencatat pembayaran dari Penjualan (POST /api/v1/payments)
+        └─ Midtrans membuka popup checkout dengan masa berlaku 5 menit
         ↓
 Jika PAYMENT SUKSES → sale.status = PAID (+ baris payment)  [satu transaksi DB]
         ↓        Publish realtime sale.created (order_source=SELF_ORDER, status=PAID, invoice, table)
@@ -83,9 +87,10 @@ Aturan penting:
 
 - **Stok dikurangi saat submit** (bukan saat bayar) supaya dapur tidak
   memasak barang yang sudah habis; jika bayar gagal/batal, stok dikembalikan
-  otomatis oleh cleanup.
-- **Tidak ada sale yang masuk kasir dalam status PENDING dari self order** —
-  kasir hanya melihat orderan **lunas** (`PAID`).
+  otomatis oleh cleanup setelah batas pembayaran berakhir. Checkout Midtrans
+  yang dimulai sebelum batas awal diberi waktu sesuai masa berlaku gateway.
+- Sale self-order berstatus **PENDING** tampil di halaman Penjualan untuk
+  dikonfirmasi kasir; hanya order **PAID** yang memicu notifikasi POS/dapur.
 - **Submit tidak memicu event realtime apa pun** — notifikasi POS & Nota
   Dapur hanya muncul lewat satu event `sale.created` saat `PAID` (D12).
 - Semua operasi (menu, submit, pay, status) **hanya** untuk store yang
@@ -245,15 +250,16 @@ Semua method tersebut juga lewat interceptor rate limit per IP (§5 poin 5).
   5. **tidak publish event realtime apa pun** saat submit (D12) — kasir/dapur
      hanya bereaksi pada event saat `PAID`;
   6. activity log CREATE sales (user_id NULL — aksi pelanggan).
-- `PayPublicOrder(ctx, orderToken, paymentMethod)` — endpoint lama khusus baca. Mengembalikan
-  sukses setelah kasir mengonfirmasi pembayaran.
+- `PayPublicOrder(ctx, orderToken, paymentMethod)` — endpoint lama khusus baca.
+  Pembayaran kasir dicatat melalui endpoint payments.
 - Kasir dengan izin `payments.create` menggunakan `POST /api/v1/payments`.
-  Service mengunci transaksi dalam scope toko dan mencatat pembayaran non-tunai
-  penuh, status `PAID`, serta jurnal dalam satu transaksi. Event `sale.created`
+  Service mengunci transaksi dalam scope toko dan mencatat pembayaran penuh
+  (termasuk CASH), status `PAID`, serta jurnal dalam satu transaksi. Event `sale.created`
   dipublikasikan sesudah commit.
-- `CancelExpiredPending(ctx)` — job berkala membatalkan order PENDING > N menit
-  (mis. 15) dan mengembalikan stok via alur cancel yang ada; `created_by`
-  transaksi RETURN = NULL (aksi sistem), tanpa baris `shift_items` (D14).
+- `CancelExpiredPending(ctx)` — job berkala membatalkan order kasir PENDING
+  setelah 5 menit. Checkout gateway yang aktif ditunggu sampai masa berlaku
+  berakhir, dengan grace satu menit untuk notifikasi; stok dikembalikan melalui
+  transaksi RETURN dengan `created_by` NULL (aksi sistem), tanpa `shift_items`.
 
 > **StoreID pada event realtime**: endpoint publik tidak membawa JWT, jadi
 > `realtime.PublishFromContext` tidak bisa mengisi `StoreID` dari claims —
@@ -261,7 +267,7 @@ Semua method tersebut juga lewat interceptor rate limit per IP (§5 poin 5).
 
 > **Shift kasir (D14)**: sale self-order tidak terhubung ke shift mana pun —
 > `sales.shift_id` NULL dan tanpa baris `shift_items`. Revenue self-order
-> (selalu non-tunai) tidak ikut hitung shift (`total_sales_amount`,
+> (termasuk pembayaran tunai di kasir) tidak ikut hitung shift (`total_sales_amount`,
 > `revenue_*`, `cash_sales`), tapi tetap muncul di laporan sales per store.
 
 ### 6.3 Error handling
@@ -314,9 +320,11 @@ product_sku_id, quantity), `customer_name`, `notes`.
   dikembalikan backend memakai bentuk query (`/o?table=...`) agar bekerja di
   hosting statis (nginx fallback + rule `location /o/`).
 - Alur: resolve meja → header "Meja {table_no}" → menu dine-in → keranjang →
-  nama dan catatan opsional → **Submit** → tunjukkan nomor pesanan ke kasir.
-  Halaman memantau status dengan `GET public/orders/:order_token` dan
-  menampilkan konfirmasi setelah kasir mencatat pembayaran.
+  nama dan catatan opsional → **Submit** → pilih bayar di kasir atau Midtrans.
+  Pembayaran kasir harus selesai dalam 5 menit sejak submit; checkout Midtrans
+  yang dimulai sebelum tenggat mendapat masa berlaku 5 menit dari gateway.
+  Setelah tenggat terkait berakhir, order kedaluwarsa dan stok dikembalikan.
+  Halaman memantau status dengan `GET public/orders/:order_token`.
 - Tidak ada login; tidak menampilkan stok detail/harga modal.
 
 ### 8.2 POS kasir — notifikasi suara
@@ -425,14 +433,8 @@ Grup `selfOrder` + `tables` di `fe/src/i18n/en.ts` dan `id.ts` (pola sama):
 
 ## 12. Pertanyaan tersisa (kecil — bisa diputuskan saat implementasi)
 
-1. **Metode pembayaran MVP**: cukup `EWALLET`/QRIS saja, atau semua metode
-   non-tunai (`CARD`, `BANK_TRANSFER`, `OTHER`)? (Dokumen mengasumsikan
-   semua non-tunai; CASH ditolak.)
-2. **Integrasi payment gateway**: mock/reference manual dulu (pelanggan isi
-   reference), atau integrasi gateway sungguhan (mis. Midtrans/QRIS) di MVP?
-3. **Batas waktu submit→bayar** sebelum cleanup stok (usulan: 15 menit).
-4. **Cetak QR**: PDF per meja satu halaman, atau satu lembar berisi semua meja?
-5. **Nomor antrean**: cukup `invoice_number`, atau counter antrean per shift?
+1. **Cetak QR**: PDF per meja satu halaman, atau satu lembar berisi semua meja?
+2. **Nomor antrean**: cukup `invoice_number`, atau counter antrean per shift?
 
 ## 13. Catatan tambahan
 

@@ -6,6 +6,7 @@
  */
 import { ref, computed, watch } from 'vue';
 import { settingsService } from '@/services/settings';
+import type { PaymentGatewayAccountStatus } from '@/services/settings';
 import { useUiStore } from '@/stores/ui';
 import { useLocaleStore } from '@/stores/locale';
 import { usePageGuard } from '@/composables/usePageGuard';
@@ -29,6 +30,7 @@ const allowed = computed(() => {
   const role = authStore.currentUser?.role_name;
   return role === 'admin' || role === 'manager';
 });
+const isAdmin = computed(() => authStore.currentUser?.role_name === 'admin');
 
 /**
  * Neutral blank state. Real values always come from the server via
@@ -66,6 +68,19 @@ const storeInfo = ref<StoreInfo>({ name: '', address: '', phone: '' });
 const loading = ref(true);
 const saving = ref(false);
 const savingInfo = ref(false);
+const gatewayAccounts = ref<PaymentGatewayAccountStatus[]>([]);
+const gatewayEnvironment = ref('SANDBOX');
+const serverKey = ref('');
+const merchantId = ref('');
+const clientKey = ref('');
+const signatureSecretKey = ref('');
+const savingGateway = ref(false);
+const activatingGateway = ref(false);
+
+const selectedGateway = computed(() => gatewayAccounts.value.find(
+  (account) => account.provider === 'MIDTRANS' && account.environment === gatewayEnvironment.value
+));
+const activeGateway = computed(() => gatewayAccounts.value.find((account) => account.active));
 
 type BooleanSettingKey = { [K in keyof StoreSettings]: StoreSettings[K] extends boolean ? K : never }[keyof StoreSettings];
 const rowOptions: { key: BooleanSettingKey; label: string }[] = [
@@ -90,10 +105,46 @@ async function load() {
     // blank defaults completely — no phantom `true`/11% values can leak in.
     form.value = { ...defaults(), ...res.settings };
     storeInfo.value = res.store_info;
+    gatewayAccounts.value = await settingsService.listPaymentGateways();
   } catch (err) {
     ui.addToast('error', apiMessage(err));
   } finally {
     loading.value = false;
+  }
+}
+
+async function saveGateway() {
+  savingGateway.value = true;
+  try {
+    gatewayAccounts.value = await settingsService.savePaymentGateway({
+      provider: 'MIDTRANS',
+      environment: gatewayEnvironment.value,
+      merchant_id: merchantId.value,
+      server_key: serverKey.value,
+      client_key: clientKey.value,
+      signature_secret_key: signatureSecretKey.value,
+    });
+    merchantId.value = '';
+    serverKey.value = '';
+    clientKey.value = '';
+    signatureSecretKey.value = '';
+    ui.addToast('success', t('admin.settings.gatewaySaved'));
+  } catch (err) {
+    ui.addToast('error', apiMessage(err));
+  } finally {
+    savingGateway.value = false;
+  }
+}
+
+async function activateGateway() {
+  activatingGateway.value = true;
+  try {
+    gatewayAccounts.value = await settingsService.activatePaymentGateway('MIDTRANS', gatewayEnvironment.value);
+    ui.addToast('success', t('admin.settings.gatewayActivated'));
+  } catch (err) {
+    ui.addToast('error', apiMessage(err));
+  } finally {
+    activatingGateway.value = false;
   }
 }
 
@@ -311,6 +362,71 @@ watch(isReady, (r) => { if (r) void load(); }, { immediate: true });
                 {{ t('admin.settings.selfOrderEnabled') }}
               </label>
               <p class="text-xs text-muted-foreground">{{ t('admin.settings.selfOrderHint') }}</p>
+            </CardContent>
+          </Card>
+
+          <Card class="mt-3">
+            <CardHeader>
+              <CardTitle>{{ t('admin.settings.gatewayTitle') }}</CardTitle>
+              <CardDescription>{{ t('admin.settings.gatewayDescription') }}</CardDescription>
+            </CardHeader>
+            <CardContent class="space-y-4">
+              <div class="space-y-2">
+                <Label>{{ t('admin.settings.gatewayProvider') }}</Label>
+                <Select model-value="MIDTRANS" disabled>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="MIDTRANS">Midtrans</SelectItem>
+                    <SelectItem value="XENDIT" disabled>Xendit — {{ t('admin.settings.gatewayUnavailable') }}</SelectItem>
+                    <SelectItem value="DOKU" disabled>DOKU — {{ t('admin.settings.gatewayUnavailable') }}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div class="space-y-2">
+                <Label>{{ t('admin.settings.gatewayEnvironment') }}</Label>
+                <Select v-model="gatewayEnvironment">
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="SANDBOX">Sandbox</SelectItem>
+                    <SelectItem value="PRODUCTION">Production</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div v-if="selectedGateway?.configured" class="rounded-md border bg-muted/40 p-3 text-sm">
+                <div>{{ t('admin.settings.gatewayConfigured') }}</div>
+                <div class="mt-1 text-xs text-muted-foreground">Server {{ selectedGateway.server_key_hint }} · Client {{ selectedGateway.client_key_hint }} · Signature {{ selectedGateway.signature_key_hint }}</div>
+              </div>
+              <template v-if="isAdmin">
+                <div class="space-y-2">
+                  <Label>{{ t('admin.settings.gatewayMerchantId') }}</Label>
+                  <Input v-model="merchantId" autocomplete="off" />
+                </div>
+                <div class="space-y-2">
+                  <Label>{{ t('admin.settings.gatewayServerKey') }}</Label>
+                  <Input v-model="serverKey" type="password" autocomplete="new-password" />
+                </div>
+                <div class="space-y-2">
+                  <Label>{{ t('admin.settings.gatewayClientKey') }}</Label>
+                  <Input v-model="clientKey" type="password" autocomplete="new-password" />
+                </div>
+                <div class="space-y-2">
+                  <Label>{{ t('admin.settings.gatewaySignatureKey') }}</Label>
+                  <Input v-model="signatureSecretKey" type="password" autocomplete="new-password" />
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <Button variant="outline" :disabled="savingGateway || !merchantId || !serverKey || !clientKey || !signatureSecretKey" @click="saveGateway">
+                    {{ savingGateway ? t('admin.settings.saving') : t('admin.settings.gatewaySave') }}
+                  </Button>
+                  <Button :disabled="activatingGateway || !selectedGateway?.configured || selectedGateway.active" @click="activateGateway">
+                    {{ activatingGateway ? t('admin.settings.saving') : t('admin.settings.gatewayActivate') }}
+                  </Button>
+                </div>
+              </template>
+              <p v-else class="text-xs text-muted-foreground">{{ t('admin.settings.gatewayAdminOnly') }}</p>
+              <p class="text-sm text-muted-foreground">
+                {{ activeGateway ? `${t('admin.settings.gatewayActive')}: ${activeGateway.provider} (${activeGateway.environment})` : t('admin.settings.gatewayNoActive') }}
+              </p>
+              <p class="text-xs text-muted-foreground">{{ t('admin.settings.gatewaySecretHint') }}</p>
             </CardContent>
           </Card>
 

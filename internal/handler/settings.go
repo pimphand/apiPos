@@ -6,6 +6,7 @@ import (
 	settingsv1 "apiPos/gen/settings/v1"
 	"apiPos/internal/apperror"
 	gormdb "apiPos/internal/database/gorm"
+	"apiPos/internal/payment/gateway"
 	"apiPos/internal/settings"
 )
 
@@ -13,12 +14,63 @@ import (
 type SettingsHandler struct {
 	settingsv1.UnimplementedSettingsServiceServer
 	service *settings.Service
+	gateway *gateway.Service
 	logs    *ActivityLogger
 }
 
 // NewSettingsHandler creates a new settings Handler
-func NewSettingsHandler(service *settings.Service, logs *ActivityLogger) *SettingsHandler {
-	return &SettingsHandler{service: service, logs: logs}
+func NewSettingsHandler(service *settings.Service, gatewayService *gateway.Service, logs *ActivityLogger) *SettingsHandler {
+	return &SettingsHandler{service: service, gateway: gatewayService, logs: logs}
+}
+
+func (h *SettingsHandler) ListPaymentGatewayAccounts(ctx context.Context, _ *settingsv1.GetSettingsRequest) (*settingsv1.PaymentGatewayAccountsResponse, error) {
+	accounts, err := h.gateway.ListAccounts(ctx)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	return toProtoGatewayAccounts(accounts), nil
+}
+
+func (h *SettingsHandler) SavePaymentGatewayAccount(ctx context.Context, req *settingsv1.SavePaymentGatewayAccountRequest) (*settingsv1.PaymentGatewayAccountsResponse, error) {
+	err := h.gateway.SaveAccount(ctx, req.Provider, req.Environment, gateway.Credentials{
+		MerchantID: req.MerchantId, ServerKey: req.ServerKey, ClientKey: req.ClientKey, SignatureSecretKey: req.SignatureSecretKey,
+	})
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	h.logs.Log(ctx, "UPDATE", "payment_gateway_accounts", req.Provider+"/"+req.Environment,
+		`{"provider":"`+req.Provider+`","environment":"`+req.Environment+`","credentials_updated":true}`)
+	accounts, err := h.gateway.ListAccounts(ctx)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	return toProtoGatewayAccounts(accounts), nil
+}
+
+func (h *SettingsHandler) ActivatePaymentGateway(ctx context.Context, req *settingsv1.ActivatePaymentGatewayRequest) (*settingsv1.PaymentGatewayAccountsResponse, error) {
+	if err := h.gateway.ActivateAccount(ctx, req.Provider, req.Environment); err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	h.logs.Log(ctx, "UPDATE", "payment_gateway_accounts", req.Provider+"/"+req.Environment,
+		`{"provider":"`+req.Provider+`","environment":"`+req.Environment+`","active":true}`)
+	accounts, err := h.gateway.ListAccounts(ctx)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	return toProtoGatewayAccounts(accounts), nil
+}
+
+func toProtoGatewayAccounts(accounts []gateway.AccountStatus) *settingsv1.PaymentGatewayAccountsResponse {
+	resp := &settingsv1.PaymentGatewayAccountsResponse{Accounts: make([]*settingsv1.PaymentGatewayAccountStatus, 0, len(accounts))}
+	for _, account := range accounts {
+		resp.Accounts = append(resp.Accounts, &settingsv1.PaymentGatewayAccountStatus{
+			Provider: account.Provider, Environment: account.Environment, Available: account.Available,
+			Configured: account.Configured, Enabled: account.Enabled, Active: account.Active,
+			ServerKeyHint: account.ServerKeyHint, ClientKeyHint: account.ClientKeyHint,
+			SignatureKeyHint: account.SignatureKeyHint,
+		})
+	}
+	return resp
 }
 
 // GetSettings gets the current store's settings

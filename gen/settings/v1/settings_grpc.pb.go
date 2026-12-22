@@ -19,9 +19,12 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	SettingsService_GetSettings_FullMethodName     = "/settings.v1.SettingsService/GetSettings"
-	SettingsService_UpdateSettings_FullMethodName  = "/settings.v1.SettingsService/UpdateSettings"
-	SettingsService_UpdateStoreInfo_FullMethodName = "/settings.v1.SettingsService/UpdateStoreInfo"
+	SettingsService_GetSettings_FullMethodName                = "/settings.v1.SettingsService/GetSettings"
+	SettingsService_UpdateSettings_FullMethodName             = "/settings.v1.SettingsService/UpdateSettings"
+	SettingsService_UpdateStoreInfo_FullMethodName            = "/settings.v1.SettingsService/UpdateStoreInfo"
+	SettingsService_ListPaymentGatewayAccounts_FullMethodName = "/settings.v1.SettingsService/ListPaymentGatewayAccounts"
+	SettingsService_SavePaymentGatewayAccount_FullMethodName  = "/settings.v1.SettingsService/SavePaymentGatewayAccount"
+	SettingsService_ActivatePaymentGateway_FullMethodName     = "/settings.v1.SettingsService/ActivatePaymentGateway"
 )
 
 // SettingsServiceClient is the client API for SettingsService service.
@@ -40,6 +43,12 @@ type SettingsServiceClient interface {
 	// UpdateStoreInfo saves the store's own contact info (address & phone).
 	// The store name is identity and stays read-only here.
 	UpdateStoreInfo(ctx context.Context, in *UpdateStoreInfoRequest, opts ...grpc.CallOption) (*SettingsResponse, error)
+	// ListPaymentGatewayAccounts lists safe configuration state and masked key hints.
+	ListPaymentGatewayAccounts(ctx context.Context, in *GetSettingsRequest, opts ...grpc.CallOption) (*PaymentGatewayAccountsResponse, error)
+	// SavePaymentGatewayAccount encrypts provider credentials at rest.
+	SavePaymentGatewayAccount(ctx context.Context, in *SavePaymentGatewayAccountRequest, opts ...grpc.CallOption) (*PaymentGatewayAccountsResponse, error)
+	// ActivatePaymentGateway selects one configured provider environment for new checkouts.
+	ActivatePaymentGateway(ctx context.Context, in *ActivatePaymentGatewayRequest, opts ...grpc.CallOption) (*PaymentGatewayAccountsResponse, error)
 }
 
 type settingsServiceClient struct {
@@ -80,6 +89,36 @@ func (c *settingsServiceClient) UpdateStoreInfo(ctx context.Context, in *UpdateS
 	return out, nil
 }
 
+func (c *settingsServiceClient) ListPaymentGatewayAccounts(ctx context.Context, in *GetSettingsRequest, opts ...grpc.CallOption) (*PaymentGatewayAccountsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PaymentGatewayAccountsResponse)
+	err := c.cc.Invoke(ctx, SettingsService_ListPaymentGatewayAccounts_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *settingsServiceClient) SavePaymentGatewayAccount(ctx context.Context, in *SavePaymentGatewayAccountRequest, opts ...grpc.CallOption) (*PaymentGatewayAccountsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PaymentGatewayAccountsResponse)
+	err := c.cc.Invoke(ctx, SettingsService_SavePaymentGatewayAccount_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *settingsServiceClient) ActivatePaymentGateway(ctx context.Context, in *ActivatePaymentGatewayRequest, opts ...grpc.CallOption) (*PaymentGatewayAccountsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PaymentGatewayAccountsResponse)
+	err := c.cc.Invoke(ctx, SettingsService_ActivatePaymentGateway_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SettingsServiceServer is the server API for SettingsService service.
 // All implementations must embed UnimplementedSettingsServiceServer
 // for forward compatibility.
@@ -96,6 +135,12 @@ type SettingsServiceServer interface {
 	// UpdateStoreInfo saves the store's own contact info (address & phone).
 	// The store name is identity and stays read-only here.
 	UpdateStoreInfo(context.Context, *UpdateStoreInfoRequest) (*SettingsResponse, error)
+	// ListPaymentGatewayAccounts lists safe configuration state and masked key hints.
+	ListPaymentGatewayAccounts(context.Context, *GetSettingsRequest) (*PaymentGatewayAccountsResponse, error)
+	// SavePaymentGatewayAccount encrypts provider credentials at rest.
+	SavePaymentGatewayAccount(context.Context, *SavePaymentGatewayAccountRequest) (*PaymentGatewayAccountsResponse, error)
+	// ActivatePaymentGateway selects one configured provider environment for new checkouts.
+	ActivatePaymentGateway(context.Context, *ActivatePaymentGatewayRequest) (*PaymentGatewayAccountsResponse, error)
 	mustEmbedUnimplementedSettingsServiceServer()
 }
 
@@ -114,6 +159,15 @@ func (UnimplementedSettingsServiceServer) UpdateSettings(context.Context, *Updat
 }
 func (UnimplementedSettingsServiceServer) UpdateStoreInfo(context.Context, *UpdateStoreInfoRequest) (*SettingsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateStoreInfo not implemented")
+}
+func (UnimplementedSettingsServiceServer) ListPaymentGatewayAccounts(context.Context, *GetSettingsRequest) (*PaymentGatewayAccountsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPaymentGatewayAccounts not implemented")
+}
+func (UnimplementedSettingsServiceServer) SavePaymentGatewayAccount(context.Context, *SavePaymentGatewayAccountRequest) (*PaymentGatewayAccountsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SavePaymentGatewayAccount not implemented")
+}
+func (UnimplementedSettingsServiceServer) ActivatePaymentGateway(context.Context, *ActivatePaymentGatewayRequest) (*PaymentGatewayAccountsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ActivatePaymentGateway not implemented")
 }
 func (UnimplementedSettingsServiceServer) mustEmbedUnimplementedSettingsServiceServer() {}
 func (UnimplementedSettingsServiceServer) testEmbeddedByValue()                         {}
@@ -190,6 +244,60 @@ func _SettingsService_UpdateStoreInfo_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SettingsService_ListPaymentGatewayAccounts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSettingsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SettingsServiceServer).ListPaymentGatewayAccounts(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SettingsService_ListPaymentGatewayAccounts_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SettingsServiceServer).ListPaymentGatewayAccounts(ctx, req.(*GetSettingsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SettingsService_SavePaymentGatewayAccount_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SavePaymentGatewayAccountRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SettingsServiceServer).SavePaymentGatewayAccount(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SettingsService_SavePaymentGatewayAccount_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SettingsServiceServer).SavePaymentGatewayAccount(ctx, req.(*SavePaymentGatewayAccountRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SettingsService_ActivatePaymentGateway_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ActivatePaymentGatewayRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SettingsServiceServer).ActivatePaymentGateway(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SettingsService_ActivatePaymentGateway_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SettingsServiceServer).ActivatePaymentGateway(ctx, req.(*ActivatePaymentGatewayRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // SettingsService_ServiceDesc is the grpc.ServiceDesc for SettingsService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -208,6 +316,18 @@ var SettingsService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateStoreInfo",
 			Handler:    _SettingsService_UpdateStoreInfo_Handler,
+		},
+		{
+			MethodName: "ListPaymentGatewayAccounts",
+			Handler:    _SettingsService_ListPaymentGatewayAccounts_Handler,
+		},
+		{
+			MethodName: "SavePaymentGatewayAccount",
+			Handler:    _SettingsService_SavePaymentGatewayAccount_Handler,
+		},
+		{
+			MethodName: "ActivatePaymentGateway",
+			Handler:    _SettingsService_ActivatePaymentGateway_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
