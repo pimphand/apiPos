@@ -58,9 +58,9 @@ Midtrans notification signatures use the provider's `signature_key`; Midtrans al
 
 ### Redirects and online receipts
 
-- Configure the public frontend origin as `PUBLIC_APP_URL` (for example `https://pos.example.com`). Each Snap transaction receives `callbacks.finish` and `callbacks.error` URLs under `/payment/return/success` and `/payment/return/failure`. POS redirects carry `attempt_id`; public self-order redirects carry `order_token`. The frontend also uses `/payment/return/pending` for Snap's pending callback.
+- Configure the public frontend origin as `PUBLIC_APP_URL` (for example `https://pos.example.com`). A successful POS checkout returns to `/pos/?attempt_id=...`, where the POS confirms the attempt with the backend and removes the query from the address bar. POS errors and public self-order redirects use `/payment/return/*`; the frontend also uses `/payment/return/pending` for Snap's pending callback.
 - Configure Midtrans **Payment Notification URL** as `https://<public-domain>/api/v1/payment-gateways/midtrans/notifications`. It must be publicly reachable over HTTPS; a localhost URL is only suitable for browser redirect development, not provider notifications.
-- The return page checks status through the backend and only shows a paid receipt after server-side confirmation. Public self-order receipts are served at `GET /api/v1/public/orders/{order_token}/receipt`; POS receipts are loaded through the authenticated sale API. The shared receipt view opens the browser print dialog so the customer can print or save a PDF.
+- The POS route and payment return page check status through the backend before showing a paid result. Public self-order receipts are served at `GET /api/v1/public/orders/{order_token}/receipt`; POS receipts are loaded through the authenticated sale API. The shared receipt view opens the browser print dialog so the customer can print or save a PDF.
 
 ### Settings UI
 

@@ -388,12 +388,12 @@ Environment variables:
 2. Sign in as the store admin and open **Settings → Online Payment Gateway**.
 3. Save the Midtrans Merchant ID, Server Key, Client Key, and Signature Secret Key for Sandbox or Production, then activate that environment. The keys are encrypted in PostgreSQL; settings responses show masked hints only.
 4. Set `PUBLIC_APP_URL` to the public frontend origin and restart the app. In the Midtrans Dashboard set **Payment Notification URL** to `https://your-domain.example/api/v1/payment-gateways/midtrans/notifications`. The notification endpoint must be reachable over HTTPS.
-5. Each Snap transaction sends its own **Finish URL** and **Error URL** to `/payment/return/success` and `/payment/return/failure`. For a POS sale the URL carries `attempt_id`; for self-order it carries `order_token`. The return page ignores Midtrans query status and confirms payment from the backend.
+5. Each Snap transaction sends its own **Finish URL** and **Error URL**. A successful POS payment returns to `/pos/` and confirms the attempt with the backend; POS errors and self-order payments use `/payment/return/*`.
 
 With `PUBLIC_APP_URL=https://pos.example.com`, the return URLs are:
 
 ```text
-POS finish:       https://pos.example.com/payment/return/success?attempt_id=<attempt-uuid>
+POS finish:       https://pos.example.com/pos/?attempt_id=<attempt-uuid>
 POS error:        https://pos.example.com/payment/return/failure?attempt_id=<attempt-uuid>
 Self-order finish: https://pos.example.com/payment/return/success?order_token=<order-token>
 Self-order error: https://pos.example.com/payment/return/failure?order_token=<order-token>

@@ -57,8 +57,9 @@ func TestCallbackURLUsesPublicReferenceOnly(t *testing.T) {
 	attempt := &gormdb.PaymentAttempt{ID: attemptID}
 	sale := &gormdb.Sale{OrderToken: &orderToken}
 
-	require.Equal(t, "https://pos.example.com/payment/return/success?attempt_id="+attemptID.String(), service.callbackURL("success", attempt, sale, false))
+	require.Equal(t, "https://pos.example.com/pos/?attempt_id="+attemptID.String(), service.callbackURL("success", attempt, sale, false))
 	require.Equal(t, "https://pos.example.com/payment/return/failure?order_token="+orderToken.String(), service.callbackURL("failure", attempt, sale, true))
+	require.Equal(t, "https://pos.example.com/payment/return/failure?attempt_id="+attemptID.String(), service.callbackURL("failure", attempt, sale, false))
 	service.publicAppURL = ""
 	require.Empty(t, service.callbackURL("success", attempt, sale, false))
 }

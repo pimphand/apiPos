@@ -703,6 +703,9 @@ func (s *Service) callbackURL(result string, attempt *gormdb.PaymentAttempt, sal
 	if s.publicAppURL == "" || attempt == nil || sale == nil {
 		return ""
 	}
+	if !public && result == "success" {
+		return s.publicAppURL + "/pos/?attempt_id=" + url.QueryEscape(attempt.ID.String())
+	}
 	query := url.Values{}
 	if public {
 		if sale.OrderToken == nil {

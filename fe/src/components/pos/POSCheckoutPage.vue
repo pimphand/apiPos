@@ -295,6 +295,26 @@ function completeGatewaySale() {
   void loadSummary();
 }
 
+async function resumeGatewayPayment() {
+  const url = new URL(window.location.href);
+  const attemptID = url.searchParams.get('attempt_id');
+  if (!attemptID) return;
+
+  window.history.replaceState(window.history.state, '', `${url.pathname}${url.hash}`);
+  try {
+    if (!await authStore.restoreSession()) throw new Error(t('paymentReturn.loginRequired'));
+    const checkout = await paymentService.getGatewayCheckoutStatus(attemptID);
+    if (checkout.status === 'PAID') completeGatewaySale();
+    else if (['FAILED', 'EXPIRED', 'CANCELLED'].includes(checkout.status)) {
+      ui.addToast('error', t('admin.pos.midtransFailed'));
+    } else {
+      ui.addToast('warning', t('admin.pos.midtransPending'));
+    }
+  } catch (err) {
+    ui.addToast('error', err instanceof Error ? err.message : apiMessage(err));
+  }
+}
+
 async function startPendingGatewayPayment(pending: NonNullable<typeof pendingGatewaySale.value>) {
   const checkout = await paymentService.createGatewayCheckout({ sale_id: pending.detail.sale.id });
   if (checkout.status === 'PAID') {
@@ -1058,6 +1078,7 @@ function onSelfOrderEvent(ev: RealtimeEvent) {
 const realtimeUnsubs: Array<() => void> = [];
 
 onMounted(() => {
+  void resumeGatewayPayment();
   realtime.connect();
   realtimeUnsubs.push(
     realtime.on(RealtimeEventType.productUpdated, onRealtimeStockEvent),
