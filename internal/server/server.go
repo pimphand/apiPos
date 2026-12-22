@@ -582,6 +582,7 @@ func endpointPermissions() map[string]string {
 		"/sale.v1.SaleService/GetSale":          "sales.read",
 		"/sale.v1.SaleService/GetSaleByInvoice": "sales.read",
 		"/sale.v1.SaleService/ListSales":        "sales.read",
+		"/sale.v1.SaleService/ListActiveSelfOrderSales": "sales.read",
 		"/sale.v1.SaleService/CancelSale":       "sales.cancel",
 		"/sale.v1.SaleService/RefundSale":       "sales.refund",
 

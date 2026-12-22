@@ -244,6 +244,7 @@ export interface Sale {
   cashier_name?: string;
   customer_id: string;
   customer_name?: string;
+  table_no?: string;
   subtotal: number;
   discount: number;
   tax: number;
@@ -262,6 +263,7 @@ export interface SaleItem {
   product_name?: string;
   sku_id?: string;
   sku_code?: string;
+  variant?: string;
   quantity: number;
   unit_price: number;
   discount: number;

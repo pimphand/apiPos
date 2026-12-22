@@ -19,12 +19,13 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	SaleService_CreateSale_FullMethodName       = "/sale.v1.SaleService/CreateSale"
-	SaleService_GetSale_FullMethodName          = "/sale.v1.SaleService/GetSale"
-	SaleService_GetSaleByInvoice_FullMethodName = "/sale.v1.SaleService/GetSaleByInvoice"
-	SaleService_ListSales_FullMethodName        = "/sale.v1.SaleService/ListSales"
-	SaleService_CancelSale_FullMethodName       = "/sale.v1.SaleService/CancelSale"
-	SaleService_RefundSale_FullMethodName       = "/sale.v1.SaleService/RefundSale"
+	SaleService_CreateSale_FullMethodName               = "/sale.v1.SaleService/CreateSale"
+	SaleService_GetSale_FullMethodName                  = "/sale.v1.SaleService/GetSale"
+	SaleService_GetSaleByInvoice_FullMethodName         = "/sale.v1.SaleService/GetSaleByInvoice"
+	SaleService_ListSales_FullMethodName                = "/sale.v1.SaleService/ListSales"
+	SaleService_ListActiveSelfOrderSales_FullMethodName = "/sale.v1.SaleService/ListActiveSelfOrderSales"
+	SaleService_CancelSale_FullMethodName               = "/sale.v1.SaleService/CancelSale"
+	SaleService_RefundSale_FullMethodName               = "/sale.v1.SaleService/RefundSale"
 )
 
 // SaleServiceClient is the client API for SaleService service.
@@ -39,6 +40,8 @@ type SaleServiceClient interface {
 	GetSaleByInvoice(ctx context.Context, in *GetSaleByInvoiceRequest, opts ...grpc.CallOption) (*SaleDetailResponse, error)
 	// ListSales lists sales with filters
 	ListSales(ctx context.Context, in *ListSalesRequest, opts ...grpc.CallOption) (*ListSalesResponse, error)
+	// ListActiveSelfOrderSales lists pending self-orders and today's paid ones.
+	ListActiveSelfOrderSales(ctx context.Context, in *ListActiveSelfOrderSalesRequest, opts ...grpc.CallOption) (*ListActiveSelfOrderSalesResponse, error)
 	// CancelSale cancels a sale
 	CancelSale(ctx context.Context, in *CancelSaleRequest, opts ...grpc.CallOption) (*SaleResponse, error)
 	// RefundSale refunds a sale
@@ -93,6 +96,16 @@ func (c *saleServiceClient) ListSales(ctx context.Context, in *ListSalesRequest,
 	return out, nil
 }
 
+func (c *saleServiceClient) ListActiveSelfOrderSales(ctx context.Context, in *ListActiveSelfOrderSalesRequest, opts ...grpc.CallOption) (*ListActiveSelfOrderSalesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListActiveSelfOrderSalesResponse)
+	err := c.cc.Invoke(ctx, SaleService_ListActiveSelfOrderSales_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *saleServiceClient) CancelSale(ctx context.Context, in *CancelSaleRequest, opts ...grpc.CallOption) (*SaleResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SaleResponse)
@@ -125,6 +138,8 @@ type SaleServiceServer interface {
 	GetSaleByInvoice(context.Context, *GetSaleByInvoiceRequest) (*SaleDetailResponse, error)
 	// ListSales lists sales with filters
 	ListSales(context.Context, *ListSalesRequest) (*ListSalesResponse, error)
+	// ListActiveSelfOrderSales lists pending self-orders and today's paid ones.
+	ListActiveSelfOrderSales(context.Context, *ListActiveSelfOrderSalesRequest) (*ListActiveSelfOrderSalesResponse, error)
 	// CancelSale cancels a sale
 	CancelSale(context.Context, *CancelSaleRequest) (*SaleResponse, error)
 	// RefundSale refunds a sale
@@ -150,6 +165,9 @@ func (UnimplementedSaleServiceServer) GetSaleByInvoice(context.Context, *GetSale
 }
 func (UnimplementedSaleServiceServer) ListSales(context.Context, *ListSalesRequest) (*ListSalesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListSales not implemented")
+}
+func (UnimplementedSaleServiceServer) ListActiveSelfOrderSales(context.Context, *ListActiveSelfOrderSalesRequest) (*ListActiveSelfOrderSalesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListActiveSelfOrderSales not implemented")
 }
 func (UnimplementedSaleServiceServer) CancelSale(context.Context, *CancelSaleRequest) (*SaleResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CancelSale not implemented")
@@ -250,6 +268,24 @@ func _SaleService_ListSales_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SaleService_ListActiveSelfOrderSales_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListActiveSelfOrderSalesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SaleServiceServer).ListActiveSelfOrderSales(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SaleService_ListActiveSelfOrderSales_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SaleServiceServer).ListActiveSelfOrderSales(ctx, req.(*ListActiveSelfOrderSalesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _SaleService_CancelSale_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CancelSaleRequest)
 	if err := dec(in); err != nil {
@@ -308,6 +344,10 @@ var SaleService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListSales",
 			Handler:    _SaleService_ListSales_Handler,
+		},
+		{
+			MethodName: "ListActiveSelfOrderSales",
+			Handler:    _SaleService_ListActiveSelfOrderSales_Handler,
 		},
 		{
 			MethodName: "CancelSale",

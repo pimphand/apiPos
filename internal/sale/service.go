@@ -96,6 +96,12 @@ type ListResult struct {
 	Pagination PaginationResult
 }
 
+// ActiveSelfOrderSalesResult contains the cashier inbox rows and pagination.
+type ActiveSelfOrderSalesResult struct {
+	Sales      []repository.ActiveSelfOrderSale
+	Pagination PaginationResult
+}
+
 // CreateSale creates a new sale with atomic checkout
 func (s *Service) CreateSale(ctx context.Context, req CreateSaleRequest) (*SaleDetail, error) {
 	// Validate inputs
@@ -705,6 +711,48 @@ func (s *Service) ListSales(ctx context.Context, params repository.SaleListParam
 			PerPage:    params.PerPage,
 		},
 	}, nil
+}
+
+// ListActiveSelfOrderSales includes pending self-orders of any age and paid
+// self-orders from today in Jakarta time.
+func (s *Service) ListActiveSelfOrderSales(ctx context.Context, storeID string, page, perPage int32) (*ActiveSelfOrderSalesResult, error) {
+	if !isValidUUID(storeID) {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid store ID", nil)
+	}
+	if page <= 0 {
+		page = 1
+	}
+	if perPage <= 0 {
+		perPage = 20
+	}
+	if perPage > 100 {
+		perPage = 100
+	}
+	paidFrom, paidUntil := jakartaDayBounds(time.Now())
+	sales, totalCount, err := s.repos.Sale.ListActiveSelfOrderSales(
+		ctx, storeID, paidFrom, paidUntil, int((int64(page)-1)*int64(perPage)), int(perPage),
+	)
+	if err != nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to list active self-orders", err)
+	}
+	return &ActiveSelfOrderSalesResult{
+		Sales: sales,
+		Pagination: PaginationResult{
+			TotalCount: totalCount,
+			Page:       page,
+			PerPage:    perPage,
+		},
+	}, nil
+}
+
+func jakartaDayBounds(now time.Time) (time.Time, time.Time) {
+	loc, err := time.LoadLocation("Asia/Jakarta")
+	if err != nil {
+		loc = time.FixedZone("WIB", 7*60*60)
+	}
+	local := now.In(loc)
+	start := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc)
+	return start, start.AddDate(0, 0, 1)
 }
 
 // CancelSale cancels a sale and restores stock. actorID is the acting user

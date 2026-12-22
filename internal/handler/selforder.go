@@ -53,12 +53,19 @@ func (h *SelfOrderHandler) GetPublicOrderReceipt(ctx context.Context, req *selfo
 	if err != nil {
 		return nil, apperror.MapError(err).GRPCStatus().Err()
 	}
+	var receiptHeader, receiptFooter, receiptFooterAlign string
+	if receipt.Settings != nil {
+		receiptHeader = receipt.Settings.ReceiptHeader
+		receiptFooter = receipt.Settings.ReceiptFooter
+		receiptFooterAlign = receipt.Settings.ReceiptFooterAlign
+	}
 	resp := &selforderv1.PublicOrderReceiptResponse{
 		InvoiceNumber: receipt.Sale.InvoiceNumber, StoreName: receipt.Store.Name,
 		StoreAddress: receipt.Store.Address, StorePhone: receipt.Store.Phone,
 		CreatedAt: receipt.Sale.CreatedAt.Format(time.RFC3339), Subtotal: receipt.Sale.Subtotal,
 		Discount: receipt.Sale.Discount, Tax: receipt.Sale.Tax, GrandTotal: receipt.Sale.GrandTotal,
 		PaymentMethod: receipt.Payment.PaymentMethod, PaidAmount: receipt.Payment.Amount,
+		ReceiptHeader: receiptHeader, ReceiptFooter: receiptFooter, ReceiptFooterAlign: receiptFooterAlign,
 	}
 	for _, item := range receipt.Items {
 		sku := ""

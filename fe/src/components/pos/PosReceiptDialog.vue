@@ -8,6 +8,7 @@ import {
 } from '@/components/ui/dialog';
 import PosReceiptPaper, { type ReceiptData } from '@/components/pos/PosReceiptPaper.vue';
 import { formatReceiptDateTime } from '@/lib/utils';
+import { printKitchenTicket } from '@/lib/kitchenTicket';
 import {
   ORDER_CHANNEL_LABELS,
   type StoreSettings,
@@ -110,49 +111,24 @@ function printReceipt() {
   w.document.close();
 }
 
-/** Builds a kitchen-only receipt: items, quantities, variant — no prices. */
-function buildKitchenHtml(): string {
-  const d = props.data;
-  if (!d) return '';
-  const fmt = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
-  const lines: string[] = [];
-  const dash = '<div style="border-top:1px dashed #666;margin:4px 0"></div>\n';
-
-  lines.push(`  <div style="text-align:center;font-weight:bold;text-transform:uppercase;font-size:14px">${esc(t('posReceipt.kitchenTitle'))}</div>\n`);
-  lines.push(dash);
-  if (d.invoice_number) lines.push(`  <div>Invoice: ${esc(d.invoice_number)}</div>\n`);
-  if (d.created_at) lines.push(`  <div>${esc(formatReceiptDateTime(d.created_at))}</div>\n`);
-  if (d.orderChannel) lines.push(`  <div>${esc(t('orderChannel.title'))}: ${esc(ORDER_CHANNEL_LABELS[d.orderChannel])}</div>\n`);
-  lines.push(dash);
-
-  for (const item of d.items) {
-    lines.push(`  <div style="font-weight:bold">${item.quantity}× ${esc(item.name)}</div>\n`);
-    if (item.sku_code) lines.push(`  <div style="color:#555">${esc(item.sku_code)}</div>\n`);
-  }
-
-  if (d.notes) {
-    lines.push(dash);
-    lines.push(`  <div style="font-weight:bold">Notes:</div>\n`);
-    lines.push(`  <div style="white-space:pre-line">${esc(d.notes)}</div>\n`);
-  }
-
-  return `<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>${esc(t('posReceipt.kitchenReceipt'))}</title>
-<style>
-  @page { size: 80mm auto; margin: 4mm; }
-  body { font-family: 'Courier New', Courier, monospace; font-size: 12px; color: #000; width: 72mm; margin: 0 auto; }
-</style></head>
-<body>
-${lines.join('')}
-<script>window.onload = function(){ window.print(); }<\/script>
-</body></html>`;
-}
-
+/** Prints a kitchen-only receipt: items, quantities, variant — no prices. */
 function printKitchen() {
+  const d = props.data;
+  if (!d) return;
   const w = window.open('', '_blank', 'width=400,height=600');
   if (!w) return;
-  w.document.write(buildKitchenHtml());
-  w.document.close();
+  printKitchenTicket(w, {
+    title: t('posReceipt.kitchenTitle'),
+    invoiceLabel: t('posReceipt.invoice'),
+    tableLabel: t('selfOrder.inboxTable'),
+    notesLabel: t('posReceipt.kitchenNotes'),
+    invoiceNumber: d.invoice_number,
+    tableNo: d.table_no,
+    createdAt: d.created_at ? formatReceiptDateTime(d.created_at) : undefined,
+    orderChannel: d.orderChannel ? `${t('orderChannel.title')}: ${ORDER_CHANNEL_LABELS[d.orderChannel]}` : undefined,
+    notes: d.notes,
+    items: d.items.map((item) => ({ name: item.name, quantity: item.quantity, variant: item.sku_code })),
+  });
 }
 </script>
 

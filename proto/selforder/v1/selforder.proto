@@ -191,6 +191,9 @@ message PublicOrderReceiptResponse {
   string payment_method = 11;
   double paid_amount = 12;
   repeated PublicReceiptItem items = 13;
+  string receipt_header = 14;
+  string receipt_footer = 15;
+  string receipt_footer_align = 16;
 }
 
 message PublicReceiptItem {

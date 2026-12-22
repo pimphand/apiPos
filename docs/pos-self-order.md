@@ -47,11 +47,11 @@ Tujuan utama:
 | D5 | **Dua langkah: submit (PENDING) → pay (PAID)** | Pembayaran di kasir harus selesai dalam 5 menit sejak order dibuat. Jika checkout Midtrans dimulai sebelum batas itu, waktu berlaku mengikuti masa checkout gateway. Order yang kedaluwarsa dibatalkan dan stok dikembalikan. |
 | D6 | **`order_source='SELF_ORDER'` & `order_status` terpisah dari status pembayaran** | Laporan/shift bisa membedakan; dapur melacak ORDERED→PREPARING→READY→COMPLETED sementara `status` pembayaran tetap PAID. |
 | D7 | **Reuse `sales.notes` + kitchen print (000016)** | Catatan pelanggan → Nota Dapur; toggle `show_kitchen_print` tetap berlaku. |
-| D8 | **Notifikasi suara POS via event realtime** | `sale.created` memuat `order_source=SELF_ORDER` → POS memutar bunyi + toast/panel (hanya saat `status=PAID`, lihat D12). Tidak ada polling. |
+| D8 | **Notifikasi order baru via event realtime** | `selforder.created` berstatus `PENDING` memicu bunyi + toast POS saat order masuk; `sale.created` tetap dipublish saat lunas untuk alur dapur. |
 | D9 | **Menu publik hanya data aman** | Tanpa cost price, stok detail (cukup flag tersedia), data internal; token meja/store tidak pernah tampil di log/UI. |
 | D10 | **Manajemen meja di halaman admin (per store)** | Admin/manager CRUD meja + cetak QR; hanya meja store-nya sendiri (selalu difilter `store_id`). |
 | D11 | **Sale self-order tanpa kasir → `cashier_id`/`created_by` nullable** | Tidak ada user di meja; `sales.cashier_id` & `inventory_transactions.created_by` dibuat nullable (NULL = aksi pelanggan), mengikuti pola `activity_logs.user_id`. |
-| D12 | **Satu event `sale.created` hanya saat PAID** | Submit (PENDING) tidak memicu event/notifikasi apa pun; order PENDING dapat dibuka dari halaman Penjualan untuk dikonfirmasi kasir; satu event `sale.created` (dengan `status=PAID`) dipublish setelah pembayaran sukses. |
+| D12 | **Event order masuk dan lunas terpisah** | Submit memancarkan `selforder.created` (`PENDING`) untuk notifikasi kasir; pembayaran sukses memancarkan satu `sale.created` (`PAID`) untuk alur POS/dapur. |
 | D13 | **Rate limit per IP pada endpoint publik (interceptor in-process)** | Interceptor gRPC per-IP (sliding window, mis. 10 submit + 60 pay/menit) dipasang hanya pada service `selforder.v1.*`; cukup untuk single-instance MVP, ganti ke store bersama (Redis) bila multi-instance. |
 | D14 | **Self-order tidak tercatat di shift kasir** | Tanpa cashier saat order dibuat → `sales.shift_id` NULL & tanpa baris `shift_items`; pembayaran self-order tidak masuk ringkasan shift, tetapi tetap muncul di laporan sales per store. |
 
@@ -67,6 +67,7 @@ Menu publik dine-in (produk aktif + SKU tersedia; tanpa harga modal)
 Pilih item & varian → nama (opsional) + catatan (opsional) → Submit
         ↓
 POST /api/v1/public/orders            → Sale dibuat PENDING + order_token
+        ↓        Publish selforder.created → notifikasi order masuk di POS
         ↓
 Pilih metode dalam 5 menit: bayar di kasir atau mulai checkout Midtrans
         ├─ Kasir mencatat pembayaran dari Penjualan (POST /api/v1/payments)
@@ -90,9 +91,9 @@ Aturan penting:
   otomatis oleh cleanup setelah batas pembayaran berakhir. Checkout Midtrans
   yang dimulai sebelum batas awal diberi waktu sesuai masa berlaku gateway.
 - Sale self-order berstatus **PENDING** tampil di halaman Penjualan untuk
-  dikonfirmasi kasir; hanya order **PAID** yang memicu notifikasi POS/dapur.
-- **Submit tidak memicu event realtime apa pun** — notifikasi POS & Nota
-  Dapur hanya muncul lewat satu event `sale.created` saat `PAID` (D12).
+  dikonfirmasi kasir; event `selforder.created` langsung memberi tahu kasir.
+- Nota Dapur baru diproses setelah pembayaran sukses melalui event
+  `sale.created` dengan status `PAID` (D12).
 - Semua operasi (menu, submit, pay, status) **hanya** untuk store yang
   ter-resolve dari token meja — klien tidak bisa memilih tenant.
 
@@ -329,33 +330,39 @@ product_sku_id, quantity), `customer_name`, `notes`.
 
 ### 8.2 POS kasir — notifikasi suara
 
-- Di `POSCheckoutPage.vue` (dan/atau komponen baru `SelfOrderIncoming.vue`):
-  - subscribe `sale.created` (pola yang sudah ada) → bila
-    `event.data.order_source === 'SELF_ORDER' && event.data.status === 'PAID'`
-    (submit PENDING tidak memicu apa pun — D12):
+- Di `POSCheckoutPage.vue`:
+  - subscribe `selforder.created` → bila
+    `event.data.order_source === 'SELF_ORDER' && event.data.status === 'PENDING'`:
     - **mainkan bunyi** via Web Audio API (nada pendek berulang, mis. 3 beep;
       file audio kecil di `fe/public/sounds/self-order.mp3` atau synth `AudioContext`);
-    - tampilkan **toast + badge** "Pesanan baru meja T-01 · No. INV-…";
-    - refresh daftar pesanan self order (PENDING sudah tidak ada — hanya PAID).
-  - Pengaturan suara: toggle di Settings (`sound_notifications`) + tombol
-    mute per sesi; hormati interaksi pengguna (AudioContext butuh gesture —
-    mulai setelah user pernah klik di POS).
+    - tampilkan **toast + notifikasi desktop** "Pesanan baru meja T-01 · No. INV-…";
+    - refresh stok produk setelah stok order dikunci.
+  - tombol **Pesanan Self-Order** membuka sheet dengan kolom meja, nama,
+    jumlah unit, status pembayaran, dan cetak.
+  - Daftar menampilkan semua PENDING tanpa batas tanggal, serta PAID yang
+    memiliki pembayaran hari ini menurut zona waktu Asia/Jakarta. CANCELLED
+    dan REFUNDED tidak ditampilkan.
+  - Nota dapur hanya bisa dicetak untuk PAID dan saat `show_kitchen_print`
+    aktif; isinya meja, item, jumlah/varian, dan catatan tanpa harga.
+  - Bunyi selalu aktif setelah gesture pertama membuka AudioContext; tidak ada
+    tombol mute.
+  - `sale.created` tetap dipakai untuk menyegarkan daftar saat pembayaran
+    selesai.
 - Backend harus mengirim `order_source` + `status` di `data` event realtime —
   cukup tambah key saat publish (field `Data` sudah `any`, tidak perlu
   perpanjangan struct).
 
 ### 8.3 Dapur & status
 
-- Nota Dapur: reuse `buildKitchenHtml()` di `PosReceiptDialog.vue` — tercetak
-  otomatis/button untuk sale `SELF_ORDER` PAID; `notes` pelanggan ikut tercetak.
+- Nota Dapur memakai renderer yang sama dari POS receipt dan inbox self-order.
+  Tombol cetak tersedia untuk sale PAID; `notes` pelanggan ikut tercetak.
 - Ubah `order_status` dari POS/dapur (permission `sales.update`): daftar
   ORDERED/PREPARING/READY/COMPLETED.
 
 ### 8.4 Lokalisasi (EN & ID)
 
-Grup `selfOrder` + `tables` di `fe/src/i18n/en.ts` dan `id.ts` (pola sama):
-`scanPrompt`, `tableLabel`, `payNow`, `paymentSuccess`, `queueNumber`,
-`orderStatus`, `newSelfOrder`, `soundNotification`, dst.
+Grup `selfOrder` + `tables` di `fe/src/i18n/en.ts` dan `id.ts` berisi label
+menu, pembayaran, notifikasi, inbox pesanan, dan cetak nota.
 
 ## 9. Pengujian
 
@@ -369,8 +376,8 @@ Grup `selfOrder` + `tables` di `fe/src/i18n/en.ts` dan `id.ts` (pola sama):
   resolusi server-side mengabaikan input klien.
 - Atomicity: kegagalan di tengah submit → sale/items/stok/inventory rollback.
 - Menu publik tidak membocorkan `cost_price`/stok detail/`qr_token`.
-- Event `sale.created` hanya ter-publish saat `PAID` (submit PENDING tidak
-  memicu notifikasi) dan `data` memuat `status` + `order_source`.
+- `selforder.created` ter-publish saat submit berstatus `PENDING`; `sale.created`
+  tetap hanya ter-publish saat `PAID`. Keduanya memuat `order_source` + status.
 - Rate limit per IP: submit ke-11 dalam satu menit ditolak
   `RESOURCE_EXHAUSTED`.
 
@@ -403,8 +410,8 @@ Grup `selfOrder` + `tables` di `fe/src/i18n/en.ts` dan `id.ts` (pola sama):
       `middleware/auth.go`) + interceptor rate limit per IP.
 - [ ] CRUD meja per store + rotasi token + cetak QR; permission `tables.*`.
 - [ ] Halaman `/o/:tableToken` (menu + bayar + status) EN/ID.
-- [ ] POS: notifikasi suara + toast + daftar saat `sale.created` dengan
-      `order_source=SELF_ORDER` **dan** `status=PAID`.
+- [ ] POS: notifikasi suara + toast saat `selforder.created` dengan
+      `order_source=SELF_ORDER` **dan** `status=PENDING`.
 - [ ] Nota Dapur untuk self order PAID.
 - [ ] `go build ./...`, `go test ./...`, `vue-tsc`, `npm run build` lolos.
 - [ ] Dokumen diperbarui bila keputusan berubah (lihat §12).
@@ -443,4 +450,4 @@ Grup `selfOrder` + `tables` di `fe/src/i18n/en.ts` dan `id.ts` (pola sama):
 - `qr_token` meja **tidak pernah** dikirim ke klien selain sebagai bagian dari
   URL QR; semua respons API publik/JSON mengecualikannya (`json:"-"`).
 - Notifikasi suara wajib hormati autoplay policy browser (AudioContext
-  di-resume setelah gesture pertama di POS) dan bisa dimatikan dari Settings.
+  di-resume setelah gesture pertama di POS); tombol mute tidak ditampilkan.

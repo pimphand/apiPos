@@ -22,7 +22,7 @@ const busy = ref(false);
 const message = ref('');
 const checkout = ref<CheckoutResult | null>(null);
 const receipt = ref<ReceiptData | null>(null);
-const settings = ref<StoreSettings | null>(null);
+const settings = ref<Partial<StoreSettings> | null>(null);
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 
 const params = new URLSearchParams(window.location.search);
@@ -60,6 +60,11 @@ async function loadPOSReceipt(result: GatewayCheckout) {
 
 async function loadPublicReceipt() {
   const onlineReceipt = await selfOrderService.getPublicOrderReceipt(orderToken);
+  settings.value = {
+    receipt_header: onlineReceipt.receipt_header,
+    receipt_footer: onlineReceipt.receipt_footer,
+    receipt_footer_align: onlineReceipt.receipt_footer_align,
+  };
   receipt.value = {
     store_name: onlineReceipt.store_name,
     store_address: onlineReceipt.store_address,

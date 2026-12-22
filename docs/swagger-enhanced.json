@@ -2693,6 +2693,24 @@
         }
       }
     },
+    "/api/v1/sales/self-orders/active": {
+      "get": {
+        "tags": ["Sales"],
+        "summary": "List Active Self-Orders",
+        "description": "List pending self-orders from any date and paid self-orders from the current day in Jakarta time. The store is resolved from the authenticated user.",
+        "operationId": "sale_list_active_self_orders",
+        "security": [{"BearerAuth": []}],
+        "parameters": [
+          {"name": "page", "in": "query", "type": "integer", "default": 1},
+          {"name": "per_page", "in": "query", "type": "integer", "default": 20, "maximum": 100}
+        ],
+        "responses": {
+          "200": {"description": "Active self-orders", "schema": {"$ref": "#/definitions/ListActiveSelfOrderSalesResponse"}},
+          "401": {"$ref": "#/definitions/ErrorResponse"},
+          "403": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      }
+    },
     "/api/v1/sales/{id}": {
       "get": {
         "tags": [
@@ -6411,6 +6429,12 @@
         "customer_name": {
           "type": "string"
         },
+        "table_no": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
         "subtotal": {
           "type": "number"
         },
@@ -6454,6 +6478,15 @@
           "type": "string"
         },
         "product_name": {
+          "type": "string"
+        },
+        "sku_id": {
+          "type": "string"
+        },
+        "sku_code": {
+          "type": "string"
+        },
+        "variant": {
           "type": "string"
         },
         "quantity": {
@@ -6517,6 +6550,27 @@
         "per_page": {
           "type": "integer"
         }
+      }
+    },
+    "ActiveSelfOrderSale": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string"},
+        "invoice_number": {"type": "string"},
+        "table_no": {"type": "string"},
+        "customer_name": {"type": "string"},
+        "total_quantity": {"type": "integer", "format": "int64"},
+        "status": {"type": "string", "description": "PENDING or PAID"},
+        "created_at": {"type": "string", "format": "date-time"}
+      }
+    },
+    "ListActiveSelfOrderSalesResponse": {
+      "type": "object",
+      "properties": {
+        "sales": {"type": "array", "items": {"$ref": "#/definitions/ActiveSelfOrderSale"}},
+        "total_count": {"type": "integer", "format": "int64"},
+        "page": {"type": "integer", "format": "int32"},
+        "per_page": {"type": "integer", "format": "int32"}
       }
     },
     "CancelSaleRequest": {

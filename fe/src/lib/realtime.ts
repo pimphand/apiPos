@@ -31,6 +31,7 @@ export const RealtimeEventType = {
   productSKUDeleted: 'productsku.deleted',
   inventoryAdjusted: 'inventory.adjusted',
   saleCreated: 'sale.created',
+  selfOrderCreated: 'selforder.created',
   saleCancelled: 'sale.cancelled',
   saleRefunded: 'sale.refunded',
 } as const;

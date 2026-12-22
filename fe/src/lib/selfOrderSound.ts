@@ -8,20 +8,6 @@
 
 let audioCtx: AudioContext | null = null;
 let unlocked = false;
-const STORAGE_KEY = 'pos.self_order_sound.enabled.v1';
-
-/** Whether sound notifications are enabled (persisted per browser). */
-export function isSelfOrderSoundEnabled(): boolean {
-  if (typeof window === 'undefined') return false;
-  return localStorage.getItem(STORAGE_KEY) !== '0';
-}
-
-/** Toggle sound notifications; returns the new state. */
-export function setSelfOrderSoundEnabled(enabled: boolean): boolean {
-  if (typeof window === 'undefined') return false;
-  localStorage.setItem(STORAGE_KEY, enabled ? '1' : '0');
-  return enabled;
-}
 
 /** Call from a user-gesture handler (click/keydown) to unlock audio. */
 export function unlockSelfOrderAudio(): void {
@@ -60,11 +46,11 @@ function beep(ctx: AudioContext, freq: number, start: number, duration: number):
 }
 
 /**
- * Play a short 3-beep alert (like a kitchen bell). No-op when disabled or
- * when audio is not unlocked yet.
+ * Play a short 3-beep alert (like a kitchen bell). No-op when audio is not
+ * unlocked yet.
  */
 export function playSelfOrderSound(): void {
-  if (!isSelfOrderSoundEnabled() || !unlocked) return;
+  if (!unlocked) return;
   const ctx = ensureCtx();
   if (!ctx || ctx.state !== 'running') return;
   // Ascending triple beep: E5 → G5 → A5.

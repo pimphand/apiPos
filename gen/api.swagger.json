@@ -4540,6 +4540,45 @@
         ]
       }
     },
+    "/api/v1/sales/self-orders/active": {
+      "get": {
+        "summary": "ListActiveSelfOrderSales lists pending self-orders and today's paid ones.",
+        "operationId": "SaleService_ListActiveSelfOrderSales",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListActiveSelfOrderSalesResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "perPage",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "SaleService"
+        ]
+      }
+    },
     "/api/v1/sales/{id}": {
       "get": {
         "summary": "GetSale gets a sale by ID with items",
@@ -6420,6 +6459,9 @@
         },
         "notes": {
           "type": "string"
+        },
+        "tableNo": {
+          "type": "string"
         }
       }
     },
@@ -6484,6 +6526,33 @@
         },
         "isActive": {
           "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ActiveSelfOrderSale": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "invoiceNumber": {
+          "type": "string"
+        },
+        "tableNo": {
+          "type": "string"
+        },
+        "customerName": {
+          "type": "string"
+        },
+        "totalQuantity": {
+          "type": "string",
+          "format": "int64"
+        },
+        "status": {
+          "type": "string"
         },
         "createdAt": {
           "type": "string"
@@ -7664,6 +7733,30 @@
         }
       }
     },
+    "v1ListActiveSelfOrderSalesResponse": {
+      "type": "object",
+      "properties": {
+        "sales": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ActiveSelfOrderSale"
+          }
+        },
+        "totalCount": {
+          "type": "string",
+          "format": "int64"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "perPage": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
     "v1ListActivityLogsResponse": {
       "type": "object",
       "properties": {
@@ -8704,6 +8797,15 @@
             "type": "object",
             "$ref": "#/definitions/v1PublicReceiptItem"
           }
+        },
+        "receiptHeader": {
+          "type": "string"
+        },
+        "receiptFooter": {
+          "type": "string"
+        },
+        "receiptFooterAlign": {
+          "type": "string"
         }
       }
     },
@@ -9055,6 +9157,9 @@
           "format": "double"
         },
         "createdAt": {
+          "type": "string"
+        },
+        "variant": {
           "type": "string"
         }
       }

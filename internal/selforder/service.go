@@ -16,6 +16,7 @@ import (
 
 	"apiPos/internal/apperror"
 	gormdb "apiPos/internal/database/gorm"
+	"apiPos/internal/realtime"
 	"apiPos/internal/repository"
 )
 
@@ -188,7 +189,7 @@ func (s *Service) GetPublicMenu(ctx context.Context, tableToken string) (*TableI
 }
 
 // CreatePublicOrder validates the cart and creates a PENDING self-order sale,
-// locking stock in one DB transaction. No realtime event is published here.
+// locking stock in one DB transaction.
 func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, items []OrderItem, customerName, notes string) (*gormdb.Sale, error) {
 	info, err := s.ResolveTable(ctx, tableToken)
 	if err != nil {
@@ -372,6 +373,18 @@ func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, item
 	if err != nil {
 		return nil, err
 	}
+	realtime.Publish(realtime.Event{
+		Event: realtime.EventSelfOrderCreated, Resource: "sales", ResourceID: saved.ID.String(), StoreID: saved.StoreID.String(),
+		Data: map[string]any{
+			"invoice_number": saved.InvoiceNumber,
+			"order_source":   saved.OrderSource,
+			"status":         saved.Status,
+			"table_no":       saved.TableNo,
+		},
+	})
+	realtime.Publish(realtime.Event{
+		Event: realtime.EventInventoryAdjusted, Resource: "sales", ResourceID: saved.ID.String(), StoreID: saved.StoreID.String(),
+	})
 	return saved, nil
 }
 
@@ -441,10 +454,11 @@ func (s *Service) GetOrderStatus(ctx context.Context, orderToken string) (*gormd
 }
 
 type PublicReceipt struct {
-	Sale    gormdb.Sale
-	Store   gormdb.Store
-	Items   []gormdb.SaleItem
-	Payment gormdb.Payment
+	Sale     gormdb.Sale
+	Store    gormdb.Store
+	Settings *gormdb.StoreSetting
+	Items    []gormdb.SaleItem
+	Payment  gormdb.Payment
 }
 
 func (s *Service) GetPublicOrderReceipt(ctx context.Context, orderToken string) (*PublicReceipt, error) {
@@ -460,6 +474,11 @@ func (s *Service) GetPublicOrderReceipt(ctx context.Context, orderToken string) 
 	}
 	var receipt PublicReceipt
 	receipt.Sale = *sale
+	settings, settingsErr := s.repos.Settings.GetByStoreID(ctx, sale.StoreID.String())
+	if settingsErr != nil && !errors.Is(settingsErr, gorm.ErrRecordNotFound) {
+		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to load receipt settings", settingsErr)
+	}
+	receipt.Settings = settings
 	if err := s.repos.DB().WithContext(ctx).Where("id = ?", sale.StoreID).First(&receipt.Store).Error; err != nil {
 		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to load receipt store", err)
 	}

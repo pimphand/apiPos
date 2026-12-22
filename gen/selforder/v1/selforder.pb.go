@@ -1043,22 +1043,25 @@ func (x *GetPublicOrderReceiptRequest) GetOrderToken() string {
 }
 
 type PublicOrderReceiptResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	InvoiceNumber string                 `protobuf:"bytes,1,opt,name=invoice_number,json=invoiceNumber,proto3" json:"invoice_number,omitempty"`
-	StoreName     string                 `protobuf:"bytes,2,opt,name=store_name,json=storeName,proto3" json:"store_name,omitempty"`
-	StoreAddress  string                 `protobuf:"bytes,3,opt,name=store_address,json=storeAddress,proto3" json:"store_address,omitempty"`
-	StorePhone    string                 `protobuf:"bytes,4,opt,name=store_phone,json=storePhone,proto3" json:"store_phone,omitempty"`
-	CustomerName  string                 `protobuf:"bytes,5,opt,name=customer_name,json=customerName,proto3" json:"customer_name,omitempty"`
-	CreatedAt     string                 `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	Subtotal      float64                `protobuf:"fixed64,7,opt,name=subtotal,proto3" json:"subtotal,omitempty"`
-	Discount      float64                `protobuf:"fixed64,8,opt,name=discount,proto3" json:"discount,omitempty"`
-	Tax           float64                `protobuf:"fixed64,9,opt,name=tax,proto3" json:"tax,omitempty"`
-	GrandTotal    float64                `protobuf:"fixed64,10,opt,name=grand_total,json=grandTotal,proto3" json:"grand_total,omitempty"`
-	PaymentMethod string                 `protobuf:"bytes,11,opt,name=payment_method,json=paymentMethod,proto3" json:"payment_method,omitempty"`
-	PaidAmount    float64                `protobuf:"fixed64,12,opt,name=paid_amount,json=paidAmount,proto3" json:"paid_amount,omitempty"`
-	Items         []*PublicReceiptItem   `protobuf:"bytes,13,rep,name=items,proto3" json:"items,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	InvoiceNumber      string                 `protobuf:"bytes,1,opt,name=invoice_number,json=invoiceNumber,proto3" json:"invoice_number,omitempty"`
+	StoreName          string                 `protobuf:"bytes,2,opt,name=store_name,json=storeName,proto3" json:"store_name,omitempty"`
+	StoreAddress       string                 `protobuf:"bytes,3,opt,name=store_address,json=storeAddress,proto3" json:"store_address,omitempty"`
+	StorePhone         string                 `protobuf:"bytes,4,opt,name=store_phone,json=storePhone,proto3" json:"store_phone,omitempty"`
+	CustomerName       string                 `protobuf:"bytes,5,opt,name=customer_name,json=customerName,proto3" json:"customer_name,omitempty"`
+	CreatedAt          string                 `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Subtotal           float64                `protobuf:"fixed64,7,opt,name=subtotal,proto3" json:"subtotal,omitempty"`
+	Discount           float64                `protobuf:"fixed64,8,opt,name=discount,proto3" json:"discount,omitempty"`
+	Tax                float64                `protobuf:"fixed64,9,opt,name=tax,proto3" json:"tax,omitempty"`
+	GrandTotal         float64                `protobuf:"fixed64,10,opt,name=grand_total,json=grandTotal,proto3" json:"grand_total,omitempty"`
+	PaymentMethod      string                 `protobuf:"bytes,11,opt,name=payment_method,json=paymentMethod,proto3" json:"payment_method,omitempty"`
+	PaidAmount         float64                `protobuf:"fixed64,12,opt,name=paid_amount,json=paidAmount,proto3" json:"paid_amount,omitempty"`
+	Items              []*PublicReceiptItem   `protobuf:"bytes,13,rep,name=items,proto3" json:"items,omitempty"`
+	ReceiptHeader      string                 `protobuf:"bytes,14,opt,name=receipt_header,json=receiptHeader,proto3" json:"receipt_header,omitempty"`
+	ReceiptFooter      string                 `protobuf:"bytes,15,opt,name=receipt_footer,json=receiptFooter,proto3" json:"receipt_footer,omitempty"`
+	ReceiptFooterAlign string                 `protobuf:"bytes,16,opt,name=receipt_footer_align,json=receiptFooterAlign,proto3" json:"receipt_footer_align,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *PublicOrderReceiptResponse) Reset() {
@@ -1180,6 +1183,27 @@ func (x *PublicOrderReceiptResponse) GetItems() []*PublicReceiptItem {
 		return x.Items
 	}
 	return nil
+}
+
+func (x *PublicOrderReceiptResponse) GetReceiptHeader() string {
+	if x != nil {
+		return x.ReceiptHeader
+	}
+	return ""
+}
+
+func (x *PublicOrderReceiptResponse) GetReceiptFooter() string {
+	if x != nil {
+		return x.ReceiptFooter
+	}
+	return ""
+}
+
+func (x *PublicOrderReceiptResponse) GetReceiptFooterAlign() string {
+	if x != nil {
+		return x.ReceiptFooterAlign
+	}
+	return ""
 }
 
 type PublicReceiptItem struct {
@@ -1526,7 +1550,7 @@ const file_selforder_v1_selforder_proto_rawDesc = "" +
 	"\"?\n" +
 	"\x1cGetPublicOrderReceiptRequest\x12\x1f\n" +
 	"\vorder_token\x18\x01 \x01(\tR\n" +
-	"orderToken\"\xd6\x03\n" +
+	"orderToken\"\xd6\x04\n" +
 	"\x1aPublicOrderReceiptResponse\x12%\n" +
 	"\x0einvoice_number\x18\x01 \x01(\tR\rinvoiceNumber\x12\x1d\n" +
 	"\n" +
@@ -1546,7 +1570,10 @@ const file_selforder_v1_selforder_proto_rawDesc = "" +
 	"\x0epayment_method\x18\v \x01(\tR\rpaymentMethod\x12\x1f\n" +
 	"\vpaid_amount\x18\f \x01(\x01R\n" +
 	"paidAmount\x125\n" +
-	"\x05items\x18\r \x03(\v2\x1f.selforder.v1.PublicReceiptItemR\x05items\"\xc4\x01\n" +
+	"\x05items\x18\r \x03(\v2\x1f.selforder.v1.PublicReceiptItemR\x05items\x12%\n" +
+	"\x0ereceipt_header\x18\x0e \x01(\tR\rreceiptHeader\x12%\n" +
+	"\x0ereceipt_footer\x18\x0f \x01(\tR\rreceiptFooter\x120\n" +
+	"\x14receipt_footer_align\x18\x10 \x01(\tR\x12receiptFooterAlign\"\xc4\x01\n" +
 	"\x11PublicReceiptItem\x12!\n" +
 	"\fproduct_name\x18\x01 \x01(\tR\vproductName\x12\x19\n" +
 	"\bsku_code\x18\x02 \x01(\tR\askuCode\x12\x1a\n" +

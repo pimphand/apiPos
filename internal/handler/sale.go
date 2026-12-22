@@ -148,6 +148,37 @@ func (h *SaleHandler) ListSales(ctx context.Context, req *salev1.ListSalesReques
 	}, nil
 }
 
+// ListActiveSelfOrderSales lists pending self-orders and today's paid orders.
+func (h *SaleHandler) ListActiveSelfOrderSales(ctx context.Context, req *salev1.ListActiveSelfOrderSalesRequest) (*salev1.ListActiveSelfOrderSalesResponse, error) {
+	storeID, err := scopeStore(ctx, "")
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	result, err := h.service.ListActiveSelfOrderSales(ctx, storeID, req.Page, req.PerPage)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+
+	sales := make([]*salev1.ActiveSelfOrderSale, 0, len(result.Sales))
+	for _, item := range result.Sales {
+		sales = append(sales, &salev1.ActiveSelfOrderSale{
+			Id:            item.ID,
+			InvoiceNumber: item.InvoiceNumber,
+			TableNo:       item.TableNo,
+			CustomerName:  item.CustomerName,
+			TotalQuantity: item.TotalQuantity,
+			Status:        item.Status,
+			CreatedAt:     item.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+		})
+	}
+	return &salev1.ListActiveSelfOrderSalesResponse{
+		Sales:      sales,
+		TotalCount: result.Pagination.TotalCount,
+		Page:       result.Pagination.Page,
+		PerPage:    result.Pagination.PerPage,
+	}, nil
+}
+
 // CancelSale cancels a sale
 func (h *SaleHandler) CancelSale(ctx context.Context, req *salev1.CancelSaleRequest) (*salev1.SaleResponse, error) {
 	userID := getUserIDFromContext(ctx)
@@ -211,6 +242,7 @@ func toProtoSale(s *gormdb.Sale, repos *repository.Repositories) *salev1.Sale {
 		CashierId:     s.CashierID.String(),
 		CustomerId:    customerIDStr(s.CustomerID),
 		Notes:         strPtrVal(s.Notes),
+		TableNo:       s.TableNo,
 		Subtotal:      s.Subtotal,
 		Discount:      s.Discount,
 		Tax:           s.Tax,
@@ -270,6 +302,7 @@ func toProtoSaleDetail(detail *sale.SaleDetail, repos *repository.Repositories) 
 			Id:        item.ID.String(),
 			SaleId:    item.SaleID.String(),
 			ProductId: item.ProductID.String(),
+			SkuId:     uuidPtrString(item.ProductSKUID),
 			Quantity:  item.Quantity,
 			UnitPrice: item.UnitPrice,
 			Discount:  item.Discount,
@@ -280,8 +313,15 @@ func toProtoSaleDetail(detail *sale.SaleDetail, repos *repository.Repositories) 
 		// Load product name
 		if repos != nil {
 			var product gormdb.Product
-			if err := repos.DB().Where("id = ?", item.ProductID).First(&product).Error; err == nil {
+			if err := repos.DB().Where("id = ? AND store_id = ?", item.ProductID, item.StoreID).First(&product).Error; err == nil {
 				protoItem.ProductName = product.Name
+			}
+			if item.ProductSKUID != nil {
+				var sku gormdb.ProductSKU
+				if err := repos.DB().Where("id = ? AND store_id = ?", *item.ProductSKUID, item.StoreID).First(&sku).Error; err == nil {
+					protoItem.SkuCode = sku.SKU
+					protoItem.Variant = sku.Variant
+				}
 			}
 		}
 
@@ -307,6 +347,13 @@ func toProtoSaleDetail(detail *sale.SaleDetail, repos *repository.Repositories) 
 		AmountPaid: detail.AmountPaid,
 		Change:     detail.Change,
 	}
+}
+
+func uuidPtrString(id *uuid.UUID) string {
+	if id == nil || *id == uuid.Nil {
+		return ""
+	}
+	return id.String()
 }
 
 // strPtrVal dereferences a *string, returning "" for nil.

@@ -37,6 +37,7 @@ const (
 	EventProductSKUDeleted = "productsku.deleted"
 	EventInventoryAdjusted = "inventory.adjusted"
 	EventSaleCreated       = "sale.created"
+	EventSelfOrderCreated  = "selforder.created"
 	EventSaleCancelled     = "sale.cancelled"
 	EventSaleRefunded      = "sale.refunded"
 )

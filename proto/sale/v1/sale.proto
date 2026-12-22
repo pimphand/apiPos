@@ -36,6 +36,13 @@ service SaleService {
     };
   }
 
+  // ListActiveSelfOrderSales lists pending self-orders and today's paid ones.
+  rpc ListActiveSelfOrderSales(ListActiveSelfOrderSalesRequest) returns (ListActiveSelfOrderSalesResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/sales/self-orders/active"
+    };
+  }
+
   // CancelSale cancels a sale
   rpc CancelSale(CancelSaleRequest) returns (SaleResponse) {
     option (google.api.http) = {
@@ -105,6 +112,28 @@ message ListSalesResponse {
   int32 per_page = 4;
 }
 
+message ListActiveSelfOrderSalesRequest {
+  int32 page = 1;
+  int32 per_page = 2;
+}
+
+message ActiveSelfOrderSale {
+  string id = 1;
+  string invoice_number = 2;
+  string table_no = 3;
+  string customer_name = 4;
+  int64 total_quantity = 5;
+  string status = 6;
+  string created_at = 7;
+}
+
+message ListActiveSelfOrderSalesResponse {
+  repeated ActiveSelfOrderSale sales = 1;
+  int64 total_count = 2;
+  int32 page = 3;
+  int32 per_page = 4;
+}
+
 message CancelSaleRequest {
   string id = 1;
   string reason = 2;
@@ -145,6 +174,7 @@ message Sale {
   string created_at = 15;
   string updated_at = 16;
   string notes = 17;
+  string table_no = 18;
 }
 
 message SaleItem {
@@ -159,6 +189,7 @@ message SaleItem {
   double discount = 9;
   double subtotal = 10;
   string created_at = 11;
+  string variant = 13;
 }
 
 message Payment {

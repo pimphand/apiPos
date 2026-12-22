@@ -33,11 +33,13 @@ function normalizeSale(raw: Record<string, unknown>): Sale {
     cashier_name: optStr(raw.cashier_name, raw.cashierName),
     customer_id: str(raw.customer_id ?? raw.customerId),
     customer_name: optStr(raw.customer_name, raw.customerName),
+    table_no: optStr(raw.table_no, raw.tableNo),
     subtotal: num(raw.subtotal),
     discount: num(raw.discount),
     tax: num(raw.tax),
     grand_total: num(raw.grand_total ?? raw.grandTotal),
     status: (str(raw.status) || 'PENDING') as Sale['status'],
+    notes: optStr(raw.notes, raw.notes),
     item_count:
       raw.item_count !== undefined ? num(raw.item_count) : raw.itemCount !== undefined ? num(raw.itemCount) : undefined,
     created_at: str(raw.created_at ?? raw.createdAt),
@@ -53,6 +55,7 @@ function normalizeItem(raw: Record<string, unknown>): SaleItem {
     product_name: optStr(raw.product_name, raw.productName),
     sku_id: optStr(raw.sku_id, raw.skuId),
     sku_code: optStr(raw.sku_code, raw.skuCode),
+    variant: optStr(raw.variant, raw.variant),
     quantity: num(raw.quantity),
     unit_price: num(raw.unit_price ?? raw.unitPrice),
     discount: num(raw.discount),
@@ -99,6 +102,28 @@ function normalizeList(data: Record<string, unknown>): ListSalesResponse {
   };
 }
 
+export interface ActiveSelfOrderSale {
+  id: string;
+  invoice_number: string;
+  table_no: string;
+  customer_name: string;
+  total_quantity: number;
+  status: 'PENDING' | 'PAID';
+  created_at: string;
+}
+
+function normalizeActiveSelfOrder(raw: Record<string, unknown>): ActiveSelfOrderSale {
+  return {
+    id: str(raw.id),
+    invoice_number: str(raw.invoice_number ?? raw.invoiceNumber),
+    table_no: str(raw.table_no ?? raw.tableNo),
+    customer_name: str(raw.customer_name ?? raw.customerName),
+    total_quantity: num(raw.total_quantity ?? raw.totalQuantity),
+    status: (str(raw.status) || 'PENDING') as ActiveSelfOrderSale['status'],
+    created_at: str(raw.created_at ?? raw.createdAt),
+  };
+}
+
 export const saleService = {
   async create(data: CreateSaleRequest): Promise<SaleDetailResponse> {
     const response = await http.post<Record<string, unknown>>('/v1/sales', data);
@@ -131,6 +156,19 @@ export const saleService = {
     return normalizeList(response.data);
   },
 
+  async listActiveSelfOrders(params: { page?: number; per_page?: number }): Promise<ListActiveSelfOrdersResponse> {
+    const response = await http.get<Record<string, unknown>>('/v1/sales/self-orders/active', { params });
+    const data = response.data;
+    return {
+      sales: Array.isArray(data.sales)
+        ? (data.sales as Record<string, unknown>[]).map(normalizeActiveSelfOrder)
+        : [],
+      total_count: num(data.total_count ?? data.totalCount),
+      page: num(data.page),
+      per_page: num(data.per_page ?? data.perPage),
+    };
+  },
+
   async cancel(id: string, reason?: string): Promise<Sale> {
     const response = await http.post<Record<string, unknown>>(`/v1/sales/${id}/cancel`, { reason });
     const data = response.data as Record<string, unknown>;
@@ -143,3 +181,10 @@ export const saleService = {
     return normalizeSale((data.sale ?? data) as Record<string, unknown>);
   },
 };
+
+export interface ListActiveSelfOrdersResponse {
+  sales: ActiveSelfOrderSale[];
+  total_count: number;
+  page: number;
+  per_page: number;
+}

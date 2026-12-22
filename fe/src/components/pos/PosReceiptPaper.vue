@@ -22,6 +22,7 @@ export interface ReceiptData {
   store_address?: string;
   store_phone?: string;
   invoice_number?: string;
+  table_no?: string;
   created_at?: string;
   cashier_name?: string;
   customer_name?: string;
@@ -39,25 +40,25 @@ export interface ReceiptData {
 }
 
 const props = withDefaults(defineProps<{
-  settings?: StoreSettings | null;
+  settings?: Partial<StoreSettings> | null;
   data: ReceiptData;
 }>(), { settings: null });
 
 const t = useLocaleStore().t;
 
-const s = () =>
-  props.settings ?? {
-    show_store_name: true,
-    show_store_contact: true,
-    show_cashier: true,
-    show_customer: true,
-    show_item_sku: false,
-    show_item_barcode: false,
-    show_discount: true,
-    show_tax: true,
-    show_payment: true,
-    show_change: true,
-  } as Partial<StoreSettings>;
+const s = () => ({
+  show_store_name: true,
+  show_store_contact: true,
+  show_cashier: true,
+  show_customer: true,
+  show_item_sku: false,
+  show_item_barcode: false,
+  show_discount: true,
+  show_tax: true,
+  show_payment: true,
+  show_change: true,
+  ...props.settings,
+});
 
 /** Footer text alignment: 'left' | 'center' | 'right'. */
 const footerAlign = computed(() => {

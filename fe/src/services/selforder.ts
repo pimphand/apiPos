@@ -156,6 +156,9 @@ export const selfOrderService = {
       store_name: str(raw.store_name ?? raw.storeName),
       store_address: str(raw.store_address ?? raw.storeAddress),
       store_phone: str(raw.store_phone ?? raw.storePhone),
+      receipt_header: str(raw.receipt_header ?? raw.receiptHeader),
+      receipt_footer: str(raw.receipt_footer ?? raw.receiptFooter),
+      receipt_footer_align: str(raw.receipt_footer_align ?? raw.receiptFooterAlign),
       customer_name: str(raw.customer_name ?? raw.customerName),
       created_at: str(raw.created_at ?? raw.createdAt),
       subtotal: num(raw.subtotal),
@@ -193,6 +196,9 @@ export interface PublicOrderReceipt {
   store_name: string;
   store_address: string;
   store_phone: string;
+  receipt_header: string;
+  receipt_footer: string;
+  receipt_footer_align: string;
   customer_name: string;
   created_at: string;
   subtotal: number;

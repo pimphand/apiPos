@@ -502,6 +502,7 @@ func (s *Service) finalize(ctx context.Context, attempt *gormdb.PaymentAttempt, 
 		return false, nil
 	}
 	transitioned := false
+	orderSource := ""
 	err := s.repos.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var current gormdb.PaymentAttempt
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND store_id = ?", attempt.ID, attempt.StoreID).First(&current).Error; err != nil {
@@ -514,6 +515,7 @@ func (s *Service) finalize(ctx context.Context, attempt *gormdb.PaymentAttempt, 
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND store_id = ?", current.SaleID, current.StoreID).First(&sale).Error; err != nil {
 			return err
 		}
+		orderSource = sale.OrderSource
 		if sale.Status != "PENDING" {
 			// A counter payment won the race. Do not create a second money row.
 			current.Status = "FAILED"
@@ -557,7 +559,7 @@ func (s *Service) finalize(ctx context.Context, attempt *gormdb.PaymentAttempt, 
 	if transitioned {
 		realtime.Publish(realtime.Event{
 			Event: realtime.EventSaleCreated, Resource: "sales", ResourceID: attempt.SaleID.String(), StoreID: attempt.StoreID.String(),
-			Data: map[string]any{"order_source": "PAYMENT_GATEWAY", "status": "PAID", "provider": attempt.Provider},
+			Data: map[string]any{"order_source": orderSource, "status": "PAID", "provider": attempt.Provider},
 		})
 		realtime.Publish(realtime.Event{Event: realtime.EventInventoryAdjusted, Resource: "sales", ResourceID: attempt.SaleID.String(), StoreID: attempt.StoreID.String()})
 	}

@@ -1,9 +1,11 @@
 package handler
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 
 	"google.golang.org/grpc/codes"
 
@@ -32,6 +34,11 @@ func (h *PaymentGatewayWebhookHandler) ServeHTTP(w http.ResponseWriter, r *http.
 		http.Error(w, "invalid notification", http.StatusBadRequest)
 		return
 	}
+	if isMidtransConnectivityProbe(body) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"status":"ok"}`))
+		return
+	}
 	result, err := h.service.HandleNotification(r.Context(), body)
 	if err != nil {
 		http.Error(w, "notification rejected", notificationHTTPStatus(err))
@@ -43,6 +50,15 @@ func (h *PaymentGatewayWebhookHandler) ServeHTTP(w http.ResponseWriter, r *http.
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write([]byte(`{"status":"ok"}`))
+}
+
+// Midtrans' dashboard probe uses a synthetic order ID. Acknowledge it without
+// treating it as a payment because no local payment attempt can match it.
+func isMidtransConnectivityProbe(body []byte) bool {
+	var notification struct {
+		OrderID string `json:"order_id"`
+	}
+	return json.Unmarshal(body, &notification) == nil && strings.HasPrefix(notification.OrderID, "payment_notif_test_")
 }
 
 func notificationHTTPStatus(err error) int {

@@ -24,8 +24,6 @@ import { notifyNative } from '@/lib/platform';
 import {
   playSelfOrderSound,
   unlockSelfOrderAudio,
-  isSelfOrderSoundEnabled,
-  setSelfOrderSoundEnabled,
 } from '@/lib/selfOrderSound';
 import type {
   Category,
@@ -42,7 +40,7 @@ import type {
   OrderChannel,
 } from '@/types';
 import { ORDER_CHANNEL_LABELS } from '@/types';
-import { Bell, BellOff, RefreshCw, WifiOff } from '@lucide/vue';
+import { RefreshCw, WifiOff } from '@lucide/vue';
 import type { ReceiptData, ReceiptLine } from '@/components/pos/PosReceiptPaper.vue';
 import DashboardShell from '@/components/layout/DashboardShell.vue';
 import PosCartCard from '@/components/pos/PosCartCard.vue';
@@ -52,6 +50,7 @@ import PosOrderChannelSelector from '@/components/pos/PosOrderChannelSelector.vu
 import PosProductBrowser from '@/components/pos/PosProductBrowser.vue';
 import PosShiftDialogs from '@/components/pos/PosShiftDialogs.vue';
 import PosShiftStatusBar from '@/components/pos/PosShiftStatusBar.vue';
+import SelfOrderOrdersInbox from '@/components/pos/SelfOrderOrdersInbox.vue';
 import Button from '@/components/ui/button/Button.vue';
 import Input from '@/components/ui/input/Input.vue';
 import Label from '@/components/ui/label/Label.vue';
@@ -278,19 +277,28 @@ async function openGatewayCheckout(checkout: GatewayCheckout) {
   await loadMidtransSnap(checkout.snap_js_url, checkout.client_key);
   const snap = (window as any).snap;
   if (!snap?.pay) throw new Error('Midtrans checkout is unavailable');
-  const returnURL = (result: 'success' | 'failure' | 'pending') => paymentReturnURL(result, { attempt_id: checkout.attempt_id });
+  const returnURL = (result: 'failure' | 'pending') => paymentReturnURL(result, { attempt_id: checkout.attempt_id });
   snap.pay(checkout.snap_token, {
-    onSuccess: () => { window.location.assign(returnURL('success')); },
+    onSuccess: completeGatewaySale,
     onPending: () => { window.location.assign(returnURL('pending')); },
     onError: () => { window.location.assign(returnURL('failure')); },
     onClose: () => ui.addToast('warning', t('admin.pos.midtransClosed')),
   });
 }
 
+function completeGatewaySale() {
+  paymentOpen.value = false;
+  pendingGatewaySale.value = null;
+  clearCart();
+  ui.addToast('success', t('admin.pos.midtransSuccess'));
+  void searchProducts();
+  void loadSummary();
+}
+
 async function startPendingGatewayPayment(pending: NonNullable<typeof pendingGatewaySale.value>) {
   const checkout = await paymentService.createGatewayCheckout({ sale_id: pending.detail.sale.id });
   if (checkout.status === 'PAID') {
-    window.location.assign(paymentReturnURL('success', { attempt_id: checkout.attempt_id }));
+    completeGatewaySale();
     return;
   }
   await openGatewayCheckout(checkout);
@@ -1029,22 +1037,12 @@ async function revalidateCartStock() {
 }
 
 // ---- Self-order notification (docs/pos-self-order.md §8.2) ----------------
-/** Whether the POS plays the self-order arrival sound (persisted per browser). */
-const soundEnabled = ref(isSelfOrderSoundEnabled());
-
-function toggleSound() {
-  soundEnabled.value = setSelfOrderSoundEnabled(!soundEnabled.value);
-  ui.addToast('success', t(soundEnabled.value ? 'selfOrder.soundOn' : 'selfOrder.soundOff'));
-}
-
 /**
- * React to a paid self order: play the arrival sound + toast with table &
- * invoice. The same event also refreshes stock via onRealtimeStockEvent, so
- * product grids and cart stock stay in sync right after payment.
+ * React to a newly submitted self order before it is paid.
  */
 function onSelfOrderEvent(ev: RealtimeEvent) {
   const data = ev.data as Record<string, unknown> | undefined;
-  if (data?.order_source !== 'SELF_ORDER' || data?.status !== 'PAID') return;
+  if (data?.order_source !== 'SELF_ORDER' || data?.status !== 'PENDING') return;
   unlockSelfOrderAudio();
   playSelfOrderSound();
   const message = t('selfOrder.newOrderToast', {
@@ -1066,8 +1064,8 @@ onMounted(() => {
     realtime.on(RealtimeEventType.productSKUUpdated, onRealtimeStockEvent),
     realtime.on(RealtimeEventType.productSKUCreated, onRealtimeStockEvent),
     realtime.on(RealtimeEventType.inventoryAdjusted, onRealtimeStockEvent),
+    realtime.on(RealtimeEventType.selfOrderCreated, onSelfOrderEvent),
     realtime.on(RealtimeEventType.saleCreated, onRealtimeStockEvent),
-    realtime.on(RealtimeEventType.saleCreated, onSelfOrderEvent),
     realtime.on(RealtimeEventType.saleCancelled, onRealtimeStockEvent),
     realtime.on(RealtimeEventType.saleRefunded, onRealtimeStockEvent),
   );
@@ -1167,16 +1165,7 @@ onUnmounted(() => {
             {{ offlineCount > 99 ? '99+' : offlineCount }}
           </Badge>
         </a>
-        <Button
-          variant="outline"
-          size="icon"
-          class="shrink-0 h-9 w-9 self-start"
-          :title="t('selfOrder.soundNotification')"
-          @click="toggleSound"
-        >
-          <Bell v-if="soundEnabled" class="h-4 w-4" aria-hidden="true" />
-          <BellOff v-else class="h-4 w-4" aria-hidden="true" />
-        </Button>
+        <SelfOrderOrdersInbox :show-kitchen-print="!!settings?.show_kitchen_print" />
       </div>
 
       <div class="grid grid-cols-1 xl:grid-cols-3 gap-3 sm:gap-4 min-w-0">

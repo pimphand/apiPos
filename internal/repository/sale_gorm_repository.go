@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"time"
 
 	"gorm.io/gorm"
 
@@ -14,6 +15,7 @@ type SaleRepository interface {
 	GetByID(ctx context.Context, id string) (*gormdb.Sale, error)
 	GetByInvoiceNumber(ctx context.Context, invoiceNumber string) (*gormdb.Sale, error)
 	List(ctx context.Context, params SaleListParams) ([]gormdb.Sale, int64, error)
+	ListActiveSelfOrderSales(ctx context.Context, storeID string, paidFrom, paidUntil time.Time, offset, limit int) ([]ActiveSelfOrderSale, int64, error)
 	UpdateStatus(ctx context.Context, id, status string) error
 	Update(ctx context.Context, sale *gormdb.Sale) error
 	Delete(ctx context.Context, id string) error
@@ -21,6 +23,17 @@ type SaleRepository interface {
 	CreateItem(ctx context.Context, item *gormdb.SaleItem) error
 	GetItemsBySaleID(ctx context.Context, saleID string) ([]gormdb.SaleItem, error)
 	DeleteItemsBySaleID(ctx context.Context, saleID string) error
+}
+
+// ActiveSelfOrderSale is the small row returned to the POS self-order inbox.
+type ActiveSelfOrderSale struct {
+	ID            string
+	InvoiceNumber string
+	TableNo       string
+	CustomerName  string
+	TotalQuantity int64
+	Status        string
+	CreatedAt     time.Time
 }
 
 // SaleListParams holds parameters for listing sales
@@ -106,6 +119,34 @@ func (r *SaleRepo) List(ctx context.Context, params SaleListParams) ([]gormdb.Sa
 		Limit(normalized.limit()).
 		Find(&sales).Error
 
+	return sales, totalCount, err
+}
+
+// ListActiveSelfOrderSales returns pending orders of any age and orders paid
+// during the current Jakarta day, scoped to one store.
+func (r *SaleRepo) ListActiveSelfOrderSales(ctx context.Context, storeID string, paidFrom, paidUntil time.Time, offset, limit int) ([]ActiveSelfOrderSale, int64, error) {
+	query := r.WithContext(ctx).Model(&gormdb.Sale{}).
+		Where("sales.store_id = ? AND sales.order_source = ?", storeID, "SELF_ORDER").
+		Where(`(sales.status = ? OR (sales.status = ? AND EXISTS (
+			SELECT 1 FROM payments
+			WHERE payments.sale_id = sales.id AND payments.store_id = sales.store_id
+			AND payments.paid_at >= ? AND payments.paid_at < ?
+		)))`, "PENDING", "PAID", paidFrom, paidUntil)
+
+	var totalCount int64
+	if err := query.Count(&totalCount).Error; err != nil {
+		return nil, 0, err
+	}
+
+	var sales []ActiveSelfOrderSale
+	err := query.
+		Select(`sales.id, sales.invoice_number, COALESCE(sales.table_no, '') AS table_no,
+			COALESCE(customers.name, '') AS customer_name,
+			COALESCE((SELECT SUM(sale_items.quantity) FROM sale_items
+				WHERE sale_items.sale_id = sales.id AND sale_items.store_id = sales.store_id), 0) AS total_quantity,
+			sales.status, sales.created_at`).
+		Joins("LEFT JOIN customers ON customers.id = sales.customer_id AND customers.store_id = sales.store_id").
+		Order("sales.created_at DESC").Offset(offset).Limit(limit).Find(&sales).Error
 	return sales, totalCount, err
 }
 

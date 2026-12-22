@@ -3,6 +3,7 @@ package sale
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"google.golang.org/grpc/codes"
@@ -16,7 +17,13 @@ import (
 const testStoreID = "11111111-1111-1111-1111-111111111111"
 
 // mockSaleRepo implements a minimal mock for sale repository
-type mockSaleRepo struct{}
+type mockSaleRepo struct {
+	activeStoreID string
+	activeFrom    time.Time
+	activeUntil   time.Time
+	activeOffset  int
+	activeLimit   int
+}
 
 func (m *mockSaleRepo) Create(ctx context.Context, sale *gormdb.Sale) error {
 	return nil
@@ -32,6 +39,15 @@ func (m *mockSaleRepo) GetByInvoiceNumber(ctx context.Context, invoiceNumber str
 
 func (m *mockSaleRepo) List(ctx context.Context, params repository.SaleListParams) ([]gormdb.Sale, int64, error) {
 	return nil, 0, nil
+}
+
+func (m *mockSaleRepo) ListActiveSelfOrderSales(ctx context.Context, storeID string, paidFrom, paidUntil time.Time, offset, limit int) ([]repository.ActiveSelfOrderSale, int64, error) {
+	m.activeStoreID = storeID
+	m.activeFrom = paidFrom
+	m.activeUntil = paidUntil
+	m.activeOffset = offset
+	m.activeLimit = limit
+	return nil, 7, nil
 }
 
 func (m *mockSaleRepo) UpdateStatus(ctx context.Context, id, status string) error {
@@ -151,6 +167,27 @@ func TestSaleService_ListSales(t *testing.T) {
 		assert.NoError(t, err)
 		assert.Equal(t, int32(100), result.Pagination.PerPage)
 	})
+}
+
+func TestJakartaDayBounds(t *testing.T) {
+	now := time.Date(2026, time.December, 22, 17, 30, 0, 0, time.UTC)
+	start, end := jakartaDayBounds(now)
+	assert.True(t, start.Equal(time.Date(2026, time.December, 22, 17, 0, 0, 0, time.UTC)))
+	assert.True(t, end.Equal(time.Date(2026, time.December, 23, 17, 0, 0, 0, time.UTC)))
+}
+
+func TestSaleService_ListActiveSelfOrderSales(t *testing.T) {
+	repo := &mockSaleRepo{}
+	svc := NewService(&repository.Repositories{Sale: repo})
+	result, err := svc.ListActiveSelfOrderSales(context.Background(), testStoreID, 0, 200)
+	assert.NoError(t, err)
+	assert.Equal(t, testStoreID, repo.activeStoreID)
+	assert.Equal(t, 0, repo.activeOffset)
+	assert.Equal(t, 100, repo.activeLimit)
+	assert.Equal(t, int32(1), result.Pagination.Page)
+	assert.Equal(t, int32(100), result.Pagination.PerPage)
+	assert.Equal(t, int64(7), result.Pagination.TotalCount)
+	assert.Equal(t, 24*time.Hour, repo.activeUntil.Sub(repo.activeFrom))
 }
 
 func TestSaleService_CancelSale(t *testing.T) {
