@@ -545,10 +545,11 @@ func (s *Service) finalize(ctx context.Context, attempt *gormdb.PaymentAttempt, 
 			return err
 		}
 		sale.Status = "PAID"
-		ticketsCreated, err = kds.CreateTicketsTx(tx, &sale)
+		created, err := kds.CreateTicketsTx(tx, &sale)
 		if err != nil {
 			return err
 		}
+		ticketsCreated = created
 		var items []gormdb.SaleItem
 		if err := tx.Where("sale_id = ? AND store_id = ?", sale.ID, sale.StoreID).Find(&items).Error; err != nil {
 			return err
