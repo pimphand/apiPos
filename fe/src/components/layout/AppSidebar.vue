@@ -73,6 +73,8 @@ interface MenuItem {
   superadminOnly?: boolean;
   /** Only visible to store admin & manager roles (store settings page). */
   adminOrManagerOnly?: boolean;
+  /** Only visible to store admins. */
+  adminOnly?: boolean;
   children?: SubMenuItem[];
 }
 
@@ -106,7 +108,7 @@ const menuGroups = computed(() => {
       label: t('sidebar.groupOperations'),
       items: [
         { label: t('sidebar.cashier'), icon: Clock, href: '/admin/cashier', permission: 'cashier.view_shift' },
-        { label: t('sidebar.sync'), icon: RefreshCw, href: '/admin/offline-sync', permission: 'sales.create' },
+        // { label: t('sidebar.sync'), icon: RefreshCw, href: '/admin/offline-sync', permission: 'sales.create' },
         { label: t('sidebar.reports'), icon: BarChart3, href: '/reports', permission: 'reports.read' },
         { label: t('sidebar.accounting'), icon: Calculator, href: '/reports/accounting', permission: 'accounting.read' },
       ],
@@ -120,6 +122,7 @@ const menuGroups = computed(() => {
         { label: t('sidebar.stores'), icon: Store, href: '/admin/stores', superadminOnly: true },
         { label: t('sidebar.activityLogs'), icon: FileText, href: '/admin/activity-logs', permission: 'activity_logs.read' },
         { label: t('sidebar.settings'), icon: Settings, href: '/admin/settings', adminOrManagerOnly: true },
+        { label: t('sidebar.paymentGateway'), icon: CreditCard, href: '/admin/settings#payment-gateway', adminOnly: true },
       ],
     },
   ];
@@ -134,6 +137,7 @@ const menuGroups = computed(() => {
         const role = authStore.currentUser?.role_name;
         return role === 'admin' || role === 'manager';
       }
+      if (item.adminOnly) return authStore.currentUser?.role_name === 'admin';
       if (!item.permission) return true;
       return can(authStore.currentUser, item.permission);
     }),
@@ -145,7 +149,7 @@ function isActive(href: string): boolean {
   const pathname = window.location.pathname;
   const normalized = (str: string) => str.replace(/\/+$/, '').replace(/^\/+/, '');
   const p = normalized(pathname);
-  const h = normalized(href);
+  const h = normalized(href.split(/[?#]/, 1)[0]);
   if (p === h || p.startsWith(h + '/')) return true;
   // Accounting sits under /reports — highlight both items from /reports/accounting.
   if (h === 'reports' && p === 'reports/accounting') return true;

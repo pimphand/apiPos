@@ -38,8 +38,9 @@ func (h *SettingsHandler) SavePaymentGatewayAccount(ctx context.Context, req *se
 	if err != nil {
 		return nil, apperror.MapError(err).GRPCStatus().Err()
 	}
-	h.logs.Log(ctx, "UPDATE", "payment_gateway_accounts", req.Provider+"/"+req.Environment,
-		`{"provider":"`+req.Provider+`","environment":"`+req.Environment+`","credentials_updated":true}`)
+	h.logs.LogJSON(ctx, "UPDATE", "payment_gateway_accounts", req.Provider+"/"+req.Environment, map[string]any{
+		"provider": req.Provider, "environment": req.Environment, "credentials_updated": true,
+	})
 	accounts, err := h.gateway.ListAccounts(ctx)
 	if err != nil {
 		return nil, apperror.MapError(err).GRPCStatus().Err()
@@ -51,8 +52,9 @@ func (h *SettingsHandler) ActivatePaymentGateway(ctx context.Context, req *setti
 	if err := h.gateway.ActivateAccount(ctx, req.Provider, req.Environment); err != nil {
 		return nil, apperror.MapError(err).GRPCStatus().Err()
 	}
-	h.logs.Log(ctx, "UPDATE", "payment_gateway_accounts", req.Provider+"/"+req.Environment,
-		`{"provider":"`+req.Provider+`","environment":"`+req.Environment+`","active":true}`)
+	h.logs.LogJSON(ctx, "UPDATE", "payment_gateway_accounts", req.Provider+"/"+req.Environment, map[string]any{
+		"provider": req.Provider, "environment": req.Environment, "active": true,
+	})
 	accounts, err := h.gateway.ListAccounts(ctx)
 	if err != nil {
 		return nil, apperror.MapError(err).GRPCStatus().Err()

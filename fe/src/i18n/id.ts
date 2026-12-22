@@ -26,6 +26,7 @@ export default {
     stores: 'Toko',
     activityLogs: 'Log Aktivitas',
     settings: 'Pengaturan',
+    paymentGateway: 'Payment Gateway',
     tables: 'Meja',
   },
   // Topbar

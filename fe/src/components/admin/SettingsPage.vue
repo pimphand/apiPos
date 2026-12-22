@@ -4,7 +4,7 @@
  * (docs/pos-store-settings.md). Read for all store users; editable only by
  * admin & manager (backend enforces the same guard).
  */
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onMounted } from 'vue';
 import { settingsService } from '@/services/settings';
 import type { PaymentGatewayAccountStatus } from '@/services/settings';
 import { useUiStore } from '@/stores/ui';
@@ -228,6 +228,11 @@ const previewData = computed<ReceiptData>(() => {
 });
 
 watch(isReady, (r) => { if (r) void load(); }, { immediate: true });
+onMounted(() => {
+  if (window.location.hash === '#payment-gateway') {
+    requestAnimationFrame(() => document.getElementById('payment-gateway')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
+});
 </script>
 
 <template>
@@ -365,7 +370,7 @@ watch(isReady, (r) => { if (r) void load(); }, { immediate: true });
             </CardContent>
           </Card>
 
-          <Card class="mt-3">
+          <Card id="payment-gateway" class="mt-3 scroll-mt-4">
             <CardHeader>
               <CardTitle>{{ t('admin.settings.gatewayTitle') }}</CardTitle>
               <CardDescription>{{ t('admin.settings.gatewayDescription') }}</CardDescription>
