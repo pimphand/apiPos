@@ -24,12 +24,13 @@ type Credentials struct {
 }
 
 type CheckoutInput struct {
-	OrderID   string
-	Amount    int64
-	Currency  string
-	ExpiresAt *time.Time
-	FinishURL string
-	ErrorURL  string
+	OrderID         string
+	Amount          int64
+	Currency        string
+	EnabledPayments []string
+	ExpiresAt       *time.Time
+	FinishURL       string
+	ErrorURL        string
 }
 
 type Checkout struct {

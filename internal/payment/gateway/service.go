@@ -257,12 +257,16 @@ func (s *Service) initiate(ctx context.Context, saleID string, storeID uuid.UUID
 	if attempt.Status != "CREATING" {
 		return s.checkoutResponse(attempt, credentials), nil
 	}
-	result, err := provider.CreateCheckout(ctx, credentials, attempt.Environment, CheckoutInput{
+	input := CheckoutInput{
 		OrderID: attempt.InternalOrderID, Amount: amount.IntPart(), Currency: attempt.Currency,
 		ExpiresAt: attempt.ExpiresAt,
 		FinishURL: s.callbackURL("success", attempt, &sale, public),
 		ErrorURL:  s.callbackURL("failure", attempt, &sale, public),
-	})
+	}
+	if public {
+		input.EnabledPayments = []string{"other_qris"}
+	}
+	result, err := provider.CreateCheckout(ctx, credentials, attempt.Environment, input)
 	if err != nil {
 		var ambiguous *AmbiguousError
 		if !errors.As(err, &ambiguous) {

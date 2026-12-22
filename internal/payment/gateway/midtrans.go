@@ -34,6 +34,9 @@ func (m *Midtrans) CreateCheckout(ctx context.Context, credentials Credentials, 
 		},
 		"credit_card": map[string]bool{"secure": true},
 	}
+	if len(input.EnabledPayments) > 0 {
+		params["enabled_payments"] = input.EnabledPayments
+	}
 	if input.ExpiresAt != nil {
 		expiry, err := midtransExpiry(time.Now(), *input.ExpiresAt)
 		if err != nil {

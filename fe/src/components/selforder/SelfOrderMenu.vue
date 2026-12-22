@@ -211,13 +211,7 @@ async function payOnline() {
       gatewayError.value = t('selfOrder.paymentPending');
       return;
     }
-    try {
-      await loadMidtransSnap(checkout.snap_js_url, checkout.client_key);
-    } catch (err) {
-      if (!checkout.redirect_url) throw err;
-      window.location.assign(checkout.redirect_url);
-      return;
-    }
+    await loadMidtransSnap(checkout.snap_js_url, checkout.client_key);
     const snap = (window as any).snap;
     if (!snap?.pay) throw new Error('Midtrans checkout is unavailable');
     const returnURL = (result: 'success' | 'failure' | 'pending') => paymentReturnURL(result, { order_token: token });
