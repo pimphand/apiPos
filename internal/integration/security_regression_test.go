@@ -82,12 +82,18 @@ func TestStorePrivilegesAndSelfOrderConfirmation(t *testing.T) {
 		order := gormdb.Sale{StoreID: tenant.store.ID, InvoiceNumber: "INV-SECURITY-ORDER",
 			Subtotal: 125, GrandTotal: 125, Status: "PENDING", OrderSource: "SELF_ORDER", OrderToken: &orderToken}
 		require.NoError(t, db.Omit("CashierID", "CustomerID").Create(&order).Error)
+		require.NoError(t, db.Create(&gormdb.SaleItem{
+			SaleID: order.ID, StoreID: tenant.store.ID, ProductID: tenant.product.ID,
+			Quantity: 1, UnitPrice: 125, Subtotal: 125,
+		}).Error)
 		orders := selforder.NewService(repos)
 		_, err := orders.PayPublicOrder(t.Context(), orderToken.String(), payment.PaymentMethodBankTransfer)
 		require.Equal(t, codes.FailedPrecondition, apperror.MapError(err).GRPCStatus().Code())
 		state, err := orders.GetOrderStatus(t.Context(), orderToken.String())
 		require.NoError(t, err)
 		require.Equal(t, "PENDING", state.Status)
+		_, err = orders.RequestCashierPayment(ctx, orderToken.String())
+		require.NoError(t, err)
 
 		payments := payment.NewService(repos)
 		req := payment.CreatePaymentRequest{SaleID: order.ID.String(), PaymentMethod: payment.PaymentMethodBankTransfer, Amount: 125}
@@ -100,6 +106,9 @@ func TestStorePrivilegesAndSelfOrderConfirmation(t *testing.T) {
 		p, err := payments.CreatePayment(ctx, req)
 		require.NoError(t, err)
 		require.Equal(t, tenant.store.ID, p.StoreID)
+		var tickets []gormdb.KDSTicket
+		require.NoError(t, db.Where("sale_id = ? AND store_id = ?", order.ID, tenant.store.ID).Find(&tickets).Error)
+		require.Len(t, tickets, 1, "a successful self-order payment creates its KDS ticket")
 		_, err = payments.CreatePayment(ctx, req)
 		require.Error(t, err)
 		status := apperror.MapError(err).GRPCStatus()

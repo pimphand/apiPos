@@ -45,6 +45,7 @@ const saving = ref(false);
 
 const baseForm = reactive({
   name: '',
+  kds_station: 'KITCHEN' as 'BAR' | 'KITCHEN',
   description: '',
   category_id: '',
   minimum_stock: 0,
@@ -136,6 +137,7 @@ function searchSubmit() {
 
 function resetForm() {
   baseForm.name = '';
+  baseForm.kds_station = 'KITCHEN';
   baseForm.description = '';
   baseForm.category_id = categories.value[0]?.id ?? '';
   baseForm.minimum_stock = 0;
@@ -193,6 +195,7 @@ function matchesSku(sku: ProductSKU, q: string): boolean {
 async function openEdit(p: Product) {
   editing.value = p;
   baseForm.name = p.name;
+  baseForm.kds_station = p.kds_station || 'KITCHEN';
   baseForm.description = p.description || '';
   baseForm.category_id = p.category_id;
   baseForm.minimum_stock = p.minimum_stock;
@@ -283,6 +286,7 @@ async function save() {
     if (editing.value) {
       await productService.update(editing.value.id, {
         name: baseForm.name,
+        kds_station: baseForm.kds_station,
         description: baseForm.description || undefined,
         category_id: baseForm.category_id,
         cost_price: firstSku?.cost_price ?? 0,
@@ -297,6 +301,7 @@ async function save() {
       const first = skuRows.value.find((r) => !r._deleted) ?? skuRows.value[0];
       await productService.create({
         name: baseForm.name,
+        kds_station: baseForm.kds_station,
         description: baseForm.description || undefined,
         category_id: baseForm.category_id,
         cost_price: first?.cost_price ?? 0,
@@ -637,6 +642,16 @@ onUnmounted(() => {
                 <SelectTrigger class="w-full"><SelectValue :placeholder="t('admin.products.selectCategory')" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div class="space-y-2">
+              <Label>{{ t('admin.products.kdsStation') }}</Label>
+              <Select v-model="baseForm.kds_station">
+                <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="BAR">{{ t('admin.products.kdsBar') }}</SelectItem>
+                  <SelectItem value="KITCHEN">{{ t('admin.products.kdsKitchen') }}</SelectItem>
                 </SelectContent>
               </Select>
             </div>

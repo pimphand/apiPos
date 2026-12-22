@@ -85,6 +85,10 @@
     {
       "name": "Self Order",
       "description": "Public self-ordering flow (dine-in via QR table) — unauthenticated, tenant resolved server-side from the table token"
+    },
+    {
+      "name": "Kitchen Display System",
+      "description": "Store-scoped bar, kitchen, and ready-to-serve queues"
     }
   ],
   "host": "localhost:8080",
@@ -4432,9 +4436,140 @@
           "500": {"description": "Provider status could not be checked; Midtrans may retry"}
         }
       }
+    },
+    "/api/v1/kds/tickets": {
+      "get": {
+        "tags": ["Kitchen Display System"],
+        "summary": "List KDS tickets",
+        "description": "List the authenticated store's station tickets or orders ready to serve. Responses omit customer, payment, and price data. store_name must match the authenticated user's store and never selects another tenant.",
+        "operationId": "kds_list_tickets",
+        "security": [{"BearerAuth": []}],
+        "parameters": [
+          {"name": "store_name", "in": "query", "type": "string"},
+          {"name": "station", "in": "query", "type": "string", "enum": ["BAR", "KITCHEN", "READY_TO_SERVE"]},
+          {"name": "status", "in": "query", "type": "string", "enum": ["QUEUED", "PREPARING", "READY"]},
+          {"name": "page", "in": "query", "type": "integer", "default": 1},
+          {"name": "per_page", "in": "query", "type": "integer", "default": 20, "maximum": 100}
+        ],
+        "responses": {
+          "200": {"description": "Store-scoped queue", "schema": {"$ref": "#/definitions/KDSListTicketsResponse"}},
+          "400": {"$ref": "#/definitions/ErrorResponse"},
+          "401": {"$ref": "#/definitions/ErrorResponse"},
+          "403": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      }
+    },
+    "/api/v1/kds/tickets/{ticketId}/status": {
+      "patch": {
+        "tags": ["Kitchen Display System"],
+        "summary": "Update KDS ticket status",
+        "description": "Move a ticket from QUEUED to PREPARING or from PREPARING to READY.",
+        "operationId": "kds_update_ticket_status",
+        "security": [{"BearerAuth": []}],
+        "parameters": [
+          {"name": "ticketId", "in": "path", "required": true, "type": "string", "format": "uuid"},
+          {"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/KDSUpdateTicketStatusRequest"}}
+        ],
+        "responses": {
+          "200": {"description": "Ticket status updated", "schema": {"$ref": "#/definitions/KDSActionResponse"}},
+          "400": {"$ref": "#/definitions/ErrorResponse"},
+          "401": {"$ref": "#/definitions/ErrorResponse"},
+          "403": {"$ref": "#/definitions/ErrorResponse"},
+          "404": {"$ref": "#/definitions/ErrorResponse"},
+          "412": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      }
+    },
+    "/api/v1/kds/tickets/{ticketId}/priority": {
+      "patch": {
+        "tags": ["Kitchen Display System"],
+        "summary": "Set KDS ticket priority",
+        "description": "Set or clear manual priority for an active station ticket.",
+        "operationId": "kds_set_ticket_priority",
+        "security": [{"BearerAuth": []}],
+        "parameters": [
+          {"name": "ticketId", "in": "path", "required": true, "type": "string", "format": "uuid"},
+          {"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/KDSSetTicketPriorityRequest"}}
+        ],
+        "responses": {
+          "200": {"description": "Priority updated", "schema": {"$ref": "#/definitions/KDSActionResponse"}},
+          "401": {"$ref": "#/definitions/ErrorResponse"},
+          "403": {"$ref": "#/definitions/ErrorResponse"},
+          "404": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      }
+    },
+    "/api/v1/kds/tickets/{ticketId}/served": {
+      "post": {
+        "tags": ["Kitchen Display System"],
+        "summary": "Mark order served",
+        "description": "Complete an order after all station tickets are ready.",
+        "operationId": "kds_mark_order_served",
+        "security": [{"BearerAuth": []}],
+        "parameters": [
+          {"name": "ticketId", "in": "path", "required": true, "type": "string", "format": "uuid"},
+          {"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/KDSMarkOrderServedRequest"}}
+        ],
+        "responses": {
+          "200": {"description": "Order marked served", "schema": {"$ref": "#/definitions/KDSActionResponse"}},
+          "401": {"$ref": "#/definitions/ErrorResponse"},
+          "403": {"$ref": "#/definitions/ErrorResponse"},
+          "404": {"$ref": "#/definitions/ErrorResponse"},
+          "412": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      }
     }
   },
   "definitions": {
+    "KDSListTicketsResponse": {
+      "type": "object",
+      "properties": {
+        "tickets": {"type": "array", "items": {"$ref": "#/definitions/KDSQueueTicket"}},
+        "total_count": {"type": "integer", "format": "int64"},
+        "page": {"type": "integer", "format": "int32"},
+        "per_page": {"type": "integer", "format": "int32"},
+        "store_name": {"type": "string"}
+      }
+    },
+    "KDSQueueTicket": {
+      "type": "object",
+      "properties": {
+        "ticket_id": {"type": "string", "format": "uuid"},
+        "display_code": {"type": "string"},
+        "station": {"type": "string", "enum": ["BAR", "KITCHEN", "READY_TO_SERVE"]},
+        "status": {"type": "string", "enum": ["QUEUED", "PREPARING", "READY"]},
+        "is_priority": {"type": "boolean"},
+        "created_at": {"type": "string", "format": "date-time"},
+        "started_at": {"type": "string", "format": "date-time"},
+        "ready_at": {"type": "string", "format": "date-time"},
+        "table_no": {"type": "string"},
+        "notes": {"type": "string"},
+        "items": {"type": "array", "items": {"$ref": "#/definitions/KDSItem"}}
+      }
+    },
+    "KDSItem": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string"},
+        "quantity": {"type": "integer", "format": "int32"},
+        "variant": {"type": "string"}
+      }
+    },
+    "KDSUpdateTicketStatusRequest": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {"status": {"type": "string", "enum": ["PREPARING", "READY"]}}
+    },
+    "KDSSetTicketPriorityRequest": {
+      "type": "object",
+      "required": ["is_priority"],
+      "properties": {"is_priority": {"type": "boolean"}}
+    },
+    "KDSMarkOrderServedRequest": {"type": "object"},
+    "KDSActionResponse": {
+      "type": "object",
+      "properties": {"success": {"type": "boolean"}, "status": {"type": "string"}}
+    },
     "CreateGatewayCheckoutRequest": {
       "type": "object",
       "required": ["sale_id"],
@@ -4933,6 +5068,11 @@
         "name": {
           "type": "string"
         },
+        "kds_station": {
+          "type": "string",
+          "enum": ["BAR", "KITCHEN"],
+          "description": "Preparation station assigned to this product; defaults to KITCHEN."
+        },
         "description": {
           "type": "string"
         },
@@ -5024,6 +5164,11 @@
         "name": {
           "type": "string",
           "description": "Product name"
+        },
+        "kds_station": {
+          "type": "string",
+          "enum": ["BAR", "KITCHEN"],
+          "description": "Preparation station assigned to this product."
         },
         "description": {
           "type": "string",
@@ -5191,6 +5336,10 @@
         },
         "name": {
           "type": "string"
+        },
+        "kds_station": {
+          "type": "string",
+          "enum": ["BAR", "KITCHEN"]
         },
         "description": {
           "type": "string"

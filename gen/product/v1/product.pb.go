@@ -44,6 +44,7 @@ type CreateProductRequest struct {
 	BatchNumber   string              `protobuf:"bytes,18,opt,name=batch_number,json=batchNumber,proto3" json:"batch_number,omitempty"`
 	Location      string              `protobuf:"bytes,19,opt,name=location,proto3" json:"location,omitempty"`
 	SkuUpdates    []*ProductSKUUpdate `protobuf:"bytes,20,rep,name=sku_updates,json=skuUpdates,proto3" json:"sku_updates,omitempty"`
+	KdsStation    string              `protobuf:"bytes,21,opt,name=kds_station,json=kdsStation,proto3" json:"kds_station,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -202,6 +203,13 @@ func (x *CreateProductRequest) GetSkuUpdates() []*ProductSKUUpdate {
 		return x.SkuUpdates
 	}
 	return nil
+}
+
+func (x *CreateProductRequest) GetKdsStation() string {
+	if x != nil {
+		return x.KdsStation
+	}
+	return ""
 }
 
 type GetProductRequest struct {
@@ -513,6 +521,7 @@ type UpdateProductRequest struct {
 	SkuUpdates []*ProductSKUUpdate `protobuf:"bytes,10,rep,name=sku_updates,json=skuUpdates,proto3" json:"sku_updates,omitempty"`
 	// SKU IDs to delete
 	SkuIdsToDelete []string `protobuf:"bytes,11,rep,name=sku_ids_to_delete,json=skuIdsToDelete,proto3" json:"sku_ids_to_delete,omitempty"`
+	KdsStation     string   `protobuf:"bytes,12,opt,name=kds_station,json=kdsStation,proto3" json:"kds_station,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -615,6 +624,13 @@ func (x *UpdateProductRequest) GetSkuIdsToDelete() []string {
 		return x.SkuIdsToDelete
 	}
 	return nil
+}
+
+func (x *UpdateProductRequest) GetKdsStation() string {
+	if x != nil {
+		return x.KdsStation
+	}
+	return ""
 }
 
 type ProductSKUUpdate struct {
@@ -1188,6 +1204,7 @@ type Product struct {
 	Skus          []*ProductSKU          `protobuf:"bytes,12,rep,name=skus,proto3" json:"skus,omitempty"`
 	SkuCount      int32                  `protobuf:"varint,13,opt,name=sku_count,json=skuCount,proto3" json:"sku_count,omitempty"`
 	CategoryName  string                 `protobuf:"bytes,14,opt,name=category_name,json=categoryName,proto3" json:"category_name,omitempty"`
+	KdsStation    string                 `protobuf:"bytes,15,opt,name=kds_station,json=kdsStation,proto3" json:"kds_station,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1316,6 +1333,13 @@ func (x *Product) GetSkuCount() int32 {
 func (x *Product) GetCategoryName() string {
 	if x != nil {
 		return x.CategoryName
+	}
+	return ""
+}
+
+func (x *Product) GetKdsStation() string {
+	if x != nil {
+		return x.KdsStation
 	}
 	return ""
 }
@@ -1553,7 +1577,7 @@ var File_product_v1_product_proto protoreflect.FileDescriptor
 const file_product_v1_product_proto_rawDesc = "" +
 	"\n" +
 	"\x18product/v1/product.proto\x12\n" +
-	"product.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9e\x04\n" +
+	"product.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbf\x04\n" +
 	"\x14CreateProductRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x1f\n" +
@@ -1576,7 +1600,9 @@ const file_product_v1_product_proto_rawDesc = "" +
 	"\fbatch_number\x18\x12 \x01(\tR\vbatchNumber\x12\x1a\n" +
 	"\blocation\x18\x13 \x01(\tR\blocation\x12=\n" +
 	"\vsku_updates\x18\x14 \x03(\v2\x1c.product.v1.ProductSKUUpdateR\n" +
-	"skuUpdates\"<\n" +
+	"skuUpdates\x12\x1f\n" +
+	"\vkds_station\x18\x15 \x01(\tR\n" +
+	"kdsStation\"<\n" +
 	"\x11GetProductRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\aget_sku\x18\x02 \x01(\bR\x06getSku\"\xc6\x01\n" +
@@ -1600,7 +1626,7 @@ const file_product_v1_product_proto_rawDesc = "" +
 	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x19\n" +
 	"\bper_page\x18\x04 \x01(\x05R\aperPage\x12\x17\n" +
 	"\aget_sku\x18\x05 \x01(\bR\x06getSku\x12)\n" +
-	"\x10ingredients_only\x18\x06 \x01(\tR\x0fingredientsOnly\"\xed\x02\n" +
+	"\x10ingredients_only\x18\x06 \x01(\tR\x0fingredientsOnly\"\x8e\x03\n" +
 	"\x14UpdateProductRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -1615,7 +1641,9 @@ const file_product_v1_product_proto_rawDesc = "" +
 	"\vsku_updates\x18\n" +
 	" \x03(\v2\x1c.product.v1.ProductSKUUpdateR\n" +
 	"skuUpdates\x12)\n" +
-	"\x11sku_ids_to_delete\x18\v \x03(\tR\x0eskuIdsToDelete\"\xc1\x06\n" +
+	"\x11sku_ids_to_delete\x18\v \x03(\tR\x0eskuIdsToDelete\x12\x1f\n" +
+	"\vkds_station\x18\f \x01(\tR\n" +
+	"kdsStation\"\xc1\x06\n" +
 	"\x10ProductSKUUpdate\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03sku\x18\x02 \x01(\tR\x03sku\x12\x18\n" +
@@ -1664,7 +1692,7 @@ const file_product_v1_product_proto_rawDesc = "" +
 	"\bper_page\x18\x02 \x01(\x05R\aperPage\x12\x17\n" +
 	"\aget_sku\x18\x03 \x01(\bR\x06getSku\"@\n" +
 	"\x0fProductResponse\x12-\n" +
-	"\aproduct\x18\x01 \x01(\v2\x13.product.v1.ProductR\aproduct\"\xb8\x03\n" +
+	"\aproduct\x18\x01 \x01(\v2\x13.product.v1.ProductR\aproduct\"\xd9\x03\n" +
 	"\aProduct\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -1684,7 +1712,9 @@ const file_product_v1_product_proto_rawDesc = "" +
 	"updated_at\x18\v \x01(\tR\tupdatedAt\x12*\n" +
 	"\x04skus\x18\f \x03(\v2\x16.product.v1.ProductSKUR\x04skus\x12\x1b\n" +
 	"\tsku_count\x18\r \x01(\x05R\bskuCount\x12#\n" +
-	"\rcategory_name\x18\x0e \x01(\tR\fcategoryName\"\xb6\x06\n" +
+	"\rcategory_name\x18\x0e \x01(\tR\fcategoryName\x12\x1f\n" +
+	"\vkds_station\x18\x0f \x01(\tR\n" +
+	"kdsStation\"\xb6\x06\n" +
 	"\n" +
 	"ProductSKU\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +

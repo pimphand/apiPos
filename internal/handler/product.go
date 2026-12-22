@@ -33,6 +33,7 @@ func NewProductHandler(service *product.Service, repos *repository.Repositories,
 func (h *ProductHandler) CreateProduct(ctx context.Context, req *productv1.CreateProductRequest) (*productv1.ProductResponse, error) {
 	p, err := h.service.CreateProduct(ctx, product.CreateProductRequest{
 		Name:         req.Name,
+		KDSStation:   req.KdsStation,
 		Description:  req.Description,
 		CategoryID:   req.CategoryId,
 		CostPrice:    req.CostPrice,
@@ -156,6 +157,7 @@ func (h *ProductHandler) UpdateProduct(ctx context.Context, req *productv1.Updat
 	p, err := h.service.UpdateProduct(ctx, product.UpdateProductRequest{
 		ID:           req.Id,
 		Name:         req.Name,
+		KDSStation:   req.KdsStation,
 		Description:  req.Description,
 		CategoryID:   req.CategoryId,
 		CostPrice:    req.CostPrice,
@@ -398,6 +400,7 @@ func toProtoProductFromGORM(p *gormdb.Product) *productv1.Product {
 	protoProduct := &productv1.Product{
 		Id:           p.ID.String(),
 		Name:         p.Name,
+		KdsStation:   p.KDSStation,
 		Description:  p.Description,
 		CategoryId:   p.CategoryID.String(),
 		CostPrice:    p.CostPrice,

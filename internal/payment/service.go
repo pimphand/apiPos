@@ -15,6 +15,7 @@ import (
 	"apiPos/internal/apperror"
 	"apiPos/internal/auth"
 	gormdb "apiPos/internal/database/gorm"
+	"apiPos/internal/kds"
 	"apiPos/internal/realtime"
 	"apiPos/internal/repository"
 	"apiPos/internal/selforder"
@@ -105,6 +106,7 @@ func (s *Service) CreatePayment(ctx context.Context, req CreatePaymentRequest) (
 
 	var sale gormdb.Sale
 	var payment gormdb.Payment
+	ticketsCreated := false
 	err = s.repos.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 			Where("id = ? AND store_id = ?", req.SaleID, storeID).
@@ -169,6 +171,10 @@ func (s *Service) CreatePayment(ctx context.Context, req CreatePaymentRequest) (
 			Updates(map[string]any{"status": sale.Status, "cashier_payment_requested": false}).Error; err != nil {
 			return err
 		}
+		ticketsCreated, err = kds.CreateTicketsTx(tx, &sale)
+		if err != nil {
+			return err
+		}
 		if isSelfOrder {
 			var items []gormdb.SaleItem
 			if err := tx.Where("sale_id = ? AND store_id = ?", sale.ID, storeID).Find(&items).Error; err != nil {
@@ -181,6 +187,9 @@ func (s *Service) CreatePayment(ctx context.Context, req CreatePaymentRequest) (
 	})
 	if err != nil {
 		return nil, err
+	}
+	if ticketsCreated {
+		realtime.Publish(realtime.Event{Event: realtime.EventKDSTicketCreated, Resource: "kds_tickets", StoreID: storeID.String()})
 	}
 
 	if sale.OrderSource == "SELF_ORDER" {

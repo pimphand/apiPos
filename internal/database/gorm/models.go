@@ -110,6 +110,7 @@ type Product struct {
 	SKU          string    `gorm:"type:varchar(50);index:idx_products_sku" json:"sku"`
 	Barcode      string    `gorm:"type:varchar(50);index:idx_products_barcode" json:"barcode"`
 	Name         string    `gorm:"type:varchar(200);not null" json:"name"`
+	KDSStation   string    `gorm:"type:varchar(16);not null;default:KITCHEN" json:"kds_station"`
 	Description  string    `gorm:"type:text" json:"description"`
 	CategoryID   uuid.UUID `gorm:"type:uuid" json:"category_id"`
 	CostPrice    float64   `gorm:"type:numeric(15,2);default:0" json:"cost_price"`
@@ -236,6 +237,7 @@ type SaleItem struct {
 	StoreID      uuid.UUID  `gorm:"type:uuid;not null;index:idx_sale_items_store_id;default:00000000-0000-0000-0000-000000000001" json:"store_id"`
 	ProductID    uuid.UUID  `gorm:"type:uuid;not null" json:"product_id"`
 	ProductSKUID *uuid.UUID `gorm:"type:uuid;column:product_sku_id" json:"product_sku_id"`
+	KDSStation   string     `gorm:"type:varchar(16);not null;default:KITCHEN" json:"kds_station"`
 	Quantity     int32      `gorm:"not null" json:"quantity"`
 	UnitPrice    float64    `gorm:"type:numeric(15,2);not null" json:"unit_price"`
 	Discount     float64    `gorm:"type:numeric(15,2);default:0" json:"discount"`
@@ -253,6 +255,22 @@ type SaleItem struct {
 func (SaleItem) TableName() string {
 	return "sale_items"
 }
+
+// KDSTicket tracks one sale's work at one preparation station.
+type KDSTicket struct {
+	ID         uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID    uuid.UUID  `gorm:"type:uuid;not null;index:idx_kds_tickets_store_queue,priority:1;uniqueIndex:idx_kds_store_sale_station,priority:1" json:"store_id"`
+	SaleID     uuid.UUID  `gorm:"type:uuid;not null;index;uniqueIndex:idx_kds_store_sale_station,priority:2" json:"sale_id"`
+	Station    string     `gorm:"type:varchar(16);not null;index:idx_kds_tickets_store_queue,priority:2;uniqueIndex:idx_kds_store_sale_station,priority:3" json:"station"`
+	Status     string     `gorm:"type:varchar(16);not null;default:QUEUED;index:idx_kds_tickets_store_queue,priority:3" json:"status"`
+	IsPriority bool       `gorm:"not null;default:false;index:idx_kds_tickets_store_queue,priority:4,sort:desc" json:"is_priority"`
+	StartedAt  *time.Time `gorm:"type:timestamptz" json:"started_at"`
+	ReadyAt    *time.Time `gorm:"type:timestamptz" json:"ready_at"`
+	CreatedAt  time.Time  `gorm:"autoCreateTime;index:idx_kds_tickets_store_queue,priority:5" json:"created_at"`
+	UpdatedAt  time.Time  `gorm:"autoUpdateTime" json:"updated_at"`
+}
+
+func (KDSTicket) TableName() string { return "kds_tickets" }
 
 // Payment represents the payments table
 type Payment struct {

@@ -12,7 +12,7 @@ export type Resource =
   | 'users' | 'roles' | 'permissions' 
   | 'categories' | 'products' | 'inventory'
   | 'customers' | 'sales' | 'payments' 
-  | 'cashier' | 'reports' | 'activity_logs' | 'tables' | 'accounting';
+  | 'cashier' | 'reports' | 'activity_logs' | 'tables' | 'accounting' | 'kds';
 
 // Permission actions
 export type Action = 
@@ -36,6 +36,7 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     'inventory.read', 'inventory.adjust',
     'customers.create', 'customers.read', 'customers.update', 'customers.delete',
     'sales.create', 'sales.read', 'sales.cancel', 'sales.refund',
+    'kds.read', 'kds.update',
     'payments.create', 'payments.read',
     'cashier.open_shift', 'cashier.close_shift', 'cashier.view_shift',
     'reports.read', 'activity_logs.read',
@@ -51,6 +52,7 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     'inventory.read', 'inventory.adjust',
     'customers.create', 'customers.read', 'customers.update', 'customers.delete',
     'sales.create', 'sales.read', 'sales.cancel', 'sales.refund',
+    'kds.read', 'kds.update',
     'payments.create', 'payments.read',
     'cashier.open_shift', 'cashier.close_shift', 'cashier.view_shift',
     'reports.read',
@@ -64,6 +66,7 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     'inventory.read', 'inventory.adjust',
     'customers.create', 'customers.read', 'customers.update', 'customers.delete',
     'sales.create', 'sales.read', 'sales.cancel', 'sales.refund',
+    'kds.read', 'kds.update',
     'payments.create', 'payments.read',
     'cashier.open_shift', 'cashier.close_shift', 'cashier.view_shift',
     'reports.read',
@@ -73,6 +76,7 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     // Sales, customers, current shift only
     'customers.read',
     'sales.create', 'sales.read',
+    'kds.read', 'kds.update',
     'payments.create', 'payments.read',
     'cashier.open_shift', 'cashier.close_shift', 'cashier.view_shift',
     'products.read',

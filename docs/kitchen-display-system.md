@@ -46,7 +46,7 @@ Tambahkan `KDSService` pada proto dengan REST gateway:
 | `ListTickets` | `GET /api/v1/kds/tickets` | Filter `station`, `status`, `page`, `per_page`. `station=READY_TO_SERVE` mengembalikan pesanan dengan semua tiket siap. |
 | `UpdateTicketStatus` | `PATCH /api/v1/kds/tickets/{id}/status` | Validasi transisi status dan scope toko. |
 | `SetTicketPriority` | `PATCH /api/v1/kds/tickets/{id}/priority` | Mengaktifkan atau menghapus prioritas tiket. |
-| `MarkOrderServed` | `POST /api/v1/kds/orders/{sale_id}/served` | Menandai pesanan Ready sebagai selesai disajikan. |
+| `MarkOrderServed` | `POST /api/v1/kds/tickets/{ticket_id}/served` | Menandai pesanan Ready sebagai selesai disajikan. |
 
 Semua operasi yang mengubah tiket memakai `kds.update`; daftar antrean memakai `kds.read`. Tambahkan izin ke migrasi permission dan role-permission untuk admin, manager, serta cashier. Endpoint KDS tidak menerima `store_id` dari URL/query sebagai scope: backend mengambil tenant dari claims autentikasi. Nama toko pada path harus cocok dengan store pengguna yang terautentikasi; mismatch mengembalikan `NOT_FOUND` tanpa membocorkan tenant lain.
 
@@ -62,18 +62,17 @@ Tambahkan halaman publik-tertaut `/kds/{store_name}` di luar layout dashboard, s
 - Gunakan nama toko hanya untuk mencocokkan halaman dengan store pada claims pengguna. Semua query dan WebSocket tetap dibatasi ke `store_id` dari claims; jangan menerima tenant scope dari browser.
 - KDS API memakai DTO allowlist: opaque `ticket_id`, kode tiket, station, status, prioritas, waktu antre, nama item, jumlah, varian, meja, dan catatan persiapan. Jangan serialisasi model `Sale` atau `Store` penuh.
 - Jangan kirim nama/email/telepon/alamat pelanggan, identitas kasir, harga/modal/total, metode atau referensi pembayaran, UUID tenant/sale/user, token autentikasi, atau refresh token ke UI KDS.
-- Catatan adalah teks tidak tepercaya: batasi panjang, escape saat render, jangan izinkan HTML, dan jangan catat isi catatan ke log. Tampilkan hanya catatan persiapan; data kontak atau identitas pelanggan tidak boleh dimasukkan ke catatan KDS.
-- Responses antrean memakai `Cache-Control: no-store`; halaman tidak boleh diindeks (`noindex`) dan tidak memuat token dalam URL. Batasi CORS ke origin aplikasi, gunakan WebSocket bertiket autentikasi yang ada, serta jangan log payload tiket atau token.
+- Catatan adalah teks tidak tepercaya: batasi payload KDS hingga 500 karakter, escape saat render, jangan izinkan HTML, dan jangan catat isi catatan ke log. Tampilkan hanya catatan persiapan; data kontak atau identitas pelanggan tidak boleh dimasukkan ke catatan KDS.
+- Responses antrean memakai `Cache-Control: no-store`; halaman tidak boleh diindeks (`noindex`) dan tidak memuat token dalam URL. Batasi CORS ke origin same-origin atau `PUBLIC_APP_URL`, gunakan WebSocket bertiket autentikasi yang ada, serta jangan log payload tiket atau token.
 - Kegagalan autentikasi tidak boleh mengembalikan daftar publik kosong yang dapat disalahartikan sebagai antrean kosong; UI harus meminta login. Terapkan rate limit pada API KDS dan event realtime tetap store-scoped.
 
 Tambahkan pilihan stasiun pada create/edit produk. Perbarui service frontend, tipe data, lokalisasi Indonesia/Inggris, dokumentasi Swagger enhanced, dan kode generated dari `buf`.
 
 ## Verifikasi
 
-- Unit test pemetaan produk ke stasiun, transisi tiket, prioritas/FIFO, dan agregasi status pesanan.
-- Tes integrasi untuk tiket dari checkout kasir, pembayaran self-order dan gateway; hanya dibuat setelah lunas; retry idempoten; pesanan campuran; pembatalan/refund; serta penandaan disajikan.
-- Tes isolasi tenant dan izin untuk membaca antrean, mengubah status/prioritas, dan menandai pesanan disajikan.
-- Verifikasi halaman KDS menyegarkan antrean dari event realtime dan tetap dapat memuat ulang dari API.
+Tes yang disertakan mencakup normalisasi stasiun produk, transisi tiket, batas catatan, pemetaan permission, pembatasan CORS, isolasi tenant, pesanan campuran, status Ready to serve, dan pembuatan tiket setelah pembayaran self-order.
+
+Tes unit dapat dijalankan dengan `go test ./internal/product ./internal/kds ./internal/server`. Tes database di `internal/integration` memakai schema sementara dan memerlukan `TEST_DATABASE_DSN`.
 
 ## Batas fitur
 

@@ -306,6 +306,7 @@ func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, item
 				StoreID:      storeID,
 				ProductID:    productID,
 				ProductSKUID: skuIDRef,
+				KDSStation:   product.KDSStation,
 				Quantity:     item.Quantity,
 				UnitPrice:    unitPrice,
 				Discount:     0,

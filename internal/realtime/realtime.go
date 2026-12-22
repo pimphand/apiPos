@@ -40,6 +40,10 @@ const (
 	EventSelfOrderCreated  = "selforder.created"
 	EventSaleCancelled     = "sale.cancelled"
 	EventSaleRefunded      = "sale.refunded"
+	EventKDSTicketCreated  = "kds.ticket.created"
+	EventKDSTicketUpdated  = "kds.ticket.updated"
+	EventKDSOrderReady     = "kds.order.ready"
+	EventKDSOrderServed    = "kds.order.served"
 )
 
 // Event is a message pushed to subscribed WebSocket clients.

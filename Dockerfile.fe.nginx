@@ -138,6 +138,14 @@ server {
         try_files $uri /o/index.html;
     }
 
+    # KDS uses a store name in the public URL; the static HTML reads it client-side.
+    location = /kds {
+        return 301 /kds/;
+    }
+    location /kds/ {
+        try_files $uri /kds/index.html;
+    }
+
     # ---- SPA fallback (Astro static generated paths are real; island routing
     # relies on real paths, so a broad fallback is only for safety) --------
     location / {

@@ -31,6 +31,7 @@ import (
 	"apiPos/internal/auth"
 	gormdb "apiPos/internal/database/gorm"
 	"apiPos/internal/inventory"
+	"apiPos/internal/kds"
 	"apiPos/internal/report"
 	"apiPos/internal/repository"
 	"apiPos/internal/sale"
@@ -233,6 +234,64 @@ func TestTenantIsolation(t *testing.T) {
 		assert.NotEqual(t, "changed@example.com", stored.Email)
 		assert.True(t, stored.IsActive, "cross-store updates must not touch the other tenant's user")
 	})
+
+	t.Run("kds", func(t *testing.T) {
+		barItem := gormdb.SaleItem{
+			ID: uuid.New(), SaleID: tenantA.sale.ID, StoreID: tenantA.store.ID,
+			ProductID: tenantA.product.ID, KDSStation: kds.StationBar,
+			Quantity: 1, UnitPrice: tenantA.sale.GrandTotal, Subtotal: tenantA.sale.GrandTotal,
+		}
+		require.NoError(t, db.Create(&barItem).Error)
+
+		saleA, saleB := tenantA.sale, tenantB.sale
+		for _, order := range []*gormdb.Sale{&saleA, &saleB} {
+			order.OrderStatus = "COMPLETED"
+			require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
+				_, err := kds.CreateTicketsTx(tx, order)
+				return err
+			}))
+		}
+
+		ctxA := auth.ContextWithClaims(ctx, &auth.Claims{
+			UserID: tenantA.user.ID.String(), RoleName: "cashier", StoreID: tenantA.store.ID.String(),
+		})
+		svc := kds.NewService(db)
+		bar, err := svc.ListTickets(ctxA, tenantA.store.Name, kds.StationBar, "", 1, 20)
+		require.NoError(t, err)
+		require.Len(t, bar.Tickets, 1)
+		kitchen, err := svc.ListTickets(ctxA, tenantA.store.Name, kds.StationKitchen, "", 1, 20)
+		require.NoError(t, err)
+		require.Len(t, kitchen.Tickets, 1)
+		_, err = svc.ListTickets(ctxA, tenantB.store.Name, kds.StationKitchen, "", 1, 20)
+		requireDenied(t, err)
+
+		var otherTicket gormdb.KDSTicket
+		require.NoError(t, db.Where("store_id = ?", tenantB.store.ID).First(&otherTicket).Error)
+		_, err = svc.UpdateTicketStatus(ctxA, otherTicket.ID.String(), kds.StatusPreparing)
+		requireDenied(t, err)
+
+		for _, ticket := range []kds.QueueTicket{kitchen.Tickets[0], bar.Tickets[0]} {
+			_, err = svc.UpdateTicketStatus(ctxA, ticket.ID.String(), kds.StatusPreparing)
+			require.NoError(t, err)
+			_, err = svc.UpdateTicketStatus(ctxA, ticket.ID.String(), kds.StatusReady)
+			require.NoError(t, err)
+			if ticket.Station == kds.StationKitchen {
+				var updated gormdb.Sale
+				require.NoError(t, db.First(&updated, "id = ?", tenantA.sale.ID).Error)
+				assert.Equal(t, "ORDERED", updated.OrderStatus, "the order waits for the Bar ticket")
+			}
+		}
+		ready, err := svc.ListTickets(ctxA, tenantA.store.Name, kds.StationReadyToServe, "", 1, 20)
+		require.NoError(t, err)
+		require.Len(t, ready.Tickets, 1)
+		filteredReady, err := svc.ListTickets(ctxA, tenantA.store.Name, kds.StationReadyToServe, kds.StatusQueued, 1, 20)
+		require.NoError(t, err)
+		require.Empty(t, filteredReady.Tickets)
+		require.NoError(t, svc.MarkOrderServed(ctxA, ready.Tickets[0].ID.String()))
+		var served gormdb.Sale
+		require.NoError(t, db.First(&served, "id = ?", tenantA.sale.ID).Error)
+		assert.Equal(t, "COMPLETED", served.OrderStatus)
+	})
 }
 
 // newTestDB creates an isolated schema for this test run and returns a
@@ -265,6 +324,7 @@ func newTestDB(t *testing.T, dsn string) *gorm.DB {
 		&gormdb.Customer{},
 		&gormdb.Sale{},
 		&gormdb.SaleItem{},
+		&gormdb.KDSTicket{},
 		&gormdb.Payment{},
 		&gormdb.PaymentGatewayAccount{},
 		&gormdb.PaymentAttempt{},

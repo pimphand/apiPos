@@ -7,6 +7,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -26,6 +27,7 @@ import (
 	categoryv1 "apiPos/gen/category/v1"
 	customerv1 "apiPos/gen/customer/v1"
 	inventoryv1 "apiPos/gen/inventory/v1"
+	kdsv1 "apiPos/gen/kds/v1"
 	paymentv1 "apiPos/gen/payment/v1"
 	permissionv1 "apiPos/gen/permission/v1"
 	productv1 "apiPos/gen/product/v1"
@@ -50,6 +52,7 @@ import (
 	gormdb "apiPos/internal/database/gorm"
 	"apiPos/internal/handler"
 	"apiPos/internal/inventory"
+	"apiPos/internal/kds"
 	"apiPos/internal/payment"
 	paymentgateway "apiPos/internal/payment/gateway"
 	"apiPos/internal/permission"
@@ -359,6 +362,10 @@ func (s *Server) startHTTP() error {
 		return fmt.Errorf("failed to register accounting gateway: %w", err)
 	}
 
+	if err := kdsv1.RegisterKDSServiceHandlerFromEndpoint(ctx, mux, fmt.Sprintf("localhost:%d", s.config.GRPC.Port), opts); err != nil {
+		return fmt.Errorf("failed to register KDS gateway: %w", err)
+	}
+
 	importHandler := handler.NewProductImportHandler(s.productService, s.categoryService, s.repositories, s.authService)
 
 	httpMux := http.NewServeMux()
@@ -371,6 +378,7 @@ func (s *Server) startHTTP() error {
 	httpMux.HandleFunc("/api/v1/products/import", importHandler.ServeHTTP)
 	httpMux.HandleFunc("/api/v1/products/import-sample", importHandler.ServeSampleCSV)
 	httpMux.Handle("/api/v1/payment-gateways/midtrans/notifications", handler.NewPaymentGatewayWebhookHandler(s.paymentGatewayService, handler.NewActivityLogger(s.activityLogService)))
+	httpMux.Handle("/api/v1/kds/", noStore(kdsCORS(mux, s.config.PublicAppURL)))
 	httpMux.Handle("/api/", enableCORS(mux))
 
 	addr := fmt.Sprintf(":%d", s.config.HTTP.Port)
@@ -445,6 +453,7 @@ func (s *Server) registerServices() {
 	healthServer.SetServingStatus("settings.v1.SettingsService", healthpb.HealthCheckResponse_SERVING)
 	healthServer.SetServingStatus("selforder.v1.SelfOrderService", healthpb.HealthCheckResponse_SERVING)
 	healthServer.SetServingStatus("table.v1.TableService", healthpb.HealthCheckResponse_SERVING)
+	healthServer.SetServingStatus("kds.v1.KDSService", healthpb.HealthCheckResponse_SERVING)
 
 	logs := handler.NewActivityLogger(s.activityLogService)
 
@@ -502,6 +511,9 @@ func (s *Server) registerServices() {
 	tableHandler := handler.NewTableHandler(s.tableService, logs)
 	tablev1.RegisterTableServiceServer(s.grpcServer, tableHandler)
 
+	kdsHandler := handler.NewKDSHandler(kds.NewService(s.repositories.DB()), logs)
+	kdsv1.RegisterKDSServiceServer(s.grpcServer, kdsHandler)
+
 	accountingHandler := handler.NewAccountingHandler(s.accountingReport, s.accountingAdmin, s.accountingExport, s.accountingPosting, s.repositories)
 	accountingv1.RegisterAccountingServiceServer(s.grpcServer, accountingHandler)
 
@@ -520,6 +532,53 @@ func enableCORS(h http.Handler) http.Handler {
 		}
 		h.ServeHTTP(w, r)
 	})
+}
+
+func noStore(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		h.ServeHTTP(w, r)
+	})
+}
+
+func kdsCORS(h http.Handler, publicAppURL string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		origin := r.Header.Get("Origin")
+		if origin != "" {
+			requestOrigin := originOf(origin)
+			configuredOrigin := originOf(publicAppURL)
+			scheme := "http"
+			if r.TLS != nil {
+				scheme = "https"
+			}
+			if forwarded := strings.ToLower(strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-Proto"), ",")[0])); forwarded == "http" || forwarded == "https" {
+				scheme = forwarded
+			}
+			sameOrigin := scheme + "://" + strings.ToLower(r.Host)
+			if requestOrigin == "" || (requestOrigin != sameOrigin && requestOrigin != configuredOrigin) {
+				http.Error(w, "origin not allowed", http.StatusForbidden)
+				return
+			}
+			w.Header().Set("Access-Control-Allow-Origin", requestOrigin)
+			w.Header().Add("Vary", "Origin")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Accept, Authorization, Content-Type, X-Requested-With")
+			w.Header().Set("Access-Control-Max-Age", "86400")
+		}
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		h.ServeHTTP(w, r)
+	})
+}
+
+func originOf(raw string) string {
+	parsed, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.User != nil {
+		return ""
+	}
+	return strings.ToLower(parsed.Scheme + "://" + parsed.Host)
 }
 
 // endpointPermissions maps gRPC method paths to the permission required to
@@ -578,13 +637,19 @@ func endpointPermissions() map[string]string {
 		"/inventory.v1.InventoryService/GetLowStockAlert":  "inventory.read",
 
 		// ── Sale ──────────────────────────────────────────────────
-		"/sale.v1.SaleService/CreateSale":       "sales.create",
-		"/sale.v1.SaleService/GetSale":          "sales.read",
-		"/sale.v1.SaleService/GetSaleByInvoice": "sales.read",
-		"/sale.v1.SaleService/ListSales":        "sales.read",
+		"/sale.v1.SaleService/CreateSale":               "sales.create",
+		"/sale.v1.SaleService/GetSale":                  "sales.read",
+		"/sale.v1.SaleService/GetSaleByInvoice":         "sales.read",
+		"/sale.v1.SaleService/ListSales":                "sales.read",
 		"/sale.v1.SaleService/ListActiveSelfOrderSales": "sales.read",
-		"/sale.v1.SaleService/CancelSale":       "sales.cancel",
-		"/sale.v1.SaleService/RefundSale":       "sales.refund",
+		"/sale.v1.SaleService/CancelSale":               "sales.cancel",
+		"/sale.v1.SaleService/RefundSale":               "sales.refund",
+
+		// ── Kitchen Display ────────────────────────────────────────
+		"/kds.v1.KDSService/ListTickets":        "kds.read",
+		"/kds.v1.KDSService/UpdateTicketStatus": "kds.update",
+		"/kds.v1.KDSService/SetTicketPriority":  "kds.update",
+		"/kds.v1.KDSService/MarkOrderServed":    "kds.update",
 
 		// ── Payment ───────────────────────────────────────────────
 		"/payment.v1.PaymentService/CreatePayment":                "payments.create",

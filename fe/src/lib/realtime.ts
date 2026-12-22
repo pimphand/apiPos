@@ -34,6 +34,10 @@ export const RealtimeEventType = {
   selfOrderCreated: 'selforder.created',
   saleCancelled: 'sale.cancelled',
   saleRefunded: 'sale.refunded',
+  kdsTicketCreated: 'kds.ticket.created',
+  kdsTicketUpdated: 'kds.ticket.updated',
+  kdsOrderReady: 'kds.order.ready',
+  kdsOrderServed: 'kds.order.served',
 } as const;
 
 type Handler = (ev: RealtimeEvent) => void;

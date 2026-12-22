@@ -41,9 +41,12 @@ func NewService(repos *repository.Repositories) *Service {
 
 // CreateProduct creates a new product
 func (s *Service) CreateProduct(ctx context.Context, req CreateProductRequest) (*gormdb.Product, error) {
+	kdsStation, err := normalizeKDSStation(req.KDSStation)
+	if err != nil {
+		return nil, err
+	}
 	// Parse category_id
 	var categoryID uuid.UUID
-	var err error
 	if req.CategoryID != "" {
 		categoryID, err = uuid.Parse(req.CategoryID)
 		if err != nil {
@@ -55,6 +58,7 @@ func (s *Service) CreateProduct(ctx context.Context, req CreateProductRequest) (
 		SKU:          req.SKU,
 		Barcode:      req.Barcode,
 		Name:         req.Name,
+		KDSStation:   kdsStation,
 		Description:  req.Description,
 		CategoryID:   categoryID,
 		CostPrice:    req.CostPrice,
@@ -273,6 +277,13 @@ func (s *Service) UpdateProduct(ctx context.Context, req UpdateProductRequest) (
 		}
 		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to get product", err)
 	}
+	if req.KDSStation != "" {
+		station, err := normalizeKDSStation(req.KDSStation)
+		if err != nil {
+			return nil, err
+		}
+		product.KDSStation = station
+	}
 
 	// Update product fields
 	if req.Name != "" {
@@ -466,6 +477,7 @@ func (s *Service) GetLowStockProducts(ctx context.Context, page, perPage int32) 
 // CreateProductRequest represents the request to create a product
 type CreateProductRequest struct {
 	Name         string
+	KDSStation   string
 	Description  string
 	CategoryID   string
 	CostPrice    float64
@@ -491,6 +503,7 @@ type CreateProductRequest struct {
 type UpdateProductRequest struct {
 	ID           string
 	Name         string
+	KDSStation   string
 	Description  string
 	CategoryID   string
 	CostPrice    float64
@@ -501,6 +514,17 @@ type UpdateProductRequest struct {
 	// SKU updates
 	SKUUpdates   []SKUUpdateItem
 	SKUsToDelete []string
+}
+
+func normalizeKDSStation(station string) (string, error) {
+	station = strings.ToUpper(strings.TrimSpace(station))
+	if station == "" {
+		return "KITCHEN", nil
+	}
+	if station != "BAR" && station != "KITCHEN" {
+		return "", apperror.Wrap(apperror.ErrInvalidRequest, "KDS station must be BAR or KITCHEN", nil)
+	}
+	return station, nil
 }
 
 // SKUUpdateItem represents an SKU to create or update

@@ -57,6 +57,7 @@ function normalizeProduct(raw: Record<string, unknown>): Product {
   return {
     id: String(raw.id ?? ''),
     name: String(raw.name ?? ''),
+    kds_station: String(raw.kds_station ?? raw.kdsStation ?? 'KITCHEN') === 'BAR' ? 'BAR' : 'KITCHEN',
     description: String(raw.description ?? ''),
     category_id: String(raw.category_id ?? raw.categoryId ?? ''),
     category_name:

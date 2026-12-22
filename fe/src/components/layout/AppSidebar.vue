@@ -83,6 +83,7 @@ const menuGroups = computed(() => {
       items: [
         { label: t('sidebar.dashboard'), icon: LayoutDashboard, href: '/dashboard' },
         { label: t('sidebar.pos'), icon: ShoppingCart, href: '/pos', permission: 'sales.create' },
+        { label: t('sidebar.kds'), icon: ClipboardList, href: '/kds/', permission: 'kds.read' },
       ],
     },
     {

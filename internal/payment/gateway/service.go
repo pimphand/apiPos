@@ -17,6 +17,7 @@ import (
 	"apiPos/internal/apperror"
 	"apiPos/internal/auth"
 	gormdb "apiPos/internal/database/gorm"
+	"apiPos/internal/kds"
 	"apiPos/internal/realtime"
 	"apiPos/internal/repository"
 	"apiPos/internal/selforder"
@@ -513,6 +514,7 @@ func (s *Service) finalize(ctx context.Context, attempt *gormdb.PaymentAttempt, 
 	}
 	transitioned := false
 	orderSource := ""
+	ticketsCreated := false
 	err := s.repos.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var current gormdb.PaymentAttempt
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND store_id = ?", attempt.ID, attempt.StoreID).First(&current).Error; err != nil {
@@ -543,6 +545,10 @@ func (s *Service) finalize(ctx context.Context, attempt *gormdb.PaymentAttempt, 
 			return err
 		}
 		sale.Status = "PAID"
+		ticketsCreated, err = kds.CreateTicketsTx(tx, &sale)
+		if err != nil {
+			return err
+		}
 		var items []gormdb.SaleItem
 		if err := tx.Where("sale_id = ? AND store_id = ?", sale.ID, sale.StoreID).Find(&items).Error; err != nil {
 			return err
@@ -567,6 +573,9 @@ func (s *Service) finalize(ctx context.Context, attempt *gormdb.PaymentAttempt, 
 		return false, apperror.Wrap(apperror.ErrInternal, "Failed to finalize provider payment", err)
 	}
 	if transitioned {
+		if ticketsCreated {
+			realtime.Publish(realtime.Event{Event: realtime.EventKDSTicketCreated, Resource: "kds_tickets", StoreID: attempt.StoreID.String()})
+		}
 		realtime.Publish(realtime.Event{
 			Event: realtime.EventSaleCreated, Resource: "sales", ResourceID: attempt.SaleID.String(), StoreID: attempt.StoreID.String(),
 			Data: map[string]any{"order_source": orderSource, "status": "PAID", "provider": attempt.Provider},

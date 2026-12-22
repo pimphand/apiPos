@@ -1,0 +1,89 @@
+syntax = "proto3";
+
+package kds.v1;
+
+option go_package = "apiPos/gen/kds/v1;kdsv1";
+
+import "google/api/annotations.proto";
+
+service KDSService {
+  rpc ListTickets(ListTicketsRequest) returns (ListTicketsResponse) {
+    option (google.api.http) = { get: "/api/v1/kds/tickets" };
+  }
+
+  rpc UpdateTicketStatus(UpdateTicketStatusRequest) returns (KDSActionResponse) {
+    option (google.api.http) = {
+      patch: "/api/v1/kds/tickets/{ticket_id}/status"
+      body: "*"
+    };
+  }
+
+  rpc SetTicketPriority(SetTicketPriorityRequest) returns (KDSActionResponse) {
+    option (google.api.http) = {
+      patch: "/api/v1/kds/tickets/{ticket_id}/priority"
+      body: "*"
+    };
+  }
+
+  rpc MarkOrderServed(MarkOrderServedRequest) returns (KDSActionResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/kds/tickets/{ticket_id}/served"
+      body: "*"
+    };
+  }
+}
+
+message ListTicketsRequest {
+  string store_name = 1;
+  string station = 2;
+  string status = 3;
+  int32 page = 4;
+  int32 per_page = 5;
+}
+
+message ListTicketsResponse {
+  repeated KDSQueueTicket tickets = 1;
+  int64 total_count = 2;
+  int32 page = 3;
+  int32 per_page = 4;
+  string store_name = 5;
+}
+
+message KDSQueueTicket {
+  string ticket_id = 1;
+  string display_code = 2;
+  string station = 3;
+  string status = 4;
+  bool is_priority = 5;
+  string created_at = 6;
+  string started_at = 7;
+  string ready_at = 8;
+  string table_no = 9;
+  string notes = 10;
+  repeated KDSItem items = 11;
+}
+
+message KDSItem {
+  string name = 1;
+  int32 quantity = 2;
+  string variant = 3;
+}
+
+message UpdateTicketStatusRequest {
+  string ticket_id = 1;
+  string status = 2;
+}
+
+message SetTicketPriorityRequest {
+  string ticket_id = 1;
+  bool is_priority = 2;
+}
+
+message MarkOrderServedRequest {
+  string ticket_id = 1;
+}
+
+message KDSActionResponse {
+  bool success = 1;
+  string status = 2;
+}

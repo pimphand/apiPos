@@ -32,6 +32,9 @@
       "name": "InventoryService"
     },
     {
+      "name": "KDSService"
+    },
+    {
       "name": "PaymentService"
     },
     {
@@ -2290,6 +2293,176 @@
         ],
         "tags": [
           "InventoryService"
+        ]
+      }
+    },
+    "/api/v1/kds/tickets": {
+      "get": {
+        "operationId": "KDSService_ListTickets",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListTicketsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "storeName",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "station",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "perPage",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "KDSService"
+        ]
+      }
+    },
+    "/api/v1/kds/tickets/{ticketId}/priority": {
+      "patch": {
+        "operationId": "KDSService_SetTicketPriority",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1KDSActionResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "ticketId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/KDSServiceSetTicketPriorityBody"
+            }
+          }
+        ],
+        "tags": [
+          "KDSService"
+        ]
+      }
+    },
+    "/api/v1/kds/tickets/{ticketId}/served": {
+      "post": {
+        "operationId": "KDSService_MarkOrderServed",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1KDSActionResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "ticketId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/KDSServiceMarkOrderServedBody"
+            }
+          }
+        ],
+        "tags": [
+          "KDSService"
+        ]
+      }
+    },
+    "/api/v1/kds/tickets/{ticketId}/status": {
+      "patch": {
+        "operationId": "KDSService_UpdateTicketStatus",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1KDSActionResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "ticketId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/KDSServiceUpdateTicketStatusBody"
+            }
+          }
+        ],
+        "tags": [
+          "KDSService"
         ]
       }
     },
@@ -5653,6 +5826,25 @@
         }
       }
     },
+    "KDSServiceMarkOrderServedBody": {
+      "type": "object"
+    },
+    "KDSServiceSetTicketPriorityBody": {
+      "type": "object",
+      "properties": {
+        "isPriority": {
+          "type": "boolean"
+        }
+      }
+    },
+    "KDSServiceUpdateTicketStatusBody": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string"
+        }
+      }
+    },
     "PermissionServiceUpdatePermissionBody": {
       "type": "object",
       "properties": {
@@ -5872,6 +6064,9 @@
             "type": "string"
           },
           "title": "SKU IDs to delete"
+        },
+        "kdsStation": {
+          "type": "string"
         }
       }
     },
@@ -7071,6 +7266,9 @@
             "type": "object",
             "$ref": "#/definitions/v1ProductSKUUpdate"
           }
+        },
+        "kdsStation": {
+          "type": "string"
         }
       }
     },
@@ -7722,6 +7920,74 @@
         }
       }
     },
+    "v1KDSActionResponse": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        }
+      }
+    },
+    "v1KDSItem": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "quantity": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "variant": {
+          "type": "string"
+        }
+      }
+    },
+    "v1KDSQueueTicket": {
+      "type": "object",
+      "properties": {
+        "ticketId": {
+          "type": "string"
+        },
+        "displayCode": {
+          "type": "string"
+        },
+        "station": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "isPriority": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "startedAt": {
+          "type": "string"
+        },
+        "readyAt": {
+          "type": "string"
+        },
+        "tableNo": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KDSItem"
+          }
+        }
+      }
+    },
     "v1LedgerLine": {
       "type": "object",
       "properties": {
@@ -8128,6 +8394,33 @@
         "perPage": {
           "type": "integer",
           "format": "int32"
+        }
+      }
+    },
+    "v1ListTicketsResponse": {
+      "type": "object",
+      "properties": {
+        "tickets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KDSQueueTicket"
+          }
+        },
+        "totalCount": {
+          "type": "string",
+          "format": "int64"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "perPage": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "storeName": {
+          "type": "string"
         }
       }
     },
@@ -8619,6 +8912,9 @@
           "format": "int32"
         },
         "categoryName": {
+          "type": "string"
+        },
+        "kdsStation": {
           "type": "string"
         }
       }

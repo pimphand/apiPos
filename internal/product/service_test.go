@@ -41,6 +41,31 @@ func TestMapProductConfigurationErrorPreservesUniqueViolation(t *testing.T) {
 	assert.Equal(t, "Product SKU already exists", mapped.Message)
 }
 
+func TestNormalizeKDSStation(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		want    string
+		wantErr bool
+	}{
+		{name: "default kitchen", input: "", want: "KITCHEN"},
+		{name: "bar case insensitive", input: " bar ", want: "BAR"},
+		{name: "kitchen", input: "KITCHEN", want: "KITCHEN"},
+		{name: "invalid station", input: "PATIO", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := normalizeKDSStation(tt.input)
+			if tt.wantErr {
+				assert.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
 func (m *mockProductRepo) Create(ctx context.Context, product *gormdb.Product) error {
 	if m.createFunc != nil {
 		return m.createFunc(ctx, product)
@@ -233,6 +258,7 @@ func TestProductService_CreateProduct(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Equal(t, "Test Product", product.Name)
+		assert.Equal(t, "KITCHEN", product.KDSStation)
 		assert.Equal(t, int32(100), product.Stock)
 	})
 }

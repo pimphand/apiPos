@@ -15,6 +15,7 @@ import (
 	"apiPos/internal/accounting"
 	"apiPos/internal/apperror"
 	gormdb "apiPos/internal/database/gorm"
+	"apiPos/internal/kds"
 	"apiPos/internal/realtime"
 	"apiPos/internal/repository"
 )
@@ -145,6 +146,7 @@ func (s *Service) CreateSale(ctx context.Context, req CreateSaleRequest) (*SaleD
 	// Execute checkout in a database transaction
 	var saleDetail SaleDetail
 	var replay *gormdb.Sale
+	ticketsCreated := false
 
 	err = s.repos.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if checkoutID != nil {
@@ -313,8 +315,10 @@ func (s *Service) CreateSale(ctx context.Context, req CreateSaleRequest) (*SaleD
 
 			saleItem := &gormdb.SaleItem{
 				SaleID:       sale.ID,
+				StoreID:      storeID,
 				ProductID:    productID,
 				ProductSKUID: lineSkuID, // exact SKU sold -> exact restore on refund
+				KDSStation:   product.KDSStation,
 				Quantity:     item.Quantity,
 				UnitPrice:    item.UnitPrice,
 				Discount:     item.Discount,
@@ -388,6 +392,10 @@ func (s *Service) CreateSale(ctx context.Context, req CreateSaleRequest) (*SaleD
 				Update("status", sale.Status).Error; err != nil {
 				return apperror.Wrap(apperror.ErrInternal, "Failed to update sale status", err)
 			}
+			ticketsCreated, err = kds.CreateTicketsTx(tx, sale)
+			if err != nil {
+				return err
+			}
 		}
 
 		// Persist the shift OUT ledger rows (insert-only) in the same transaction.
@@ -446,6 +454,9 @@ func (s *Service) CreateSale(ctx context.Context, req CreateSaleRequest) (*SaleD
 			"status":         saleDetail.Sale.Status,      // always PAID at this point
 		},
 	})
+	if ticketsCreated {
+		realtime.Publish(realtime.Event{Event: realtime.EventKDSTicketCreated, Resource: "kds_tickets", StoreID: storeID.String()})
+	}
 	// Also emit an inventory change so product browsers refresh stock levels.
 	realtime.PublishFromContext(ctx, realtime.Event{
 		Event:      realtime.EventInventoryAdjusted,
@@ -806,6 +817,9 @@ func (s *Service) CancelSale(ctx context.Context, id, actorID, storeID string) e
 		// Update sale status (column-only: Save() would re-write customer_id,
 		// which is the zero UUID for walk-in sales and would violate the FK).
 		sale.Status = StatusCancelled
+		if err := kds.CancelTicketsTx(tx, sale.ID, sale.StoreID); err != nil {
+			return apperror.Wrap(apperror.ErrInternal, "Failed to cancel KDS tickets", err)
+		}
 		return tx.Model(&gormdb.Sale{}).Where("id = ?", sale.ID).Update("status", sale.Status).Error
 	})
 
@@ -819,6 +833,7 @@ func (s *Service) CancelSale(ctx context.Context, id, actorID, storeID string) e
 		ResourceID: sale.ID.String(),
 		StoreID:    sale.StoreID.String(),
 	})
+	realtime.Publish(realtime.Event{Event: realtime.EventKDSTicketUpdated, Resource: "kds_tickets", StoreID: sale.StoreID.String()})
 	realtime.PublishFromContext(ctx, realtime.Event{
 		Event:      realtime.EventInventoryAdjusted,
 		Resource:   "sales",
@@ -898,6 +913,9 @@ func (s *Service) RefundSale(ctx context.Context, id, actorID, storeID string) e
 		// Update sale status (column-only: Save() would re-write customer_id,
 		// which is the zero UUID for walk-in sales and would violate the FK).
 		sale.Status = StatusRefunded
+		if err := kds.CancelTicketsTx(tx, sale.ID, sale.StoreID); err != nil {
+			return apperror.Wrap(apperror.ErrInternal, "Failed to cancel KDS tickets", err)
+		}
 		return tx.Model(&gormdb.Sale{}).Where("id = ?", sale.ID).Update("status", sale.Status).Error
 	})
 
@@ -911,6 +929,7 @@ func (s *Service) RefundSale(ctx context.Context, id, actorID, storeID string) e
 		ResourceID: sale.ID.String(),
 		StoreID:    sale.StoreID.String(),
 	})
+	realtime.Publish(realtime.Event{Event: realtime.EventKDSTicketUpdated, Resource: "kds_tickets", StoreID: sale.StoreID.String()})
 	realtime.PublishFromContext(ctx, realtime.Event{
 		Event:      realtime.EventInventoryAdjusted,
 		Resource:   "sales",

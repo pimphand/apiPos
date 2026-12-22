@@ -97,6 +97,7 @@ message CreateProductRequest {
   string batch_number = 18;
   string location = 19;
   repeated ProductSKUUpdate sku_updates = 20;
+  string kds_station = 21;
 }
 
 message GetProductRequest {
@@ -150,6 +151,7 @@ message UpdateProductRequest {
   repeated ProductSKUUpdate sku_updates = 10;
   // SKU IDs to delete
   repeated string sku_ids_to_delete = 11;
+  string kds_station = 12;
 }
 
 message ProductSKUUpdate {
@@ -227,6 +229,7 @@ message Product {
   repeated ProductSKU skus = 12;
   int32 sku_count = 13;
   string category_name = 14;
+  string kds_station = 15;
 }
 
 message ProductSKU {

@@ -90,6 +90,7 @@ export interface ListCategoriesResponse extends PaginationResponse {
 export interface Product {
   id: string;
   name: string;
+  kds_station: 'BAR' | 'KITCHEN';
   description: string;
   category_id: string;
   category_name?: string;
@@ -133,6 +134,7 @@ export interface ProductSKU {
 
 export interface CreateProductRequest {
   name: string;
+  kds_station?: 'BAR' | 'KITCHEN';
   description?: string;
   category_id: string;
   cost_price: number;
@@ -154,6 +156,7 @@ export interface CreateProductRequest {
 
 export interface UpdateProductRequest {
   name?: string;
+  kds_station?: 'BAR' | 'KITCHEN';
   description?: string;
   category_id?: string;
   cost_price?: number;
