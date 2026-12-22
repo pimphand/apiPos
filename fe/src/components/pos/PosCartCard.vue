@@ -31,6 +31,7 @@ const props = defineProps<{
   holds: HeldOrder[];
   restoring: boolean;
   cartCount: number;
+  readOnly?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -52,7 +53,7 @@ const t = useLocaleStore().t;
   <Card class="min-w-0 flex-1 flex flex-col">
     <CardHeader class="flex flex-col items-start justify-between gap-2 pb-2 sm:flex-row sm:items-center">
       <CardTitle class="text-base sm:text-lg">{{ t('admin.pos.cart') }}</CardTitle>
-      <div class="flex w-full gap-1.5 sm:w-auto">
+      <div v-if="!readOnly" class="flex w-full gap-1.5 sm:w-auto">
         <Button
           variant="outline"
           size="sm"
@@ -70,7 +71,7 @@ const t = useLocaleStore().t;
       </div>
     </CardHeader>
 
-    <PosHeldOrders
+    <PosHeldOrders v-if="!readOnly"
       :orders="holds"
       :restoring="restoring"
       :cart-count="cartCount"
@@ -102,14 +103,15 @@ const t = useLocaleStore().t;
                 <div class="text-xs text-muted-foreground leading-snug">{{ item.sku_code }} <br> {{ formatCurrency(item.unit_price) }}</div>
               </TableCell>
               <TableCell class="px-1 py-2 sm:px-2">
-                <div class="flex items-center justify-center gap-0.5">
+                <div v-if="!readOnly" class="flex items-center justify-center gap-0.5">
                   <Button variant="outline" size="sm" class="h-7 w-7 p-0" @click="emit('updateQty', item, -1)">−</Button>
                   <span class="w-7 text-center text-sm tabular-nums">{{ item.quantity }}</span>
                   <Button variant="outline" size="sm" class="h-7 w-7 p-0" @click="emit('updateQty', item, 1)" :disabled="item.quantity >= item.stock">+</Button>
                 </div>
+                <span v-else class="block text-center text-sm tabular-nums">{{ item.quantity }}</span>
               </TableCell>
               <TableCell class="px-2 py-2 text-right text-sm tabular-nums sm:px-3">{{ formatCurrency(item.unit_price * item.quantity) }}</TableCell>
-              <TableCell class="px-1 py-2">
+              <TableCell v-if="!readOnly" class="px-1 py-2">
                 <Button variant="ghost" size="sm" class="h-7 w-7 p-0 text-destructive" @click="emit('removeItem', item)">
                   <Trash></Trash>
                 </Button>

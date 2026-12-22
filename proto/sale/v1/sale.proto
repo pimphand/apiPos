@@ -176,6 +176,7 @@ message Sale {
   string updated_at = 16;
   string notes = 17;
   string table_no = 18;
+  string order_source = 19;
 }
 
 message SaleItem {

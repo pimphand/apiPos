@@ -939,6 +939,7 @@ type Sale struct {
 	UpdatedAt     string                 `protobuf:"bytes,16,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	Notes         string                 `protobuf:"bytes,17,opt,name=notes,proto3" json:"notes,omitempty"`
 	TableNo       string                 `protobuf:"bytes,18,opt,name=table_no,json=tableNo,proto3" json:"table_no,omitempty"`
+	OrderSource   string                 `protobuf:"bytes,19,opt,name=order_source,json=orderSource,proto3" json:"order_source,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1095,6 +1096,13 @@ func (x *Sale) GetNotes() string {
 func (x *Sale) GetTableNo() string {
 	if x != nil {
 		return x.TableNo
+	}
+	return ""
+}
+
+func (x *Sale) GetOrderSource() string {
+	if x != nil {
+		return x.OrderSource
 	}
 	return ""
 }
@@ -1397,7 +1405,7 @@ const file_sale_v1_sale_proto_rawDesc = "" +
 	"\bpayments\x18\x03 \x03(\v2\x10.sale.v1.PaymentR\bpayments\x12\x1f\n" +
 	"\vamount_paid\x18\x04 \x01(\x01R\n" +
 	"amountPaid\x12\x16\n" +
-	"\x06change\x18\x05 \x01(\x01R\x06change\"\x90\x04\n" +
+	"\x06change\x18\x05 \x01(\x01R\x06change\"\xb3\x04\n" +
 	"\x04Sale\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12%\n" +
 	"\x0einvoice_number\x18\x02 \x01(\tR\rinvoiceNumber\x12\x19\n" +
@@ -1424,7 +1432,8 @@ const file_sale_v1_sale_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\x10 \x01(\tR\tupdatedAt\x12\x14\n" +
 	"\x05notes\x18\x11 \x01(\tR\x05notes\x12\x19\n" +
-	"\btable_no\x18\x12 \x01(\tR\atableNo\"\xd3\x02\n" +
+	"\btable_no\x18\x12 \x01(\tR\atableNo\x12!\n" +
+	"\forder_source\x18\x13 \x01(\tR\vorderSource\"\xd3\x02\n" +
 	"\bSaleItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\asale_id\x18\x02 \x01(\tR\x06saleId\x12\x1d\n" +

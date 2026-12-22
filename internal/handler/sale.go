@@ -249,6 +249,7 @@ func toProtoSale(s *gormdb.Sale, repos *repository.Repositories) *salev1.Sale {
 		Tax:           s.Tax,
 		GrandTotal:    s.GrandTotal,
 		Status:        s.Status,
+		OrderSource:   s.OrderSource,
 		CreatedAt:     s.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
 		UpdatedAt:     s.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"),
 	}

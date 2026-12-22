@@ -805,6 +805,7 @@ export default {
     sales: {
       confirmPayment: 'Confirm payment',
       confirmPaymentHint: 'Verify that the funds were received before confirming.',
+      pendingSelfOrderUseInbox: 'Process self-order payments from the cashier self-order inbox.',
       paymentConfirmed: 'Payment confirmed',
       paymentReference: 'Payment reference',
       title: 'Sales',
@@ -1037,6 +1038,7 @@ export default {
       inputAmountToSeeChange: 'Enter amount to see change',
       midtransHint: 'The customer will complete this payment in Midtrans Snap.',
       midtransUnavailable: 'Midtrans is not active for this store or the POS is offline.',
+      pendingSaleRequiresOnline: 'Reconnect to the internet before paying this pending sale.',
       midtransSuccess: 'Midtrans payment successful.',
       midtransPending: 'Payment is still pending confirmation. Check the sale status shortly.',
       midtransFailed: 'Midtrans could not complete this payment.',

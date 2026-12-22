@@ -6619,6 +6619,10 @@
           "type": "string",
           "description": "PENDING, PAID, CANCELLED, REFUNDED"
         },
+        "order_source": {
+          "type": "string",
+          "example": "CASHIER"
+        },
         "item_count": {
           "type": "integer",
           "format": "int32"

@@ -171,6 +171,13 @@ func (s *Service) CreatePayment(ctx context.Context, req CreatePaymentRequest) (
 			Updates(map[string]any{"status": sale.Status, "cashier_payment_requested": false}).Error; err != nil {
 			return err
 		}
+		if sale.ShiftID != nil {
+			if err := tx.Model(&gormdb.ShiftItem{}).
+				Where("sale_id = ? AND store_id = ? AND direction = ?", sale.ID, storeID, "OUT").
+				Update("payment_method", payment.PaymentMethod).Error; err != nil {
+				return err
+			}
+		}
 		ticketsCreated, err = kds.CreateTicketsTx(tx, &sale)
 		if err != nil {
 			return err

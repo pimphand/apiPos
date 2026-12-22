@@ -7,6 +7,7 @@ import { useLocaleStore } from '@/stores/locale';
 import { usePageGuard } from '@/composables/usePageGuard';
 import { apiMessage } from '@/lib/apiError';
 import { can } from '@/lib/rbac';
+import { navigateTo } from '@/lib/navigation';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
 import type { Sale, SaleDetailResponse } from '@/types';
 import DashboardShell from '@/components/layout/DashboardShell.vue';
@@ -83,6 +84,10 @@ async function load() {
 function applyFilter() {
   page.value = 1;
   load();
+}
+
+function payInPOS(sale: Sale) {
+  navigateTo(`/pos/?pending_sale_id=${encodeURIComponent(sale.id)}`);
 }
 
 async function openDetail(sale: Sale) {
@@ -232,7 +237,15 @@ watch(isReady, (r) => {
                 <TableCell>{{ sale.item_count ?? '—' }}</TableCell>
                 <TableCell class="text-right font-medium">{{ formatCurrency(sale.grand_total) }}</TableCell>
                 <TableCell>
-                  <Badge :variant="saleStatusVariant(sale.status)">{{ t(saleStatusKey(sale.status)) }}</Badge>
+                  <Button
+                    v-if="sale.status === 'PENDING' && sale.order_source !== 'SELF_ORDER' && can(authStore.currentUser, 'sales.create') && can(authStore.currentUser, 'payments.create')"
+                    variant="ghost"
+                    size="sm"
+                    class="h-auto p-0 font-normal"
+                    :aria-label="t('admin.sales.confirmPayment')"
+                    @click="payInPOS(sale)"
+                  ><Badge :variant="saleStatusVariant(sale.status)">{{ t(saleStatusKey(sale.status)) }}</Badge></Button>
+                  <Badge v-else :variant="saleStatusVariant(sale.status)">{{ t(saleStatusKey(sale.status)) }}</Badge>
                 </TableCell>
                 <TableCell class="text-muted-foreground">{{ formatDateTime(sale.created_at) }}</TableCell>
                 <TableCell class="text-right">

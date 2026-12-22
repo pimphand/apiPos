@@ -35,6 +35,7 @@ import type {
   ShiftSummary,
   HeldOrder,
   HeldOrderItem,
+  SaleDetailResponse,
   StoreSettings,
   StoreInfo,
   OrderChannel,
@@ -216,6 +217,7 @@ const customersLoading = ref(false);
 
 const paymentOpen = ref(false);
 const processing = ref(false);
+const pendingSaleForPayment = ref<SaleDetailResponse | null>(null);
 const pendingGatewaySale = ref<{
   detail: Awaited<ReturnType<typeof saleService.create>>;
   lines: ReceiptLine[];
@@ -324,9 +326,10 @@ async function startPendingGatewayPayment(pending: NonNullable<typeof pendingGat
   await openGatewayCheckout(checkout);
 }
 
-const subtotal = computed(() => cart.value.reduce((sum, item) => sum + item.unit_price * item.quantity, 0));
-const taxAmount = computed(() => Math.round(subtotal.value * (taxRate.value / 100)));
-const grandTotal = computed(() => subtotal.value + taxAmount.value - discount.value);
+const subtotal = computed(() => pendingSaleForPayment.value?.sale.subtotal ?? cart.value.reduce((sum, item) => sum + item.unit_price * item.quantity, 0));
+const taxAmount = computed(() => pendingSaleForPayment.value?.sale.tax ?? Math.round(subtotal.value * (taxRate.value / 100)));
+const grandTotal = computed(() => pendingSaleForPayment.value?.sale.grand_total ?? subtotal.value + taxAmount.value - discount.value);
+const paymentDue = computed(() => Math.max(0, Math.round((grandTotal.value - (pendingSaleForPayment.value?.amount_paid ?? 0)) * 100) / 100));
 /** SKU → total quantity in the cart (live stock badges in PosProductBrowser). */
 const cartQuantities = computed(() => {
   const quantities: Record<string, number> = {};
@@ -460,6 +463,48 @@ function clearCart() {
   taxRate.value = defaultTaxRate.value;
   customerName.value = '';
   orderChannel.value = 'dinein';
+}
+
+function clearPendingSaleQuery() {
+  const url = new URL(window.location.href);
+  url.searchParams.delete('pending_sale_id');
+  window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+}
+
+async function loadPendingSaleFromURL() {
+  const saleID = new URL(window.location.href).searchParams.get('pending_sale_id');
+  if (!saleID) return;
+  try {
+    const detail = await saleService.get(saleID);
+    if (detail.sale.status !== 'PENDING') {
+      clearPendingSaleQuery();
+      const statusKey = `admin.sales.status${detail.sale.status.charAt(0)}${detail.sale.status.slice(1).toLowerCase()}`;
+      ui.addToast('warning', t(statusKey));
+      return;
+    }
+    if (detail.sale.order_source === 'SELF_ORDER') {
+      clearPendingSaleQuery();
+      ui.addToast('warning', t('admin.sales.pendingSelfOrderUseInbox'));
+      return;
+    }
+    pendingSaleForPayment.value = detail;
+    cart.value = detail.items.map((item) => ({
+      product_id: item.product_id,
+      sku_id: item.sku_id || item.product_id,
+      name: item.product_name || item.product_id,
+      sku_code: [item.sku_code, item.variant].filter(Boolean).join(' · '),
+      unit_price: item.unit_price,
+      quantity: item.quantity,
+      stock: item.quantity,
+      original_stock: item.quantity,
+    }));
+    discount.value = detail.sale.discount;
+    taxRate.value = detail.sale.subtotal > 0 ? (detail.sale.tax / detail.sale.subtotal) * 100 : 0;
+    customerName.value = detail.sale.customer_name || '';
+  } catch (error) {
+    clearPendingSaleQuery();
+    ui.addToast('error', apiMessage(error));
+  }
 }
 
 // ---- Held orders (docs/pos-hold-order.md) --------------------------------
@@ -663,8 +708,71 @@ async function performRestore(h: HeldOrder) {
 
 function openPayment() {
   if (cart.value.length === 0) return;
+  if (pendingSaleForPayment.value && !isOnline.value) {
+    ui.addToast('error', t('admin.pos.pendingSaleRequiresOnline'));
+    return;
+  }
   paymentOpen.value = true;
-  loadCustomers();
+  if (!pendingSaleForPayment.value) loadCustomers();
+}
+
+async function payPendingSale(payload: {
+  customer_name: string;
+  payment_method: string;
+  amount_paid: number;
+  notes: string;
+}) {
+  const pending = pendingSaleForPayment.value;
+  if (!pending) return;
+  if (!isOnline.value) {
+    ui.addToast('error', t('admin.pos.pendingSaleRequiresOnline'));
+    return;
+  }
+  if (!(await ensureShiftOpen())) return;
+  const due = Math.max(0, Math.round((pending.sale.grand_total - pending.amount_paid) * 100) / 100);
+  const amount = payload.payment_method === 'CASH' ? payload.amount_paid : due;
+  if (amount < due) {
+    ui.addToast('error', t('admin.pos.insufficient'));
+    return;
+  }
+  processing.value = true;
+  try {
+    await paymentService.create({
+      sale_id: pending.sale.id,
+      payment_method: payload.payment_method,
+      amount,
+    });
+    ui.addToast('success', t('admin.sales.paymentConfirmed'));
+    paymentOpen.value = false;
+    showReceipt({
+      invoice: pending.sale.invoice_number,
+      createdAt: pending.sale.created_at || new Date().toISOString(),
+      lines: pending.items.map((item) => ({
+        name: item.product_name || t('posReceipt.item'),
+        sku_code: [item.sku_code, item.variant].filter(Boolean).join(' · '),
+        quantity: item.quantity,
+        unit_price: item.unit_price,
+      })),
+      subtotal: pending.sale.subtotal,
+      discount: pending.sale.discount,
+      tax: pending.sale.tax,
+      total: pending.sale.grand_total,
+      paid: pending.amount_paid + amount,
+      method: payload.payment_method,
+      customerName: pending.sale.customer_name || '',
+      notes: pending.sale.notes || '',
+    });
+    pendingSaleForPayment.value = null;
+    clearPendingSaleQuery();
+    clearCart();
+    void searchProducts();
+    void loadSummary();
+    receiptOpen.value = true;
+  } catch (error) {
+    ui.addToast('error', apiMessage(error));
+  } finally {
+    processing.value = false;
+  }
 }
 
 async function loadCustomers() {
@@ -843,6 +951,11 @@ async function submitSale(payload: {
   const offlineNow = !isOnline.value;
   const onlineGateway = payload.payment_method === 'MIDTRANS';
 
+  if (pendingSaleForPayment.value) {
+    await payPendingSale(payload);
+    return;
+  }
+
   if (pendingGatewaySale.value) {
     if (!onlineGateway || offlineNow) {
       ui.addToast('warning', t('admin.pos.midtransPending'));
@@ -1007,6 +1120,7 @@ watch(isReady, async (r) => {
         if (!restored) ui.addToast('warning', t('offlineSync.cacheUnavailable'));
         else if (currentShift.value) notifyOfflineOnce();
       }
+      await loadPendingSaleFromURL();
     } finally {
       checkingShift.value = false;
     }
@@ -1026,7 +1140,7 @@ async function onRealtimeStockEvent(_ev: RealtimeEvent) {
 }
 
 async function revalidateCartStock() {
-  if (cart.value.length === 0) return;
+  if (pendingSaleForPayment.value || cart.value.length === 0) return;
   try {
     const res = await productService.list({ page: 1, per_page: 100, get_sku: true });
     const byId = new Map<string, Product>();
@@ -1153,6 +1267,12 @@ onUnmounted(() => {
 
     <!-- Open shift → POS usable -->
     <div v-else class="pos-checkout min-w-0 flex flex-col gap-3 sm:gap-4">
+      <div v-if="pendingSaleForPayment" class="flex flex-wrap items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm">
+        <Badge variant="secondary">{{ t('admin.sales.statusPending') }}</Badge>
+        <span class="font-mono">{{ pendingSaleForPayment.sale.invoice_number }}</span>
+        <span class="text-muted-foreground">{{ t('admin.sales.confirmPaymentHint') }}</span>
+      </div>
+
       <!-- Offline banner: checkout keeps working, sales wait in the sync queue -->
       <div
         v-if="!isOnline"
@@ -1189,9 +1309,9 @@ onUnmounted(() => {
         <SelfOrderOrdersInbox :show-kitchen-print="!!settings?.show_kitchen_print" />
       </div>
 
-      <div class="grid grid-cols-1 xl:grid-cols-3 gap-3 sm:gap-4 min-w-0">
+      <div :class="['grid grid-cols-1 gap-3 sm:gap-4 min-w-0', pendingSaleForPayment ? 'xl:grid-cols-1' : 'xl:grid-cols-3']">
         <!-- Left: Search & Product List (PosProductBrowser.vue) -->
-        <div class="xl:col-span-2 min-w-0 flex flex-col gap-4">
+        <div v-if="!pendingSaleForPayment" class="xl:col-span-2 min-w-0 flex flex-col gap-4">
           <PosProductBrowser
             ref="productBrowserRef"
             :products="searchResults"
@@ -1206,12 +1326,13 @@ onUnmounted(() => {
         </div>
 
         <!-- Cart stays in document flow until XL; short screens remain scrollable. -->
-        <div class="min-w-0 flex flex-col gap-3 sm:gap-4">
+        <div :class="['min-w-0 flex flex-col gap-3 sm:gap-4', pendingSaleForPayment && 'mx-auto w-full max-w-2xl']">
           <PosCartCard
             :cart="cart"
             :holds="holds"
             :restoring="restoring"
             :cart-count="cart.length"
+            :read-only="!!pendingSaleForPayment"
             @add-to-cart="addToCart"
             @update-qty="updateQty"
             @remove-item="removeItem"
@@ -1234,7 +1355,8 @@ onUnmounted(() => {
                 </div>
                 <div class="flex items-center justify-between text-sm">
                   <span class="text-muted-foreground">{{ t('admin.pos.discount') }}</span>
-                  <Input v-model.number="discount" type="number" min="0" class="w-24 h-8 text-right text-sm tabular-nums" />
+                  <Input v-if="!pendingSaleForPayment" v-model.number="discount" type="number" min="0" class="w-24 h-8 text-right text-sm tabular-nums" />
+                  <span v-else class="tabular-nums">-{{ formatCurrency(discount) }}</span>
                 </div>
                 <div class="flex items-center justify-between text-sm" v-if="taxRate > 0 ">
                   <span class="text-muted-foreground">{{ t('admin.pos.taxRate') }} {{ taxRate > 0 ? "("+taxRate+")" : "" }}</span>
@@ -1245,14 +1367,14 @@ onUnmounted(() => {
 
               <!-- Grand total bar: channel selector, total, dan action terpisah -->
               <div class="flex flex-col gap-3 rounded-md border-t pt-3">
-                <PosOrderChannelSelector v-model:model-value="orderChannel" />
+                <PosOrderChannelSelector v-if="!pendingSaleForPayment" v-model:model-value="orderChannel" />
                 <div class="flex items-center justify-end gap-2">
                   <Button
                     class="h-10 min-w-0 flex-1 px-4 text-sm sm:h-8 sm:flex-none"
-                    :disabled="cart.length === 0"
+                    :disabled="cart.length === 0 || paymentDue <= 0"
                     @click="openPayment"
                   >
-                    {{ t('admin.pos.pay') }} {{ formatCurrency(grandTotal) }}
+                    {{ t('admin.pos.pay') }} {{ formatCurrency(pendingSaleForPayment ? paymentDue : grandTotal) }}
                   </Button>
                 </div>
               </div>
@@ -1280,9 +1402,10 @@ onUnmounted(() => {
     <PosPaymentDialog
       :open="paymentOpen"
       :customers="customers"
-      :grand-total="grandTotal"
+      :grand-total="pendingSaleForPayment ? paymentDue : grandTotal"
       :processing="processing"
-      :gateway-available="gatewayAvailable"
+      :gateway-available="!pendingSaleForPayment && gatewayAvailable"
+      :read-only-sale="!!pendingSaleForPayment"
       :customer-name="customerName"
       @update:open="paymentOpen = $event"
       @update:customer-name="customerName = $event"

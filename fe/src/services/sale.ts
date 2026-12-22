@@ -39,6 +39,7 @@ function normalizeSale(raw: Record<string, unknown>): Sale {
     tax: num(raw.tax),
     grand_total: num(raw.grand_total ?? raw.grandTotal),
     status: (str(raw.status) || 'PENDING') as Sale['status'],
+    order_source: str(raw.order_source ?? raw.orderSource),
     notes: optStr(raw.notes, raw.notes),
     item_count:
       raw.item_count !== undefined ? num(raw.item_count) : raw.itemCount !== undefined ? num(raw.itemCount) : undefined,

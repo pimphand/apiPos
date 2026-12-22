@@ -36,6 +36,7 @@ const props = defineProps<{
   grandTotal: number;
   processing?: boolean;
   gatewayAvailable?: boolean;
+  readOnlySale?: boolean;
   customerName: string; // v-model — '' means walk-in
 }>();
 
@@ -118,7 +119,7 @@ function submit() {
       </DialogHeader>
 
       <div class="space-y-4">
-        <div class="space-y-2">
+        <div v-if="!readOnlySale" class="space-y-2">
           <Label>{{ t('admin.pos.customer') }}</Label>
           <Input
             v-model="customerName"
@@ -188,7 +189,7 @@ function submit() {
           {{ t('admin.pos.midtransHint') }}
         </p>
 
-        <div class="space-y-2">
+        <div v-if="!readOnlySale" class="space-y-2">
           <Label>{{ t('admin.pos.orderNotes') }}</Label>
           <Textarea
             v-model="orderNotes"

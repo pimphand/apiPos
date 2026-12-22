@@ -814,6 +814,7 @@ export default {
     sales: {
       confirmPayment: 'Konfirmasi pembayaran',
       confirmPaymentHint: 'Verifikasi dana sudah diterima sebelum mengonfirmasi.',
+      pendingSelfOrderUseInbox: 'Pembayaran self-order diproses dari inbox self-order kasir.',
       paymentConfirmed: 'Pembayaran dikonfirmasi',
       paymentReference: 'Referensi pembayaran',
       title: 'Penjualan',
@@ -1046,6 +1047,7 @@ export default {
       inputAmountToSeeChange: 'Masukkan jumlah untuk melihat kembalian',
       midtransHint: 'Pelanggan akan menyelesaikan pembayaran melalui Midtrans Snap.',
       midtransUnavailable: 'Midtrans belum aktif untuk toko ini atau POS sedang offline.',
+      pendingSaleRequiresOnline: 'Sambungkan POS ke internet untuk membayar transaksi yang tertunda ini.',
       midtransSuccess: 'Pembayaran Midtrans berhasil.',
       midtransPending: 'Pembayaran masih menunggu konfirmasi. Periksa status penjualan sebentar lagi.',
       midtransFailed: 'Midtrans tidak dapat menyelesaikan pembayaran ini.',

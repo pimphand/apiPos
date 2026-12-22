@@ -253,6 +253,7 @@ export interface Sale {
   tax: number;
   grand_total: number;
   status: 'PENDING' | 'PAID' | 'CANCELLED' | 'REFUNDED';
+  order_source?: string;
   item_count?: number;
   notes?: string;
   created_at: string;
