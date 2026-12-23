@@ -18,6 +18,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import PaginationBar from '@/components/ui/PaginationBar.vue';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent } from '@/components/ui/card';
+import ProductImportDialog from '@/components/admin/ProductImportDialog.vue';
 
 const { isReady, allowed, authStore } = usePageGuard('products.read');
 const ui = useUiStore();
@@ -31,6 +32,7 @@ const total = ref(0);
 const search = ref('');
 const activeFilter = ref('');
 const formOpen = ref(false);
+const importOpen = ref(false);
 const editingProduct = ref<Product | null>(null);
 const editingSKU = ref<ProductSKU | null>(null);
 const saving = ref(false);
@@ -171,6 +173,22 @@ async function remove(sku: ProductSKU) {
   }
 }
 
+async function downloadTemplate() {
+  try {
+    await productService.downloadIngredientSample();
+  } catch (err) {
+    ui.addToast('error', apiMessage(err));
+  }
+}
+
+async function exportCSV() {
+  try {
+    await productService.exportIngredients();
+  } catch (err) {
+    ui.addToast('error', apiMessage(err));
+  }
+}
+
 function applyFilter() {
   page.value = 1;
   load();
@@ -182,6 +200,10 @@ watch(isReady, (ready) => {
     load();
   }
 }, { immediate: true });
+
+watch(importOpen, (open, wasOpen) => {
+  if (wasOpen && !open) load();
+});
 </script>
 
 <template>
@@ -193,7 +215,12 @@ watch(isReady, (ready) => {
   <div v-else class="flex flex-col gap-4">
     <div class="flex items-center justify-between gap-3">
       <h2 class="text-2xl font-bold">{{ t('admin.products.ingredientsTab') }}</h2>
-      <Button v-if="canCreate" @click="openCreate">{{ t('admin.products.newIngredient') }}</Button>
+      <div class="flex flex-wrap justify-end gap-2">
+        <Button variant="outline" @click="downloadTemplate">{{ t('admin.products.downloadIngredientTemplate') }}</Button>
+        <Button variant="outline" @click="exportCSV">{{ t('admin.products.exportIngredients') }}</Button>
+        <Button v-if="canCreate" variant="outline" @click="importOpen = true">{{ t('admin.products.importIngredients') }}</Button>
+        <Button v-if="canCreate" @click="openCreate">{{ t('admin.products.newIngredient') }}</Button>
+      </div>
     </div>
 
     <Card>
@@ -326,5 +353,7 @@ watch(isReady, (ready) => {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+
+    <ProductImportDialog :open="importOpen" mode="ingredients" @update:open="importOpen = $event" />
   </div>
 </template>

@@ -366,7 +366,7 @@ func (s *Server) startHTTP() error {
 		return fmt.Errorf("failed to register KDS gateway: %w", err)
 	}
 
-	importHandler := handler.NewProductImportHandler(s.productService, s.categoryService, s.repositories, s.authService)
+	importHandler := handler.NewProductImportHandler(s.productService, s.categoryService, s.repositories, s.authService, handler.NewActivityLogger(s.activityLogService))
 
 	httpMux := http.NewServeMux()
 	httpMux.HandleFunc("/", s.handleSwaggerUI)
@@ -377,6 +377,9 @@ func (s *Server) startHTTP() error {
 	httpMux.HandleFunc("POST /api/v1/realtime/ticket", realtimeGateway.IssueTicket)
 	httpMux.HandleFunc("/api/v1/products/import", importHandler.ServeHTTP)
 	httpMux.HandleFunc("/api/v1/products/import-sample", importHandler.ServeSampleCSV)
+	httpMux.HandleFunc("/api/v1/ingredients/import", importHandler.ServeIngredientsHTTP)
+	httpMux.HandleFunc("/api/v1/ingredients/import-sample", importHandler.ServeIngredientsSampleCSV)
+	httpMux.HandleFunc("/api/v1/ingredients/export", importHandler.ExportIngredientsCSV)
 	httpMux.Handle("/api/v1/payment-gateways/midtrans/notifications", handler.NewPaymentGatewayWebhookHandler(s.paymentGatewayService, handler.NewActivityLogger(s.activityLogService)))
 	httpMux.Handle("/api/v1/kds/", noStore(kdsCORS(mux, s.config.PublicAppURL)))
 	httpMux.Handle("/api/", enableCORS(mux))

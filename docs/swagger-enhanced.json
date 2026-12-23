@@ -31,6 +31,10 @@
       "description": "Product management and inventory"
     },
     {
+      "name": "Ingredients",
+      "description": "Import, export, and maintain ingredient SKUs used by recipes"
+    },
+    {
       "name": "Roles",
       "description": "Role management and permission assignment"
     },
@@ -4254,7 +4258,7 @@
           "Products"
         ],
         "summary": "Import Products from CSV/Excel",
-        "description": "Upload a CSV or Excel file to bulk-import products into the store.",
+        "description": "Upload a CSV or XLSX file to bulk-import products into the store.",
         "operationId": "product_import",
         "consumes": [
           "multipart/form-data"
@@ -4265,7 +4269,7 @@
             "name": "file",
             "type": "file",
             "required": true,
-            "description": "CSV or Excel file (max 10 MB)"
+            "description": "CSV or XLSX file (max 10 MB)"
           }
         ],
         "responses": {
@@ -4299,6 +4303,60 @@
           "200": {
             "description": "CSV file download"
           }
+        }
+      }
+    },
+    "/api/v1/ingredients/import": {
+      "post": {
+        "tags": ["Ingredients"],
+        "summary": "Import Ingredients from CSV/Excel",
+        "description": "Upload the CSV or XLSX ingredient template to create direct-stock ingredient SKUs. Units must be g, ml, or pcs.",
+        "operationId": "ingredient_import",
+        "security": [{"BearerAuth": []}],
+        "consumes": ["multipart/form-data"],
+        "parameters": [
+          {
+            "in": "formData",
+            "name": "file",
+            "type": "file",
+            "required": true,
+            "description": "CSV or XLSX file (max 10 MB)"
+          }
+        ],
+        "responses": {
+          "200": {"description": "Import result summary", "schema": {"$ref": "#/definitions/v1ImportResult"}},
+          "400": {"description": "Invalid file or row values"},
+          "401": {"description": "Unauthenticated"},
+          "403": {"description": "Missing products.create permission"},
+          "500": {"description": "Failed to check permissions"}
+        }
+      }
+    },
+    "/api/v1/ingredients/import-sample": {
+      "get": {
+        "tags": ["Ingredients"],
+        "summary": "Download Ingredient Import Template",
+        "description": "Download a sample CSV with name, sku, category, cost_price, stock, minimum_stock, and unit columns.",
+        "operationId": "ingredient_import_sample",
+        "produces": ["text/csv"],
+        "responses": {
+          "200": {"description": "CSV file download", "schema": {"type": "file"}}
+        }
+      }
+    },
+    "/api/v1/ingredients/export": {
+      "get": {
+        "tags": ["Ingredients"],
+        "summary": "Export Ingredients",
+        "description": "Download all ingredient SKUs for the authenticated store as CSV.",
+        "operationId": "ingredient_export",
+        "security": [{"BearerAuth": []}],
+        "produces": ["text/csv"],
+        "responses": {
+          "200": {"description": "CSV file download", "schema": {"type": "file"}},
+          "401": {"description": "Unauthenticated"},
+          "403": {"description": "Missing products.read permission"},
+          "500": {"description": "Failed to check permissions or export ingredients"}
         }
       }
     },

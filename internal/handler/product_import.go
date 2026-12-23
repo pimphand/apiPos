@@ -1,11 +1,14 @@
 package handler
 
 import (
+	"bytes"
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -26,19 +29,28 @@ type ProductImportHandler struct {
 	categoryService *category.Service
 	repos           *repository.Repositories
 	authService     *auth.AuthService
+	activityLogger  *ActivityLogger
 }
+
+const (
+	maxImportFileBytes = 10 << 20
+	maxExcelArchive    = 64 << 20
+	maxExcelXML        = 16 << 20
+)
 
 func NewProductImportHandler(
 	productService *product.Service,
 	categoryService *category.Service,
 	repos *repository.Repositories,
 	authService *auth.AuthService,
+	activityLogger *ActivityLogger,
 ) *ProductImportHandler {
 	return &ProductImportHandler{
 		productService:  productService,
 		categoryService: categoryService,
 		repos:           repos,
 		authService:     authService,
+		activityLogger:  activityLogger,
 	}
 }
 
@@ -57,6 +69,15 @@ type ImportRowError struct {
 
 // ServeHTTP handles POST /api/v1/products/import.
 func (h *ProductImportHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h.serveImport(w, r, false)
+}
+
+// ServeIngredientsHTTP handles POST /api/v1/ingredients/import.
+func (h *ProductImportHandler) ServeIngredientsHTTP(w http.ResponseWriter, r *http.Request) {
+	h.serveImport(w, r, true)
+}
+
+func (h *ProductImportHandler) serveImport(w http.ResponseWriter, r *http.Request, ingredientsOnly bool) {
 	if r.Method != http.MethodPost {
 		http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
 		return
@@ -66,6 +87,9 @@ func (h *ProductImportHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 	claims, err := h.authService.ClaimsFromRequest(r)
 	if err != nil {
 		http.Error(w, `{"error":"unauthenticated"}`, http.StatusUnauthorized)
+		return
+	}
+	if ingredientsOnly && !h.requirePermission(w, r, claims, "products.create") {
 		return
 	}
 	storeID, err := uuid.Parse(claims.StoreID)
@@ -79,9 +103,10 @@ func (h *ProductImportHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 	// importing store (e.g. category auto-create during import).
 	r = r.WithContext(auth.ContextWithClaims(r.Context(), claims))
 
-	// Parse multipart form (max 10 MB).
-	if err := r.ParseMultipartForm(10 << 20); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid upload: " + err.Error()})
+	// Reject uploads above 10 MB before parsing multipart data.
+	r.Body = http.MaxBytesReader(w, r.Body, maxImportFileBytes)
+	if err := r.ParseMultipartForm(maxImportFileBytes); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid upload or file exceeds 10 MB"})
 		return
 	}
 	file, header, err := r.FormFile("file")
@@ -91,20 +116,33 @@ func (h *ProductImportHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 	}
 	defer file.Close()
 
-	// Detect format by extension.
-	name := strings.ToLower(header.Filename)
+	// Accept only formats the parser can read; Excelize does not read legacy .xls files.
+	extension := strings.ToLower(filepath.Ext(header.Filename))
 	var rows [][]string
-	if strings.HasSuffix(name, ".xlsx") || strings.HasSuffix(name, ".xls") {
+	switch extension {
+	case ".xlsx":
 		rows, err = parseExcel(file)
-	} else {
+	case ".csv":
 		rows, err = parseCSV(file)
+	default:
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "file must be CSV or XLSX"})
+		return
 	}
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "parse error: " + err.Error()})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid CSV or XLSX file"})
+		return
+	}
+	if err := validateImportRows(rows, ingredientsOnly); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
 
-	result := h.processRows(r, storeID, userID, rows)
+	result := h.processRows(r, storeID, userID, rows, ingredientsOnly)
+	if ingredientsOnly && result.Imported > 0 && h.activityLogger != nil {
+		h.activityLogger.Log(r.Context(), "CREATE", "ingredients", "", fmt.Sprintf(
+			`{"total":%d,"imported":%d,"failed":%d}`, result.Total, result.Imported, result.Failed,
+		))
+	}
 	writeJSON(w, http.StatusOK, result)
 }
 
@@ -167,6 +205,142 @@ Muffin Coklat,MUF-001,Makanan,5000,14000,60,10,pcs,8992234567899,Coklat
 `))
 }
 
+// ServeIngredientsSampleCSV downloads the ingredient CSV template.
+func (h *ProductImportHandler) ServeIngredientsSampleCSV(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="ingredient_import_template.csv"`)
+	_, _ = io.WriteString(w, "\ufeffname,sku,category,cost_price,stock,minimum_stock,unit\n")
+	_, _ = io.WriteString(w, "Biji Kopi,BAHAN-KOPI-001,Bahan baku,120000,5000,500,g\n")
+	_, _ = io.WriteString(w, "Susu Fresh,BAHAN-SUSU-001,Bahan baku,18000,10000,1000,ml\n")
+	_, _ = io.WriteString(w, "Gula Aren,BAHAN-GULA-001,Bahan baku,35000,2000,250,g\n")
+}
+
+// ExportIngredientsCSV downloads the current store's ingredients.
+func (h *ProductImportHandler) ExportIngredientsCSV(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	claims, err := h.authService.ClaimsFromRequest(r)
+	if err != nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthenticated"})
+		return
+	}
+	if !h.requirePermission(w, r, claims, "products.read") {
+		return
+	}
+	if _, err := uuid.Parse(claims.StoreID); err != nil {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "no store"})
+		return
+	}
+	r = r.WithContext(auth.ContextWithClaims(r.Context(), claims))
+
+	categoryNames := make(map[string]string)
+	firstCategories, err := h.categoryService.ListCategories(r.Context(), "", 1, 100)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to export ingredients"})
+		return
+	}
+	for page := int64(1); page <= (firstCategories.Pagination.TotalCount+99)/100; page++ {
+		categories := firstCategories
+		if page > 1 {
+			categories, err = h.categoryService.ListCategories(r.Context(), "", int32(page), 100)
+			if err != nil {
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to export ingredients"})
+				return
+			}
+		}
+		for _, category := range categories.Categories {
+			categoryNames[category.ID.String()] = category.Name
+		}
+	}
+
+	// shortcut: the CSV is buffered in memory; stream it if ingredient datasets become large.
+	var output bytes.Buffer
+	output.WriteString("\ufeff")
+	writer := csv.NewWriter(&output)
+	if err := writer.Write([]string{"name", "sku", "category", "cost_price", "stock", "minimum_stock", "unit"}); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to export ingredients"})
+		return
+	}
+	products, err := h.productService.ListProductsFiltered(r.Context(), "", "", true, 1, 100)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to export ingredients"})
+		return
+	}
+	for productPage := int64(1); productPage <= (products.Pagination.TotalCount+99)/100; productPage++ {
+		if productPage > 1 {
+			products, err = h.productService.ListProductsFiltered(r.Context(), "", "", true, int32(productPage), 100)
+			if err != nil {
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to export ingredients"})
+				return
+			}
+		}
+		for _, product := range products.Products {
+			for skuPage := 1; ; skuPage++ {
+				skus, count, listErr := h.repos.ProductSKU.List(r.Context(), product.ID, "", "", "", "", nil, skuPage, 100)
+				if listErr != nil {
+					writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to export ingredients"})
+					return
+				}
+				for _, sku := range skus {
+					if !sku.IsIngredient {
+						continue
+					}
+					if err := writer.Write([]string{
+						spreadsheetSafe(product.Name), spreadsheetSafe(sku.SKU), spreadsheetSafe(categoryNames[product.CategoryID.String()]),
+						strconv.FormatFloat(sku.CostPrice, 'f', -1, 64), strconv.FormatInt(int64(sku.Stock), 10),
+						strconv.FormatInt(int64(sku.MinimumStock), 10), spreadsheetSafe(sku.Unit),
+					}); err != nil {
+						writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to export ingredients"})
+						return
+					}
+				}
+				if int64(skuPage*100) >= count {
+					break
+				}
+			}
+		}
+	}
+	writer.Flush()
+	if writer.Error() != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to export ingredients"})
+		return
+	}
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="ingredients.csv"`)
+	_, _ = w.Write(output.Bytes())
+}
+
+func (h *ProductImportHandler) requirePermission(w http.ResponseWriter, r *http.Request, claims *auth.Claims, required string) bool {
+	if claims.RoleName == "superadmin" {
+		return true
+	}
+	permissions, err := h.repos.RolePermission.GetByRoleID(r.Context(), claims.RoleID)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to check permissions"})
+		return false
+	}
+	for _, permission := range permissions {
+		if permission.Name == required {
+			return true
+		}
+	}
+	writeJSON(w, http.StatusForbidden, map[string]string{"error": "insufficient permissions"})
+	return false
+}
+
+func spreadsheetSafe(value string) string {
+	if value != "" && strings.ContainsRune("=+-@\t\r", rune(value[0])) {
+		return "'" + value
+	}
+	return value
+}
+
 // parseCSV reads a CSV file and returns rows (header + data).
 // The first cell may carry a UTF-8 BOM (U+FEFF); strip it so the header
 // lookup works even when the file was saved from Excel.
@@ -184,7 +358,10 @@ func parseCSV(r io.Reader) ([][]string, error) {
 
 // parseExcel reads the first sheet of an .xlsx file and returns rows.
 func parseExcel(r io.Reader) ([][]string, error) {
-	f, err := excelize.OpenReader(r)
+	f, err := excelize.OpenReader(r, excelize.Options{
+		UnzipSizeLimit:    maxExcelArchive,
+		UnzipXMLSizeLimit: maxExcelXML,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("open xlsx: %w", err)
 	}
@@ -200,20 +377,48 @@ func parseExcel(r io.Reader) ([][]string, error) {
 	return rows, nil
 }
 
+func validateImportRows(rows [][]string, ingredientsOnly bool) error {
+	if len(rows) < 2 || len(rows[0]) == 0 {
+		return fmt.Errorf("file must include a header and at least one data row")
+	}
+	seen := make(map[string]struct{}, len(rows[0]))
+	for _, raw := range rows[0] {
+		column := normalizeHeaderCell(raw)
+		if column == "" {
+			continue
+		}
+		if _, exists := seen[column]; exists {
+			return fmt.Errorf("duplicate column '%s'", column)
+		}
+		seen[column] = struct{}{}
+	}
+	header := normalizeHeader(rows[0])
+	required := []string{"name"}
+	if ingredientsOnly {
+		required = append(required, "sku")
+	}
+	for _, column := range required {
+		if _, ok := header[column]; !ok {
+			return fmt.Errorf("required column '%s' is missing", column)
+		}
+	}
+	return nil
+}
+
 // processRows validates and creates products from parsed rows.
-func (h *ProductImportHandler) processRows(r *http.Request, storeID, userID uuid.UUID, rows [][]string) ImportResult {
+func (h *ProductImportHandler) processRows(r *http.Request, storeID, userID uuid.UUID, rows [][]string, ingredientsOnly bool) ImportResult {
 	result := ImportResult{Total: max(0, len(rows)-1)}
 	if len(rows) < 2 {
 		return result
 	}
 
 	// Build category lookup: lowercase name → id.
-	catMap := h.loadCategoryMap(r, storeID)
+	catMap := h.loadCategoryMap(r)
 
 	header := normalizeHeader(rows[0])
 	for i, row := range rows[1:] {
 		lineNum := i + 2
-		if err := h.importRow(r, storeID, userID, header, row, catMap); err != nil {
+		if err := h.importRow(r, storeID, userID, header, row, catMap, ingredientsOnly); err != nil {
 			result.Failed++
 			result.Errors = append(result.Errors, ImportRowError{Row: lineNum, Msg: err.Error()})
 		} else {
@@ -223,7 +428,7 @@ func (h *ProductImportHandler) processRows(r *http.Request, storeID, userID uuid
 	return result
 }
 
-func (h *ProductImportHandler) importRow(r *http.Request, storeID, userID uuid.UUID, header map[string]int, row []string, catMap map[string]string) error {
+func (h *ProductImportHandler) importRow(r *http.Request, storeID, userID uuid.UUID, header map[string]int, row []string, catMap map[string]string, ingredientsOnly bool) error {
 	get := func(key string) string {
 		if idx, ok := header[key]; ok && idx < len(row) {
 			return strings.TrimSpace(row[idx])
@@ -237,13 +442,44 @@ func (h *ProductImportHandler) importRow(r *http.Request, storeID, userID uuid.U
 	}
 	sku := get("sku")
 	if sku == "" {
+		if ingredientsOnly {
+			return fmt.Errorf("sku is required")
+		}
 		sku = "SKU-" + strings.ToUpper(uuid.New().String()[:8])
 	}
 
-	costPrice := parseNum(get("cost_price"))
-	sellPrice := parseNum(get("selling_price"))
-	stock := parseInt(get("stock"))
-	minStock := parseInt(get("minimum_stock"))
+	var costPrice, sellPrice float64
+	var stock, minStock int
+	unit := get("unit")
+	if ingredientsOnly {
+		var err error
+		costPrice, err = parseNonNegativeFloat(get("cost_price"))
+		if err != nil {
+			return fmt.Errorf("invalid cost_price")
+		}
+		stock, err = parseNonNegativeInt(get("stock"))
+		if err != nil {
+			return fmt.Errorf("invalid stock")
+		}
+		minStock, err = parseNonNegativeInt(get("minimum_stock"))
+		if err != nil {
+			return fmt.Errorf("invalid minimum_stock")
+		}
+		if unit == "" {
+			unit = "g"
+		}
+		if unit != "g" && unit != "ml" && unit != "pcs" {
+			return fmt.Errorf("unit must be g, ml, or pcs")
+		}
+		if stock > math.MaxInt32 || minStock > math.MaxInt32 {
+			return fmt.Errorf("stock values are too large")
+		}
+	} else {
+		costPrice = parseNum(get("cost_price"))
+		sellPrice = parseNum(get("selling_price"))
+		stock = parseInt(get("stock"))
+		minStock = parseInt(get("minimum_stock"))
+	}
 
 	// Resolve category by name.
 	catName := get("category")
@@ -251,9 +487,11 @@ func (h *ProductImportHandler) importRow(r *http.Request, storeID, userID uuid.U
 	if catID == "" && catName != "" {
 		// Auto-create category if not found.
 		cat, err := h.categoryService.CreateCategory(r.Context(), catName, "")
-		if err == nil {
-			catID = cat.ID.String()
+		if err != nil {
+			return fmt.Errorf("category could not be resolved")
 		}
+		catID = cat.ID.String()
+		catMap[strings.ToLower(catName)] = catID
 	}
 
 	// Check SKU uniqueness in this store.
@@ -263,11 +501,35 @@ func (h *ProductImportHandler) importRow(r *http.Request, storeID, userID uuid.U
 
 	// Create product + default SKU via service.
 	barcode := get("barcode")
-	unit := get("unit")
 	if unit == "" {
 		unit = "pcs"
 	}
 	variant := get("variant")
+	if ingredientsOnly {
+		ingredient := true
+		initialStock := int32(stock)
+		_, err := h.productService.CreateProduct(r.Context(), product.CreateProductRequest{
+			Name:         name,
+			CategoryID:   catID,
+			CostPrice:    costPrice,
+			Stock:        initialStock,
+			MinimumStock: int32(minStock),
+			SKUUpdates: []product.SKUUpdateItem{{
+				SKU:               sku,
+				Unit:              unit,
+				CostPrice:         costPrice,
+				Stock:             &initialStock,
+				MinimumStock:      int32(minStock),
+				IsActive:          true,
+				StockTrackingMode: "DIRECT",
+				IsIngredient:      &ingredient,
+			}},
+		})
+		if err != nil {
+			return fmt.Errorf("could not create ingredient")
+		}
+		return nil
+	}
 
 	prod, err := h.productService.CreateProductFromImport(r.Context(), product.CreateProductFromImportParams{
 		StoreID:      storeID,
@@ -290,14 +552,23 @@ func (h *ProductImportHandler) importRow(r *http.Request, storeID, userID uuid.U
 	return nil
 }
 
-func (h *ProductImportHandler) loadCategoryMap(r *http.Request, storeID uuid.UUID) map[string]string {
-	result, err := h.categoryService.ListCategories(r.Context(), "", 1, 1000)
+func (h *ProductImportHandler) loadCategoryMap(r *http.Request) map[string]string {
+	first, err := h.categoryService.ListCategories(r.Context(), "", 1, 100)
 	if err != nil {
 		return map[string]string{}
 	}
 	m := map[string]string{}
-	for _, c := range result.Categories {
-		m[strings.ToLower(c.Name)] = c.ID.String()
+	for page := int64(1); page <= (first.Pagination.TotalCount+99)/100; page++ {
+		result := first
+		if page > 1 {
+			result, err = h.categoryService.ListCategories(r.Context(), "", int32(page), 100)
+			if err != nil {
+				return m
+			}
+		}
+		for _, c := range result.Categories {
+			m[strings.ToLower(c.Name)] = c.ID.String()
+		}
 	}
 	return m
 }
@@ -305,11 +576,14 @@ func (h *ProductImportHandler) loadCategoryMap(r *http.Request, storeID uuid.UUI
 func normalizeHeader(row []string) map[string]int {
 	m := map[string]int{}
 	for i, h := range row {
-		h = strings.ToLower(strings.TrimSpace(h))
-		h = strings.ReplaceAll(h, " ", "_")
-		m[h] = i
+		m[normalizeHeaderCell(h)] = i
 	}
 	return m
+}
+
+func normalizeHeaderCell(header string) string {
+	header = strings.ToLower(strings.TrimSpace(header))
+	return strings.ReplaceAll(header, " ", "_")
 }
 
 func parseNum(s string) float64 {
@@ -322,6 +596,28 @@ func parseInt(s string) int {
 	s = strings.ReplaceAll(s, ",", "")
 	v, _ := strconv.Atoi(s)
 	return v
+}
+
+func parseNonNegativeFloat(s string) (float64, error) {
+	if strings.TrimSpace(s) == "" {
+		return 0, nil
+	}
+	value, err := strconv.ParseFloat(strings.ReplaceAll(strings.TrimSpace(s), ",", ""), 64)
+	if err != nil || math.IsNaN(value) || math.IsInf(value, 0) || value < 0 {
+		return 0, fmt.Errorf("invalid non-negative number")
+	}
+	return value, nil
+}
+
+func parseNonNegativeInt(s string) (int, error) {
+	if strings.TrimSpace(s) == "" {
+		return 0, nil
+	}
+	value, err := strconv.Atoi(strings.ReplaceAll(strings.TrimSpace(s), ",", ""))
+	if err != nil || value < 0 {
+		return 0, fmt.Errorf("invalid non-negative integer")
+	}
+	return value, nil
 }
 
 func writeJSON(w http.ResponseWriter, status int, data any) {
