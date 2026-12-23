@@ -12,6 +12,7 @@ import { useLocaleStore } from '@/stores/locale';
 import { useUiStore } from '@/stores/ui';
 import { useAuthStore } from '@/stores/auth';
 import { can } from '@/lib/rbac';
+import { paymentMethodLabelKey } from '@/lib/paymentMethodLabel';
 import Button from '@/components/ui/button/Button.vue';
 import Badge from '@/components/ui/badge/Badge.vue';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -45,12 +46,8 @@ const paymentAmount = ref(0);
 const paymentMethod = ref('CASH');
 const paymentOpen = ref(false);
 const paymentBusy = ref(false);
-const paymentMethods = {
-  CASH: 'cash',
-  CARD: 'card',
-  BANK_TRANSFER: 'bankTransfer',
-  EWALLET: 'ewallet',
-};
+const paymentMethods = ['CASH', 'CARD', 'BANK_TRANSFER', 'EWALLET'];
+const paymentMethodLabel = (method: string) => t(`admin.payments.${paymentMethodLabelKey(method)}`);
 let loadVersion = 0;
 let detailLoadVersion = 0;
 let refreshTimer: ReturnType<typeof setInterval> | null = null;
@@ -319,7 +316,7 @@ onUnmounted(() => {
               <div class="text-muted-foreground">{{ t('admin.sales.paymentMethod') }}</div>
               <div class="flex flex-wrap gap-1">
                 <Badge v-for="payment in detailOrder.payments" :key="payment.id" variant="outline">
-                  {{ payment.payment_method }}
+                  {{ paymentMethodLabel(payment.payment_method) }}
                 </Badge>
                 <span v-if="!detailOrder.payments.length" class="font-medium">—</span>
               </div>
@@ -369,7 +366,7 @@ onUnmounted(() => {
           <div v-if="detailOrder.payments.length" class="space-y-1 border-t pt-3 text-sm">
             <h4 class="font-semibold">{{ t('admin.sales.paymentsLabel') }}</h4>
             <div v-for="payment in detailOrder.payments" :key="payment.id" class="flex justify-between">
-              <span>{{ payment.payment_method }}<span v-if="payment.reference" class="text-muted-foreground"> · {{ payment.reference }}</span></span>
+              <span>{{ paymentMethodLabel(payment.payment_method) }}<span v-if="payment.reference" class="text-muted-foreground"> · {{ payment.reference }}</span></span>
               <span>{{ formatCurrency(payment.amount) }}</span>
             </div>
           </div>
@@ -405,8 +402,8 @@ onUnmounted(() => {
             <SelectValue :placeholder="t('admin.sales.paymentMethod')" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem v-for="(label, method) in paymentMethods" :key="method" :value="method">
-              {{ t(`admin.payments.${label}`) }}
+            <SelectItem v-for="method in paymentMethods" :key="method" :value="method">
+              {{ paymentMethodLabel(method) }}
             </SelectItem>
           </SelectContent>
         </Select>

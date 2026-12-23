@@ -50,6 +50,11 @@ func TestTerminalPaymentAttemptsDoNotAcceptDelayedProviderUpdates(t *testing.T) 
 	require.True(t, canReconcileAttempt("PENDING"))
 }
 
+func TestGatewayPaymentMethodGroupsQRISWithEWallet(t *testing.T) {
+	require.Equal(t, "EWALLET", paymentMethod("qris"))
+	require.Equal(t, "EWALLET", paymentMethod("gopay"))
+}
+
 func TestCallbackURLUsesPublicReferenceOnly(t *testing.T) {
 	service := &Service{publicAppURL: "https://pos.example.com"}
 	attemptID := uuid.New()

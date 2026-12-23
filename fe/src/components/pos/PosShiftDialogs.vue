@@ -17,6 +17,7 @@ import { useUiStore } from '@/stores/ui';
 import { apiMessage } from '@/lib/apiError';
 import { formatCurrency } from '@/lib/utils';
 import { onlineSalesTotal } from '@/lib/cashierShift';
+import { paymentMethodLabelKey } from '@/lib/paymentMethodLabel';
 import type { CashierShift, ShiftItem, ShiftSummary } from '@/types';
 
 /**
@@ -73,16 +74,10 @@ const itemsLoading = ref(false);
 const differencePreview = computed(
   () => (Number(closeActual.value) || 0) - (props.summary?.expected_cash ?? 0)
 );
-const onlineMethodLabels: Record<string, string> = {
-  CARD: 'card',
-  BANK_TRANSFER: 'bankTransfer',
-  EWALLET: 'ewallet',
-  OTHER: 'other',
-};
 const onlineMethodSales = computed(() => Object.entries(props.summary?.revenue_by_method ?? {})
   .filter(([method, amount]) => method && method !== 'CASH' && amount > 0)
   .map(([method, amount]) => ({
-    label: onlineMethodLabels[method] ? t(`admin.payments.${onlineMethodLabels[method]}`) : method,
+    label: t(`admin.payments.${paymentMethodLabelKey(method)}`),
     amount,
   })));
 

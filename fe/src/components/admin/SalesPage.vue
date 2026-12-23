@@ -9,6 +9,7 @@ import { apiMessage } from '@/lib/apiError';
 import { can } from '@/lib/rbac';
 import { navigateTo } from '@/lib/navigation';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
+import { paymentMethodLabelKey } from '@/lib/paymentMethodLabel';
 import type { Sale, SaleDetailResponse } from '@/types';
 import DashboardShell from '@/components/layout/DashboardShell.vue';
 import Button from '@/components/ui/button/Button.vue';
@@ -25,6 +26,7 @@ import { Card, CardContent } from '@/components/ui/card';
 const { isReady, allowed, authStore } = usePageGuard('sales.read');
 const ui = useUiStore();
 const t = useLocaleStore().t;
+const paymentMethodLabel = (method: string) => t(`admin.payments.${paymentMethodLabelKey(method)}`);
 
 const sales = ref<Sale[]>([]);
 const loading = ref(false);
@@ -290,7 +292,7 @@ watch(isReady, (r) => {
             <div>
               <div class="text-muted-foreground">{{ t('admin.sales.paymentMethod') }}</div>
               <div class="font-medium flex flex-wrap gap-1">
-                <Badge v-for="p in detail.payments" :key="p.id" variant="outline">{{ p.payment_method }}</Badge>
+                <Badge v-for="p in detail.payments" :key="p.id" variant="outline">{{ paymentMethodLabel(p.payment_method) }}</Badge>
               </div>
             </div>
           </div>
@@ -334,7 +336,7 @@ watch(isReady, (r) => {
             <h4 class="font-semibold mb-2">{{ t('admin.sales.paymentsLabel') }}</h4>
             <div class="space-y-1 text-sm">
               <div v-for="p in detail.payments" :key="p.id" class="flex justify-between">
-                <span>{{ p.payment_method }} <span v-if="p.reference" class="text-muted-foreground">· {{ p.reference }}</span></span>
+                <span>{{ paymentMethodLabel(p.payment_method) }} <span v-if="p.reference" class="text-muted-foreground">· {{ p.reference }}</span></span>
                 <span>{{ formatCurrency(p.amount) }}</span>
               </div>
             </div>
@@ -349,7 +351,7 @@ watch(isReady, (r) => {
               <SelectValue :placeholder="t('admin.sales.paymentMethod')" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem v-for="method in paymentMethods" :key="method" :value="method">{{ method }}</SelectItem>
+              <SelectItem v-for="method in paymentMethods" :key="method" :value="method">{{ paymentMethodLabel(method) }}</SelectItem>
             </SelectContent>
           </Select>
           <Label for="confirmed-payment-reference">{{ t('admin.sales.paymentReference') }}</Label>

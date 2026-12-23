@@ -6,6 +6,7 @@ import { useLocaleStore } from '@/stores/locale';
 import { usePageGuard } from '@/composables/usePageGuard';
 import { apiMessage } from '@/lib/apiError';
 import { formatCurrency } from '@/lib/utils';
+import { paymentMethodLabelKey } from '@/lib/paymentMethodLabel';
 import type {
   DailySalesReport,
   CashierSalesReport,
@@ -25,6 +26,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 const { isReady, allowed } = usePageGuard('reports.read');
 const ui = useUiStore();
 const t = useLocaleStore().t;
+const paymentMethodLabel = (method: string) => t(`admin.payments.${paymentMethodLabelKey(method)}`);
 
 const activeTab = ref('daily-sales');
 const fromDate = ref('');
@@ -365,7 +367,7 @@ watch(isReady, (r) => { if (r) loadTab(); }, { immediate: true });
                   <TableCell :colspan="3" class="text-center py-8 text-muted-foreground">{{ t('admin.reports.noData') }}</TableCell>
                 </TableRow>
                 <TableRow v-for="r in paymentReports" :key="r.payment_method">
-                  <TableCell>{{ r.payment_method }}</TableCell>
+                  <TableCell>{{ paymentMethodLabel(r.payment_method) }}</TableCell>
                   <TableCell class="text-right">{{ r.count }}</TableCell>
                   <TableCell class="text-right font-medium tabular-nums">{{ formatCurrency(r.total_amount) }}</TableCell>
                 </TableRow>

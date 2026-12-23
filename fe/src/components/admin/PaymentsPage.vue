@@ -5,6 +5,7 @@ import { useUiStore } from '@/stores/ui';
 import { useLocaleStore } from '@/stores/locale';
 import { usePageGuard } from '@/composables/usePageGuard';
 import { apiMessage } from '@/lib/apiError';
+import { paymentMethodLabelKey } from '@/lib/paymentMethodLabel';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
 import type { Payment, PaymentSummary } from '@/types';
 import DashboardShell from '@/components/layout/DashboardShell.vue';
@@ -43,14 +44,7 @@ const methodBadgeVariant = (m: string) => {
 };
 
 const methodLabel = (m: string) => {
-  const map: Record<string, string> = {
-    CASH: 'admin.payments.cash',
-    CARD: 'admin.payments.card',
-    BANK_TRANSFER: 'admin.payments.bankTransfer',
-    EWALLET: 'admin.payments.ewallet',
-    OTHER: 'admin.payments.other',
-  };
-  return map[m] ? t(map[m]) : m;
+  return t(`admin.payments.${paymentMethodLabelKey(m)}`);
 };
 
 async function load() {

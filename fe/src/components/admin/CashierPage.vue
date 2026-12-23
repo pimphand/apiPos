@@ -7,6 +7,7 @@ import { usePageGuard } from '@/composables/usePageGuard';
 import { can } from '@/lib/rbac';
 import { apiMessage } from '@/lib/apiError';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
+import { paymentMethodLabelKey } from '@/lib/paymentMethodLabel';
 import type { CashierShift, ShiftSummary } from '@/types';
 import DashboardShell from '@/components/layout/DashboardShell.vue';
 import Button from '@/components/ui/button/Button.vue';
@@ -24,6 +25,7 @@ const canOpenShift = computed(() => can(authStore.currentUser, 'cashier.open_shi
 const canCloseShift = computed(() => can(authStore.currentUser, 'cashier.close_shift'));
 const ui = useUiStore();
 const t = useLocaleStore().t;
+const paymentMethodLabel = (method: string) => t(`admin.payments.${paymentMethodLabelKey(method)}`);
 
 const shifts = ref<CashierShift[]>([]);
 const loading = ref(false);
@@ -363,7 +365,7 @@ watch(isReady, (r) => {
                   <TableRow v-for="sale in summary.sales" :key="sale.id">
                     <TableCell class="font-mono text-xs">{{ sale.invoice_number }}</TableCell>
                     <TableCell class="text-right font-medium">{{ formatCurrency(sale.grand_total) }}</TableCell>
-                    <TableCell>{{ sale.payment_method }}</TableCell>
+                    <TableCell>{{ paymentMethodLabel(sale.payment_method) }}</TableCell>
                     <TableCell class="text-muted-foreground">{{ formatDateTime(sale.created_at) }}</TableCell>
                   </TableRow>
                 </TableBody>

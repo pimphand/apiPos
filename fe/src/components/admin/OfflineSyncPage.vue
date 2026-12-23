@@ -12,6 +12,7 @@ import { useUiStore } from '@/stores/ui';
 import { useLocaleStore } from '@/stores/locale';
 import { usePageGuard } from '@/composables/usePageGuard';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
+import { paymentMethodLabelKey } from '@/lib/paymentMethodLabel';
 import {
   isOnline as hasNetwork,
   loadOfflineSales,
@@ -64,16 +65,8 @@ const failedCount = computed(
   () => entries.value.filter((e) => e.status === 'failed').length
 );
 
-const PAY_METHOD_KEYS: Record<string, string> = {
-  CASH: 'cash',
-  CARD: 'card',
-  BANK_TRANSFER: 'bankTransfer',
-  EWALLET: 'ewallet',
-  OTHER: 'other',
-};
-
 function paymentLabel(method: string): string {
-  return t(`admin.payments.${PAY_METHOD_KEYS[method] ?? 'other'}`);
+  return t(`admin.payments.${paymentMethodLabelKey(method)}`);
 }
 
 function offlineRef(record: OfflineSaleRecord): string {
