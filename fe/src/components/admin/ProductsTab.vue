@@ -179,6 +179,19 @@ async function openCreate() {
   void loadIngredientOptions();
 }
 
+function openCreateRecipe() {
+  editing.value = null;
+  resetForm();
+  const sku = newSkuRow();
+  sku.stock_tracking_mode = 'RECIPE';
+  sku.recipe_ingredients = [{ ingredient_sku_id: '', quantity: 1 }];
+  skuRows.value = [sku];
+  formOpen.value = true;
+  void loadIngredientOptions();
+}
+
+defineExpose({ openCreateRecipe });
+
 async function openEdit(p: Product) {
   editing.value = p;
   baseForm.name = p.name;
