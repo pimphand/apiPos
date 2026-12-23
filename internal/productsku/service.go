@@ -362,6 +362,22 @@ func (s *Service) DeleteProductSKU(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
+	productSKU, err := s.productSKURepo.GetByID(ctx, productSKUID)
+	if err != nil {
+		return err
+	}
+	if productSKU.StockTrackingMode == "RECIPE" {
+		productSKU.IsActive = false
+		if err := s.productSKURepo.Update(ctx, productSKU); err != nil {
+			return err
+		}
+		realtime.PublishFromContext(ctx, realtime.Event{
+			Event:      realtime.EventProductSKUUpdated,
+			Resource:   "product_skus",
+			ResourceID: id,
+		})
+		return nil
+	}
 
 	if err := s.productSKURepo.Delete(ctx, productSKUID); err != nil {
 		if errors.Is(err, repository.ErrSKUUsedAsIngredient) {

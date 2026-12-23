@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/csv"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -15,8 +14,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/xuri/excelize/v2"
-	"gorm.io/gorm"
 
+	"apiPos/internal/apperror"
 	"apiPos/internal/auth"
 	"apiPos/internal/category"
 	"apiPos/internal/product"
@@ -139,37 +138,6 @@ func (h *ProductImportHandler) ServeRecipesHTTP(w http.ResponseWriter, r *http.R
 			result.Errors = append(result.Errors, ImportRowError{Row: group.row, Msg: group.err})
 			continue
 		}
-		if existing, lookupErr := h.repos.ProductSKU.GetBySKUInStore(r.Context(), group.sku, storeID.String()); lookupErr == nil && existing != nil {
-			result.Failed++
-			result.Errors = append(result.Errors, ImportRowError{Row: group.row, Msg: fmt.Sprintf("SKU '%s' already exists", group.sku)})
-			continue
-		} else if lookupErr != nil && !errors.Is(lookupErr, gorm.ErrRecordNotFound) {
-			result.Failed++
-			result.Errors = append(result.Errors, ImportRowError{Row: group.row, Msg: "could not check product SKU"})
-			continue
-		}
-
-		components := make([]product.RecipeIngredientUpdate, 0, len(group.ingredients))
-		var cost float64
-		for _, ingredient := range group.ingredients {
-			sku, lookupErr := h.repos.ProductSKU.GetBySKUInStore(r.Context(), ingredient.sku, storeID.String())
-			if lookupErr != nil || sku == nil || !sku.IsIngredient || sku.StockTrackingMode != "DIRECT" || (sku.Unit != "g" && sku.Unit != "ml" && sku.Unit != "pcs") {
-				group.err = fmt.Sprintf("ingredient SKU '%s' must exist as a direct-stock ingredient in g, ml, or pcs", ingredient.sku)
-				break
-			}
-			components = append(components, product.RecipeIngredientUpdate{IngredientSKUID: sku.ID.String(), Quantity: ingredient.quantity})
-			cost += sku.CostPrice * float64(ingredient.quantity)
-			if math.IsInf(cost, 0) || cost > maxRecipeMoney {
-				group.err = "calculated recipe cost is too large"
-				break
-			}
-		}
-		if group.err != "" {
-			result.Failed++
-			result.Errors = append(result.Errors, ImportRowError{Row: group.row, Msg: group.err})
-			continue
-		}
-
 		categoryID := categoryMap[strings.ToLower(group.category)]
 		if categoryID == "" && group.category != "" {
 			category, createErr := h.categoryService.CreateCategory(r.Context(), group.category, "")
@@ -181,17 +149,17 @@ func (h *ProductImportHandler) ServeRecipesHTTP(w http.ResponseWriter, r *http.R
 			categoryID = category.ID.String()
 			categoryMap[strings.ToLower(group.category)] = categoryID
 		}
-		ingredient := false
-		_, createErr := h.productService.CreateProduct(r.Context(), product.CreateProductRequest{
-			Name: group.name, CategoryID: categoryID, CostPrice: cost, SellingPrice: group.sellingPrice,
-			SKUUpdates: []product.SKUUpdateItem{{
-				SKU: group.sku, Unit: "pcs", CostPrice: cost, SellingPrice: group.sellingPrice,
-				StockTrackingMode: "RECIPE", IsIngredient: &ingredient, RecipeIngredients: components,
-			}},
+		ingredients := make([]product.RecipeImportIngredient, 0, len(group.ingredients))
+		for _, ingredient := range group.ingredients {
+			ingredients = append(ingredients, product.RecipeImportIngredient{SKU: ingredient.sku, Quantity: ingredient.quantity})
+		}
+		_, createErr := h.productService.CreateRecipeProductFromImport(r.Context(), product.CreateRecipeProductFromImportParams{
+			StoreID: storeID, Name: group.name, CategoryID: categoryID, SKU: group.sku,
+			SellingPrice: group.sellingPrice, Ingredients: ingredients,
 		})
 		if createErr != nil {
 			result.Failed++
-			result.Errors = append(result.Errors, ImportRowError{Row: group.row, Msg: "could not create recipe product"})
+			result.Errors = append(result.Errors, ImportRowError{Row: group.row, Msg: apperror.MapError(createErr).Message})
 			continue
 		}
 		result.Imported++

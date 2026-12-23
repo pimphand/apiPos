@@ -6,7 +6,7 @@ import { apiMessage } from '@/lib/apiError';
 import { usePageGuard } from '@/composables/usePageGuard';
 import { useLocaleStore } from '@/stores/locale';
 import { useUiStore } from '@/stores/ui';
-import type { Category, Product, ProductSKU } from '@/types';
+import type { Category, Product, ProductSKU, ProductSKUUpdate } from '@/types';
 import Button from '@/components/ui/button/Button.vue';
 import Input from '@/components/ui/input/Input.vue';
 import Label from '@/components/ui/label/Label.vue';
@@ -17,12 +17,30 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import ProductImportDialog from '@/components/admin/ProductImportDialog.vue';
+import { z } from 'zod';
 
-const props = defineProps<{ canCreate: boolean; canUpdate: boolean }>();
+const props = defineProps<{ canCreate: boolean; canUpdate: boolean; canDelete: boolean }>();
 const { isReady, allowed } = usePageGuard('products.read');
 const locale = useLocaleStore();
 const t = locale.t;
 const ui = useUiStore();
+const showActions = computed(() => props.canUpdate || props.canDelete);
+
+const recipeIngredientsSchema = z.array(z.object({
+  ingredient_sku_id: z.string().trim().min(1),
+  quantity: z.number().int().positive(),
+})).min(1).superRefine((ingredients, context) => {
+  const ids = ingredients.map((ingredient) => ingredient.ingredient_sku_id);
+  if (new Set(ids).size !== ids.length) {
+    context.addIssue({ code: 'custom', message: 'Recipe ingredients must be unique' });
+  }
+});
+const recipeProductSchema = z.object({
+  name: z.string().trim().min(1),
+  categoryID: z.string().trim().min(1),
+  sku: z.string().trim().min(1),
+  sellingPrice: z.number().finite().nonnegative(),
+});
 
 type RecipeOutput = { product: Product; sku: ProductSKU };
 type RecipeRow = RecipeOutput & { recipe: SKURecipe; costPerProduct: number | null };
@@ -212,10 +230,31 @@ function addIngredient() {
 }
 
 function recipeIsValid(): boolean {
-  const ids = form.ingredients.map((ingredient) => ingredient.ingredient_sku_id);
-  return estimatedCost.value !== null &&
-    form.ingredients.every((ingredient) => Number.isInteger(ingredient.quantity) && ingredient.quantity > 0) &&
-    new Set(ids).size === ids.length;
+  return recipeIngredientsSchema.safeParse(form.ingredients).success && estimatedCost.value !== null;
+}
+
+function recipeSKUUpdate(row: RecipeRow, overrides: {
+  sku?: string;
+  costPrice?: number;
+  sellingPrice?: number;
+  isActive?: boolean;
+  ingredients?: Array<{ ingredient_sku_id: string; quantity: number }>;
+} = {}): ProductSKUUpdate {
+  return {
+    id: row.sku.id,
+    sku: overrides.sku ?? row.sku.sku,
+    unit: row.sku.unit,
+    cost_price: overrides.costPrice ?? row.sku.cost_price,
+    selling_price: overrides.sellingPrice ?? row.sku.selling_price,
+    minimum_stock: row.sku.minimum_stock,
+    is_active: overrides.isActive ?? row.sku.is_active,
+    stock_tracking_mode: 'RECIPE',
+    is_ingredient: false,
+    recipe_ingredients: overrides.ingredients ?? row.recipe.ingredients.map((ingredient) => ({
+      ingredient_sku_id: ingredient.ingredient_sku_id,
+      quantity: ingredient.quantity,
+    })),
+  };
 }
 
 function continueToProduct() {
@@ -228,7 +267,8 @@ function continueToProduct() {
 
 async function saveRecipe() {
   const cost = estimatedCost.value;
-  if (!form.name.trim() || !form.categoryID || !form.sku.trim() || !Number.isFinite(form.sellingPrice) || form.sellingPrice < 0) {
+  const productFields = recipeProductSchema.safeParse(form);
+  if (!productFields.success) {
     ui.addToast('error', t('admin.products.recipeFieldsRequired'));
     return;
   }
@@ -238,41 +278,34 @@ async function saveRecipe() {
   }
 
   saving.value = true;
+  const { name, categoryID, sku, sellingPrice } = productFields.data;
   const recipeIngredients = form.ingredients.map((ingredient) => ({ ...ingredient }));
   try {
     if (editing.value) {
       await productService.update(editing.value.product.id, {
-        name: form.name.trim(),
-        category_id: form.categoryID,
+        name,
+        category_id: categoryID,
         cost_price: cost,
-        selling_price: form.sellingPrice,
+        selling_price: sellingPrice,
         is_active: editing.value.product.is_active,
-        sku_updates: [{
-          id: editing.value.sku.id,
-          sku: form.sku.trim(),
-          unit: editing.value.sku.unit || 'pcs',
-          cost_price: cost,
-          selling_price: form.sellingPrice,
-          minimum_stock: editing.value.sku.minimum_stock,
-          is_active: editing.value.sku.is_active,
-          stock_tracking_mode: 'RECIPE',
-          is_ingredient: false,
-          recipe_ingredients: recipeIngredients,
-        }],
+        sku_updates: [recipeSKUUpdate(editing.value, {
+          sku, costPrice: cost, sellingPrice,
+          isActive: editing.value.sku.is_active, ingredients: recipeIngredients,
+        })],
       });
       ui.addToast('success', t('admin.products.toastUpdated'));
     } else {
       await productService.create({
-        name: form.name.trim(),
-        category_id: form.categoryID,
+        name,
+        category_id: categoryID,
         cost_price: cost,
-        selling_price: form.sellingPrice,
+        selling_price: sellingPrice,
         stock: 0,
         sku_updates: [{
-          sku: form.sku.trim(),
+          sku,
           unit: 'pcs',
           cost_price: cost,
-          selling_price: form.sellingPrice,
+          selling_price: sellingPrice,
           stock: 0,
           is_active: true,
           stock_tracking_mode: 'RECIPE',
@@ -291,28 +324,27 @@ async function saveRecipe() {
   }
 }
 
-async function setRecipeActive(row: RecipeRow, isActive: boolean) {
+async function deleteRecipe(row: RecipeRow) {
+  statusSaving.value = true;
+  try {
+    await productService.deleteSKU(row.sku.id);
+    ui.addToast('success', t('admin.products.recipeDeleted'));
+    await load();
+  } catch (err) {
+    ui.addToast('error', apiMessage(err));
+  } finally {
+    statusSaving.value = false;
+  }
+}
+
+async function restoreRecipe(row: RecipeRow) {
   statusSaving.value = true;
   try {
     await productService.update(row.product.id, {
       is_active: row.product.is_active,
-      sku_updates: [{
-        id: row.sku.id,
-        sku: row.sku.sku,
-        unit: row.sku.unit,
-        cost_price: row.sku.cost_price,
-        selling_price: row.sku.selling_price,
-        minimum_stock: row.sku.minimum_stock,
-        is_active: isActive,
-        stock_tracking_mode: 'RECIPE',
-        is_ingredient: false,
-        recipe_ingredients: row.recipe.ingredients.map((ingredient) => ({
-          ingredient_sku_id: ingredient.ingredient_sku_id,
-          quantity: ingredient.quantity,
-        })),
-      }],
+      sku_updates: [recipeSKUUpdate(row, { isActive: true })],
     });
-    ui.addToast('success', isActive ? t('admin.products.recipeRestored') : t('admin.products.recipeDeleted'));
+    ui.addToast('success', t('admin.products.recipeRestored'));
     await load();
   } catch (err) {
     ui.addToast('error', apiMessage(err));
@@ -344,7 +376,7 @@ watch(isReady, (ready) => {
         <p class="text-sm text-muted-foreground">{{ t('admin.products.recipeCostHint') }}</p>
       </div>
       <div class="flex gap-2">
-        <Button variant="outline" :disabled="loading" @click="load">{{ t('admin.shared.refresh') }}</Button>
+        <!-- <Button variant="outline" :disabled="loading" @click="load" hidden>{{ t('admin.shared.refresh') }}</Button> -->
         <Button v-if="props.canCreate" variant="outline" @click="importOpen = true">{{ t('admin.products.recipeImportButton') }}</Button>
         <Button v-if="props.canCreate" @click="openCreate">{{ t('admin.products.newRecipe') }}</Button>
       </div>
@@ -380,15 +412,15 @@ watch(isReady, (ready) => {
               <TableHead>{{ t('admin.products.recipeIngredients') }}</TableHead>
               <TableHead class="text-right">{{ t('admin.products.recipeCostPerProduct') }}</TableHead>
               <TableHead class="text-right">{{ t('admin.products.recipeAvailable') }}</TableHead>
-              <TableHead v-if="props.canUpdate" class="text-right">{{ t('admin.shared.actions') }}</TableHead>
+              <TableHead v-if="showActions" class="text-right">{{ t('admin.shared.actions') }}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             <TableRow v-if="loading || pageLoading">
-              <TableCell :colspan="props.canUpdate ? 6 : 5" class="py-8 text-center text-muted-foreground">{{ t('admin.shared.loading') }}</TableCell>
+              <TableCell :colspan="showActions ? 6 : 5" class="py-8 text-center text-muted-foreground">{{ t('admin.shared.loading') }}</TableCell>
             </TableRow>
             <TableRow v-else-if="rows.length === 0">
-              <TableCell :colspan="props.canUpdate ? 6 : 5" class="py-8 text-center text-muted-foreground">{{ t('admin.products.noRecipes') }}</TableCell>
+              <TableCell :colspan="showActions ? 6 : 5" class="py-8 text-center text-muted-foreground">{{ t('admin.products.noRecipes') }}</TableCell>
             </TableRow>
             <TableRow v-for="row in rows" :key="row.sku.id">
               <TableCell class="font-medium">{{ row.product.name }}<span v-if="row.sku.variant" class="text-muted-foreground"> / {{ row.sku.variant }}</span></TableCell>
@@ -411,10 +443,10 @@ watch(isReady, (ready) => {
                 {{ row.costPerProduct === null ? '—' : formatMoney(row.costPerProduct) }}
               </TableCell>
               <TableCell class="text-right tabular-nums">{{ row.recipe.available_stock }}</TableCell>
-              <TableCell v-if="props.canUpdate" class="text-right">
+              <TableCell v-if="showActions" class="text-right">
                 <div class="flex justify-end gap-2">
-                  <Button v-if="row.sku.is_active" variant="outline" size="sm" @click="openEdit(row)">{{ t('admin.products.editRecipe') }}</Button>
-                  <AlertDialog v-if="row.sku.is_active">
+                  <Button v-if="row.sku.is_active && props.canUpdate" variant="outline" size="sm" @click="openEdit(row)">{{ t('admin.products.editRecipe') }}</Button>
+                  <AlertDialog v-if="row.sku.is_active && props.canDelete">
                     <AlertDialogTrigger as-child><Button variant="destructive" size="sm" :disabled="statusSaving">{{ t('admin.shared.delete') }}</Button></AlertDialogTrigger>
                     <AlertDialogContent>
                       <AlertDialogHeader>
@@ -423,11 +455,11 @@ watch(isReady, (ready) => {
                       </AlertDialogHeader>
                       <AlertDialogFooter>
                         <AlertDialogCancel>{{ t('admin.shared.cancel') }}</AlertDialogCancel>
-                        <AlertDialogAction @click="setRecipeActive(row, false)">{{ t('admin.shared.delete') }}</AlertDialogAction>
+                        <AlertDialogAction @click="deleteRecipe(row)">{{ t('admin.shared.delete') }}</AlertDialogAction>
                       </AlertDialogFooter>
                     </AlertDialogContent>
                   </AlertDialog>
-                  <Button v-else variant="outline" size="sm" :disabled="statusSaving" @click="setRecipeActive(row, true)">{{ t('admin.shared.restore') }}</Button>
+                  <Button v-if="!row.sku.is_active && props.canUpdate" variant="outline" size="sm" :disabled="statusSaving" @click="restoreRecipe(row)">{{ t('admin.shared.restore') }}</Button>
                 </div>
               </TableCell>
             </TableRow>

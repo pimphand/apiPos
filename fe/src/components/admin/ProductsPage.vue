@@ -17,6 +17,7 @@ const activeTab = ref<Tab>(props.initialTab ?? 'products');
 const canReadProducts = computed(() => can(authStore.currentUser, 'products.read'));
 const canCreateProducts = computed(() => can(authStore.currentUser, 'products.create'));
 const canUpdateProducts = computed(() => can(authStore.currentUser, 'products.update'));
+const canDeleteProducts = computed(() => can(authStore.currentUser, 'products.delete'));
 const canReadCategories = computed(() => can(authStore.currentUser, 'categories.read'));
 const canReadAny = computed(() => canReadProducts.value || canReadCategories.value);
 
@@ -69,7 +70,7 @@ watch([canReadProducts, canReadCategories], () => {
       <IngredientsTab v-if="activeTab === 'ingredients' && canReadProducts" />
       <CategoriesTab v-else-if="activeTab === 'categories' && canReadCategories" />
       <ProductsTab v-else-if="activeTab === 'products' && canReadProducts" />
-      <RecipesTab v-else-if="activeTab === 'recipes' && canReadProducts" :can-create="canCreateProducts" :can-update="canUpdateProducts" />
+      <RecipesTab v-else-if="activeTab === 'recipes' && canReadProducts" :can-create="canCreateProducts" :can-update="canUpdateProducts" :can-delete="canDeleteProducts" />
     </div>
     <div v-else class="flex flex-col items-center justify-center py-24 text-center bg-card rounded-xl border">
       <h3 class="text-xl font-semibold">{{ t('admin.shared.accessRestricted') }}</h3>

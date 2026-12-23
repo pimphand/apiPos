@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 
 	"github.com/google/uuid"
@@ -556,6 +557,68 @@ type SKUUpdateItem struct {
 type RecipeIngredientUpdate struct {
 	IngredientSKUID string
 	Quantity        int32
+}
+
+type RecipeImportIngredient struct {
+	SKU      string
+	Quantity int32
+}
+
+type CreateRecipeProductFromImportParams struct {
+	StoreID      uuid.UUID
+	Name         string
+	CategoryID   string
+	SKU          string
+	SellingPrice float64
+	Ingredients  []RecipeImportIngredient
+}
+
+const maxRecipeCostPrice = 9999999999999.99
+
+func (s *Service) CreateRecipeProductFromImport(ctx context.Context, params CreateRecipeProductFromImportParams) (*gormdb.Product, error) {
+	if params.StoreID == uuid.Nil || strings.TrimSpace(params.Name) == "" || strings.TrimSpace(params.SKU) == "" ||
+		math.IsNaN(params.SellingPrice) || math.IsInf(params.SellingPrice, 0) || params.SellingPrice < 0 || params.SellingPrice > maxRecipeCostPrice || len(params.Ingredients) == 0 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid recipe product details", nil)
+	}
+	if existing, err := s.repos.ProductSKU.GetBySKUInStore(ctx, params.SKU, params.StoreID.String()); err == nil && existing != nil {
+		return nil, apperror.Wrap(apperror.ErrAlreadyExists, "Product SKU already exists", nil)
+	} else if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to check product SKU", err)
+	}
+
+	components := make([]RecipeIngredientUpdate, 0, len(params.Ingredients))
+	seen := make(map[uuid.UUID]bool, len(params.Ingredients))
+	var cost float64
+	for _, input := range params.Ingredients {
+		if strings.TrimSpace(input.SKU) == "" || input.Quantity <= 0 {
+			return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Recipe ingredient SKU and quantity are required", nil)
+		}
+		ingredient, err := s.repos.ProductSKU.GetBySKUInStore(ctx, input.SKU, params.StoreID.String())
+		if err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil, apperror.Wrap(apperror.ErrInvalidRequest, fmt.Sprintf("Ingredient SKU '%s' was not found", input.SKU), nil)
+			}
+			return nil, apperror.Wrap(apperror.ErrInternal, "Failed to load recipe ingredient", err)
+		}
+		if !ingredient.IsIngredient || ingredient.StockTrackingMode != "DIRECT" || (ingredient.Unit != "g" && ingredient.Unit != "ml" && ingredient.Unit != "pcs") || seen[ingredient.ID] {
+			return nil, apperror.Wrap(apperror.ErrInvalidRequest, fmt.Sprintf("Ingredient SKU '%s' must be unique, direct-stock, and measured in g, ml, or pcs", input.SKU), nil)
+		}
+		seen[ingredient.ID] = true
+		components = append(components, RecipeIngredientUpdate{IngredientSKUID: ingredient.ID.String(), Quantity: input.Quantity})
+		cost += ingredient.CostPrice * float64(input.Quantity)
+		if math.IsNaN(cost) || math.IsInf(cost, 0) || cost > maxRecipeCostPrice {
+			return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Calculated recipe cost is too large", nil)
+		}
+	}
+
+	notIngredient := false
+	return s.CreateProduct(ctx, CreateProductRequest{
+		Name: params.Name, CategoryID: params.CategoryID, CostPrice: cost, SellingPrice: params.SellingPrice,
+		SKUUpdates: []SKUUpdateItem{{
+			SKU: params.SKU, Unit: "pcs", CostPrice: cost, SellingPrice: params.SellingPrice,
+			StockTrackingMode: "RECIPE", IsIngredient: &notIngredient, RecipeIngredients: components,
+		}},
+	})
 }
 
 func skuConfiguration(item SKUUpdateItem, productID uuid.UUID, creating bool) (repository.ProductSKUConfiguration, error) {

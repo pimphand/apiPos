@@ -5,6 +5,7 @@ import { useUiStore } from '@/stores/ui';
 import { useLocaleStore } from '@/stores/locale';
 import { apiMessage } from '@/lib/apiError';
 import { isNativeFileDialogAvailable, pickImportFile } from '@/lib/platform';
+import { z } from 'zod';
 import type { ImportResult } from '@/types';
 import Button from '@/components/ui/button/Button.vue';
 import {
@@ -30,31 +31,40 @@ const result = ref<ImportResult | null>(null);
 // Desktop builds use the OS file dialog; the browser keeps the file input.
 const nativeDialog = isNativeFileDialogAvailable();
 
-const isValid = computed(() => {
-  if (!file.value || file.value.size > 10 * 1024 * 1024) return false;
-  return ['.csv', '.xlsx'].some((extension) => file.value?.name.toLowerCase().endsWith(extension));
+const importFileSchema = z.object({
+  name: z.string().refine((name) => ['.csv', '.xlsx'].some((extension) => name.toLowerCase().endsWith(extension))),
+  size: z.number().max(10 * 1024 * 1024),
 });
-const text = computed(() => props.mode === 'recipes' ? {
-  title: t('admin.products.recipeImportTitle'),
-  description: t('admin.products.recipeImportDescription'),
-  templateHint: t('admin.products.recipeImportTemplateHint'),
-  dragDrop: t('admin.products.recipeImportDragDrop'),
-  dragDropHint: t('admin.products.recipeImportDragDropHint'),
-  button: t('admin.products.recipeImportButton'),
-} : props.mode === 'ingredients' ? {
-  title: t('admin.products.ingredientImportTitle'),
-  description: t('admin.products.ingredientImportDescription'),
-  templateHint: t('admin.products.ingredientImportTemplateHint'),
-  dragDrop: t('admin.products.ingredientImportDragDrop'),
-  dragDropHint: t('admin.products.ingredientImportDragDropHint'),
-  button: t('admin.products.ingredientImportButton'),
-} : {
-  title: t('admin.products.importTitle'),
-  description: t('admin.products.importDescription'),
-  templateHint: t('admin.products.importTemplateHint'),
-  dragDrop: t('admin.products.importDragDrop'),
-  dragDropHint: t('admin.products.importDragDropHint'),
-  button: t('admin.products.importButton'),
+const isValid = computed(() => !!file.value && importFileSchema.safeParse({ name: file.value.name, size: file.value.size }).success);
+const modeActions = {
+  products: {
+    title: 'admin.products.importTitle', description: 'admin.products.importDescription',
+    templateHint: 'admin.products.importTemplateHint', dragDrop: 'admin.products.importDragDrop',
+    dragDropHint: 'admin.products.importDragDropHint', button: 'admin.products.importButton',
+    success: 'admin.products.importSuccess', partial: 'admin.products.importPartial', failed: 'admin.products.importFailed',
+    download: () => productService.downloadSample(), import: (selectedFile: File) => productService.importProducts(selectedFile),
+  },
+  ingredients: {
+    title: 'admin.products.ingredientImportTitle', description: 'admin.products.ingredientImportDescription',
+    templateHint: 'admin.products.ingredientImportTemplateHint', dragDrop: 'admin.products.ingredientImportDragDrop',
+    dragDropHint: 'admin.products.ingredientImportDragDropHint', button: 'admin.products.ingredientImportButton',
+    success: 'admin.products.ingredientImportSuccess', partial: 'admin.products.ingredientImportPartial', failed: 'admin.products.ingredientImportFailed',
+    download: () => productService.downloadIngredientSample(), import: (selectedFile: File) => productService.importIngredients(selectedFile),
+  },
+  recipes: {
+    title: 'admin.products.recipeImportTitle', description: 'admin.products.recipeImportDescription',
+    templateHint: 'admin.products.recipeImportTemplateHint', dragDrop: 'admin.products.recipeImportDragDrop',
+    dragDropHint: 'admin.products.recipeImportDragDropHint', button: 'admin.products.recipeImportButton',
+    success: 'admin.products.recipeImportSuccess', partial: 'admin.products.recipeImportPartial', failed: 'admin.products.recipeImportFailed',
+    download: () => productService.downloadRecipeSample(), import: (selectedFile: File) => productService.importRecipes(selectedFile),
+  },
+} as const;
+const text = computed(() => {
+  const mode = modeActions[props.mode];
+  return {
+    title: t(mode.title), description: t(mode.description), templateHint: t(mode.templateHint),
+    dragDrop: t(mode.dragDrop), dragDropHint: t(mode.dragDropHint), button: t(mode.button),
+  };
 });
 
 function onFileChange(e: Event) {
@@ -74,41 +84,27 @@ async function pickWithDialog() {
 
 async function downloadSample() {
   try {
-    if (props.mode === 'recipes') await productService.downloadRecipeSample();
-    else if (props.mode === 'ingredients') await productService.downloadIngredientSample();
-    else await productService.downloadSample();
+    await modeActions[props.mode].download();
   } catch (err) {
     ui.addToast('error', apiMessage(err));
   }
 }
 
 async function doImport() {
-  if (!file.value) return;
+  const selectedFile = file.value;
+  if (!selectedFile || !isValid.value) return;
   uploading.value = true;
   result.value = null;
   try {
-    const res = props.mode === 'recipes'
-      ? await productService.importRecipes(file.value)
-      : props.mode === 'ingredients'
-        ? await productService.importIngredients(file.value)
-        : await productService.importProducts(file.value);
+    const mode = modeActions[props.mode];
+    const res = await mode.import(selectedFile);
     result.value = res;
     if (res.failed === 0 && res.imported > 0) {
-      ui.addToast('success', props.mode === 'recipes'
-        ? t('admin.products.recipeImportSuccess', { count: res.imported })
-        : props.mode === 'ingredients'
-          ? t('admin.products.ingredientImportSuccess', { count: res.imported })
-          : t('admin.products.importSuccess', { count: res.imported }));
+      ui.addToast('success', t(mode.success, { count: res.imported }));
     } else if (res.imported > 0) {
-      ui.addToast('warning', props.mode === 'recipes'
-        ? t('admin.products.recipeImportPartial', { imported: res.imported, failed: res.failed })
-        : props.mode === 'ingredients'
-          ? t('admin.products.ingredientImportPartial', { imported: res.imported, failed: res.failed })
-          : t('admin.products.importPartial', { imported: res.imported, failed: res.failed }));
+      ui.addToast('warning', t(mode.partial, { imported: res.imported, failed: res.failed }));
     } else {
-      ui.addToast('error', props.mode === 'recipes'
-        ? t('admin.products.recipeImportFailed')
-        : props.mode === 'ingredients' ? t('admin.products.ingredientImportFailed') : t('admin.products.importFailed'));
+      ui.addToast('error', t(mode.failed));
     }
   } catch (err) {
     ui.addToast('error', apiMessage(err));

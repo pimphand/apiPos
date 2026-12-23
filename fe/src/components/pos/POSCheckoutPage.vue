@@ -1314,7 +1314,10 @@ onUnmounted(() => {
             {{ offlineCount > 99 ? '99+' : offlineCount }}
           </Badge>
         </a>
-        <SelfOrderOrdersInbox :show-kitchen-print="!!settings?.show_kitchen_print" />
+        <SelfOrderOrdersInbox
+          :show-kitchen-print="!!settings?.show_kitchen_print"
+          :ensure-shift-open="ensureShiftOpen"
+        />
       </div>
 
       <div :class="['grid grid-cols-1 gap-3 sm:gap-4 min-w-0', pendingSaleForPayment ? 'xl:grid-cols-1' : 'xl:grid-cols-3']">

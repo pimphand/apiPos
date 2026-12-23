@@ -13,10 +13,10 @@ import { useUiStore } from '@/stores/ui';
 import { useAuthStore } from '@/stores/auth';
 import { can } from '@/lib/rbac';
 import { paymentMethodLabelKey } from '@/lib/paymentMethodLabel';
+import PosPaymentDialog from '@/components/pos/PosPaymentDialog.vue';
 import Button from '@/components/ui/button/Button.vue';
 import Badge from '@/components/ui/badge/Badge.vue';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle,
 } from '@/components/ui/sheet';
@@ -24,7 +24,10 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
 
-const props = defineProps<{ showKitchenPrint: boolean }>();
+const props = defineProps<{
+  showKitchenPrint: boolean;
+  ensureShiftOpen: () => Promise<boolean>;
+}>();
 const t = useLocaleStore().t;
 const ui = useUiStore();
 const authStore = useAuthStore();
@@ -43,10 +46,8 @@ const detailLoading = ref(false);
 const detailOpen = ref(false);
 const paymentOrder = ref<ActiveSelfOrderSale | null>(null);
 const paymentAmount = ref(0);
-const paymentMethod = ref('CASH');
 const paymentOpen = ref(false);
 const paymentBusy = ref(false);
-const paymentMethods = ['CASH', 'CARD', 'BANK_TRANSFER', 'EWALLET'];
 const paymentMethodLabel = (method: string) => t(`admin.payments.${paymentMethodLabelKey(method)}`);
 let loadVersion = 0;
 let detailLoadVersion = 0;
@@ -112,12 +113,20 @@ async function openPayment(order: ActiveSelfOrderSale): Promise<void> {
   }
 }
 
-async function confirmPayment(): Promise<void> {
+async function confirmPayment(payload: { payment_method: string; amount_paid: number }): Promise<void> {
   const order = paymentOrder.value;
-  if (!order || paymentBusy.value || !paymentMethod.value || paymentAmount.value <= 0) return;
+  if (!order || paymentBusy.value || payload.amount_paid < paymentAmount.value) return;
   paymentBusy.value = true;
   try {
-    await paymentService.create({ sale_id: order.id, payment_method: paymentMethod.value, amount: paymentAmount.value });
+    if (!(await props.ensureShiftOpen())) {
+      ui.addToast('error', t('posShift.notOpened'));
+      return;
+    }
+    await paymentService.create({
+      sale_id: order.id,
+      payment_method: payload.payment_method,
+      amount: payload.payment_method === 'CASH' ? payload.amount_paid : paymentAmount.value,
+    });
     ui.addToast('success', t('admin.sales.paymentConfirmed'));
     paymentOpen.value = false;
     await load();
@@ -391,28 +400,17 @@ onUnmounted(() => {
       </DialogContent>
     </Dialog>
 
-    <Dialog v-model:open="paymentOpen">
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{{ t('admin.sales.confirmPayment') }}</DialogTitle>
-          <DialogDescription>{{ paymentOrder?.invoice_number }} · {{ formatCurrency(paymentAmount) }}</DialogDescription>
-        </DialogHeader>
-        <Select v-model="paymentMethod">
-          <SelectTrigger :aria-label="t('admin.sales.paymentMethod')">
-            <SelectValue :placeholder="t('admin.sales.paymentMethod')" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem v-for="method in paymentMethods" :key="method" :value="method">
-              {{ paymentMethodLabel(method) }}
-            </SelectItem>
-          </SelectContent>
-        </Select>
-        <DialogFooter>
-          <Button variant="outline" :disabled="paymentBusy" @click="paymentOpen = false">{{ t('admin.shared.cancel') }}</Button>
-          <Button :disabled="paymentBusy || !paymentMethod || paymentAmount <= 0" @click="confirmPayment">
-            {{ t('admin.sales.confirmPayment') }}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <PosPaymentDialog
+      :open="paymentOpen"
+      :customers="[]"
+      :grand-total="paymentAmount"
+      :description="paymentOrder?.invoice_number"
+      :processing="paymentBusy"
+      :gateway-available="false"
+      :read-only-sale="true"
+      :customer-name="''"
+      @update:open="paymentOpen = $event"
+      @cancel="paymentOpen = false"
+      @submit="confirmPayment"
+    />
 </template>

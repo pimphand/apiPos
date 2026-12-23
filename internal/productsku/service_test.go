@@ -508,6 +508,9 @@ func TestProductSKUService_DeleteProductSKU(t *testing.T) {
 
 	t.Run("success", func(t *testing.T) {
 		mockRepo := &mockProductSKURepo{
+			getByIDFunc: func(context.Context, uuid.UUID) (*gormdb.ProductSKU, error) {
+				return testProductSKU(), nil
+			},
 			deleteFunc: func(ctx context.Context, id uuid.UUID) error {
 				return nil
 			},
@@ -528,6 +531,9 @@ func TestProductSKUService_DeleteProductSKU(t *testing.T) {
 
 	t.Run("delete error", func(t *testing.T) {
 		mockRepo := &mockProductSKURepo{
+			getByIDFunc: func(context.Context, uuid.UUID) (*gormdb.ProductSKU, error) {
+				return testProductSKU(), nil
+			},
 			deleteFunc: func(ctx context.Context, id uuid.UUID) error {
 				return fmt.Errorf("delete failed")
 			},
@@ -541,6 +547,9 @@ func TestProductSKUService_DeleteProductSKU(t *testing.T) {
 
 	t.Run("ingredient used in recipe", func(t *testing.T) {
 		mockRepo := &mockProductSKURepo{
+			getByIDFunc: func(context.Context, uuid.UUID) (*gormdb.ProductSKU, error) {
+				return testProductSKU(), nil
+			},
 			deleteFunc: func(context.Context, uuid.UUID) error {
 				return repository.ErrSKUUsedAsIngredient
 			},
@@ -549,6 +558,32 @@ func TestProductSKUService_DeleteProductSKU(t *testing.T) {
 		mapped := apperror.MapError(err)
 		assert.Equal(t, codes.FailedPrecondition, mapped.Code)
 		assert.Equal(t, "Ingredient is used in a recipe. Remove it from recipes first.", mapped.Message)
+	})
+
+	t.Run("recipe deletion only deactivates SKU and retains recipe", func(t *testing.T) {
+		sku := testProductSKU()
+		sku.StockTrackingMode = "RECIPE"
+		updated := false
+		deleted := false
+		mockRepo := &mockProductSKURepo{
+			getByIDFunc: func(context.Context, uuid.UUID) (*gormdb.ProductSKU, error) {
+				return sku, nil
+			},
+			updateFunc: func(_ context.Context, changed *gormdb.ProductSKU) error {
+				updated = true
+				assert.False(t, changed.IsActive)
+				assert.Equal(t, "RECIPE", changed.StockTrackingMode)
+				return nil
+			},
+			deleteFunc: func(context.Context, uuid.UUID) error {
+				deleted = true
+				return nil
+			},
+		}
+		err := NewService(mockRepo).DeleteProductSKU(ctx, validID)
+		require.NoError(t, err)
+		assert.True(t, updated)
+		assert.False(t, deleted)
 	})
 }
 

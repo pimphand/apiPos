@@ -34,6 +34,7 @@ const props = defineProps<{
   open: boolean;
   customers: Customer[];
   grandTotal: number;
+  description?: string;
   processing?: boolean;
   gatewayAvailable?: boolean;
   readOnlySale?: boolean;
@@ -115,7 +116,7 @@ function submit() {
     <DialogContent class="sm:max-w-md">
       <DialogHeader>
         <DialogTitle>{{ t('admin.pos.paymentTitle') }}</DialogTitle>
-        <DialogDescription>{{ t('admin.pos.paymentDescription') }}</DialogDescription>
+        <DialogDescription>{{ description || t('admin.pos.paymentDescription') }}</DialogDescription>
       </DialogHeader>
 
       <div class="space-y-4">
@@ -139,6 +140,7 @@ function submit() {
               <SelectItem value="CASH">Cash</SelectItem>
               <SelectItem value="CARD">Card</SelectItem>
               <SelectItem value="BANK_TRANSFER">Bank Transfer</SelectItem>
+              <SelectItem value="EWALLET">{{ t('admin.payments.ewallet') }}</SelectItem>
               <SelectItem value="MIDTRANS" :disabled="!gatewayAvailable">QRIS</SelectItem>
             </SelectContent>
           </Select>
