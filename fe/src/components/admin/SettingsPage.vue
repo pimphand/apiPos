@@ -21,6 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Checkbox } from '@/components/ui/checkbox';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import PosReceiptPaper, { type ReceiptData } from '@/components/pos/PosReceiptPaper.vue';
+import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
 
 const { isReady, authStore } = usePageGuard();
 const ui = useUiStore();
@@ -65,6 +66,7 @@ function defaults(): StoreSettings {
 
 const form = ref<StoreSettings>(defaults());
 const storeInfo = ref<StoreInfo>({ name: '', address: '', phone: '' });
+const activeTab = ref('store-info');
 const loading = ref(true);
 const saving = ref(false);
 const savingInfo = ref(false);
@@ -243,10 +245,23 @@ watch(isReady, (r) => { if (r) void load(); }, { immediate: true });
         <p class="text-muted-foreground mt-1">{{ t('admin.settings.description') }}</p>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-        <!-- Left column: form -->
-        <div class="flex flex-col gap-4">
-          <!-- Store identity: address & phone (saved to the stores table) -->
+      <TabsRoot v-model="activeTab" class="w-full">
+        <TabsList class="flex gap-1 overflow-x-auto border-b" :aria-label="t('admin.settings.title')">
+          <TabsTrigger value="store-info" class="shrink-0 border-b-2 border-transparent px-4 py-2 text-sm text-muted-foreground data-[state=active]:border-primary data-[state=active]:font-medium data-[state=active]:text-foreground">
+            {{ t('admin.settings.tabStoreInfo') }}
+          </TabsTrigger>
+          <TabsTrigger value="receipt" class="shrink-0 border-b-2 border-transparent px-4 py-2 text-sm text-muted-foreground data-[state=active]:border-primary data-[state=active]:font-medium data-[state=active]:text-foreground">
+            {{ t('admin.settings.tabReceipt') }}
+          </TabsTrigger>
+          <TabsTrigger value="self-order" class="shrink-0 border-b-2 border-transparent px-4 py-2 text-sm text-muted-foreground data-[state=active]:border-primary data-[state=active]:font-medium data-[state=active]:text-foreground">
+            {{ t('admin.settings.tabSelfOrder') }}
+          </TabsTrigger>
+          <TabsTrigger value="payment" class="shrink-0 border-b-2 border-transparent px-4 py-2 text-sm text-muted-foreground data-[state=active]:border-primary data-[state=active]:font-medium data-[state=active]:text-foreground">
+            {{ t('admin.settings.tabPayment') }}
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="store-info" class="mt-4 focus-visible:outline-none">
           <Card>
             <CardHeader>
               <CardTitle>{{ t('admin.settings.storeInfoCard') }}</CardTitle>
@@ -272,83 +287,87 @@ watch(isReady, (r) => { if (r) void load(); }, { immediate: true });
               </div>
             </CardContent>
           </Card>
+        </TabsContent>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>{{ t('admin.settings.taxCard') }}</CardTitle>
-            </CardHeader>
-            <CardContent class="space-y-2">
-              <div class="flex items-center gap-3">
-                <Label class="w-32 shrink-0">{{ t('admin.settings.taxRate') }}</Label>
-                <Input v-model.number="form.tax_rate" type="number" min="0" max="100" step="0.5" class="w-28 h-9 text-right tabular-nums" />
+        <TabsContent value="receipt" class="mt-4 focus-visible:outline-none">
+          <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+            <div class="flex flex-col gap-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle>{{ t('admin.settings.taxCard') }}</CardTitle>
+                </CardHeader>
+                <CardContent class="space-y-2">
+                  <div class="flex items-center gap-3">
+                    <Label class="w-32 shrink-0">{{ t('admin.settings.taxRate') }}</Label>
+                    <Input v-model.number="form.tax_rate" type="number" min="0" max="100" step="0.5" class="w-28 h-9 text-right tabular-nums" />
+                  </div>
+                  <p class="text-xs text-muted-foreground">{{ t('admin.settings.taxHint') }}</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader>
+                  <CardTitle>{{ t('admin.settings.receiptCard') }}</CardTitle>
+                </CardHeader>
+                <CardContent class="space-y-4">
+                  <div class="space-y-1.5">
+                    <Label>{{ t('admin.settings.receiptHeader') }}</Label>
+                    <Textarea v-model="form.receipt_header" rows="2" :placeholder="t('admin.settings.receiptHeaderHint')" />
+                  </div>
+                  <div class="space-y-1.5">
+                    <Label>{{ t('admin.settings.receiptFooter') }}</Label>
+                    <Textarea v-model="form.receipt_footer" rows="2" :placeholder="t('admin.settings.receiptFooterHint')" />
+                  </div>
+                  <div class="flex items-center gap-3">
+                    <Label class="w-32 shrink-0">{{ t('admin.settings.footerAlign') }}</Label>
+                    <Select v-model="form.receipt_footer_align">
+                      <SelectTrigger class="w-40 h-9">
+                        <SelectValue :placeholder="t('admin.settings.alignCenter')" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="left">{{ t('admin.settings.alignLeft') }}</SelectItem>
+                        <SelectItem value="center">{{ t('admin.settings.alignCenter') }}</SelectItem>
+                        <SelectItem value="right">{{ t('admin.settings.alignRight') }}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div class="space-y-2">
+                    <Label>{{ t('admin.settings.rowOptions') }}</Label>
+                    <div class="grid grid-cols-2 gap-x-4 gap-y-2">
+                      <label v-for="opt in rowOptions" :key="opt.key" class="flex cursor-pointer items-center gap-2 text-sm">
+                        <Checkbox
+                          :model-value="form[opt.key] === true"
+                          @update:model-value="(v: boolean | 'indeterminate') => (form[opt.key] = v === true)"
+                        />
+                        {{ t(`admin.settings.${opt.label}`) }}
+                      </label>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+              <div class="flex justify-end">
+                <Button :disabled="saving" @click="save">
+                  {{ saving ? t('admin.settings.saving') : t('admin.settings.save') }}
+                </Button>
               </div>
-              <p class="text-xs text-muted-foreground">{{ t('admin.settings.taxHint') }}</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>{{ t('admin.settings.receiptCard') }}</CardTitle>
-            </CardHeader>
-            <CardContent class="space-y-4">
-              <div class="space-y-1.5">
-                <Label>{{ t('admin.settings.receiptHeader') }}</Label>
-                <Textarea v-model="form.receipt_header" rows="2" :placeholder="t('admin.settings.receiptHeaderHint')" />
-              </div>
-              <div class="space-y-1.5">
-                <Label>{{ t('admin.settings.receiptFooter') }}</Label>
-                <Textarea v-model="form.receipt_footer" rows="2" :placeholder="t('admin.settings.receiptFooterHint')" />
-              </div>
-              <div class="flex items-center gap-3">
-                <Label class="w-32 shrink-0">{{ t('admin.settings.footerAlign') }}</Label>
-                <Select v-model="form.receipt_footer_align">
-                  <SelectTrigger class="w-40 h-9">
-                    <SelectValue :placeholder="t('admin.settings.alignCenter')" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="left">{{ t('admin.settings.alignLeft') }}</SelectItem>
-                    <SelectItem value="center">{{ t('admin.settings.alignCenter') }}</SelectItem>
-                    <SelectItem value="right">{{ t('admin.settings.alignRight') }}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div class="space-y-2">
-                <Label>{{ t('admin.settings.rowOptions') }}</Label>
-                <div class="grid grid-cols-2 gap-x-4 gap-y-2">
-                  <label v-for="opt in rowOptions" :key="opt.key" class="flex items-center gap-2 text-sm cursor-pointer">
-                    <!-- reka-ui Checkbox uses modelValue (NOT checked) — same
-                         pattern as RolesPage.vue. A wrong binding here makes
-                         checkboxes look tappable but never update the form,
-                         so saved values silently stay stale. -->
-                    <Checkbox
-                      :model-value="form[opt.key] === true"
-                      @update:model-value="(v: boolean | 'indeterminate') => (form[opt.key] = v === true)"
-                    />
-                    {{ t(`admin.settings.${opt.label}`) }}
-                  </label>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <div class="flex justify-end">
-            <Button :disabled="saving" @click="save">
-              {{ saving ? t('admin.settings.saving') : t('admin.settings.save') }}
-            </Button>
-          </div>
-        </div>
-
-        <!-- Right column: live preview -->
-        <Card class="lg:sticky lg:top-4">
-          <CardHeader>
-            <CardTitle>{{ t('admin.settings.previewCard') }}</CardTitle>
-            <CardDescription>{{ t('admin.settings.previewExample') }}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div v-if="loading" class="flex justify-center py-10 text-muted-foreground text-sm">{{ t('admin.shared.loading') }}</div>
-            <div v-else class="border rounded-lg p-3 bg-muted/40">
-              <PosReceiptPaper :settings="form" :data="previewData" />
             </div>
-             <Card class="mt-3">
+
+            <Card class="lg:sticky lg:top-4">
+              <CardHeader>
+                <CardTitle>{{ t('admin.settings.previewCard') }}</CardTitle>
+                <CardDescription>{{ t('admin.settings.previewExample') }}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div v-if="loading" class="flex justify-center py-10 text-sm text-muted-foreground">{{ t('admin.shared.loading') }}</div>
+                <div v-else class="rounded-lg border bg-muted/40 p-3">
+                  <PosReceiptPaper :settings="form" :data="previewData" />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="self-order" class="mt-4 focus-visible:outline-none">
+          <Card class="max-w-2xl">
             <CardHeader>
               <CardTitle>{{ t('admin.settings.selfOrderCard') }}</CardTitle>
               <CardDescription>{{ t('admin.settings.selfOrderDesc') }}</CardDescription>
@@ -364,8 +383,15 @@ watch(isReady, (r) => { if (r) void load(); }, { immediate: true });
               <p class="text-xs text-muted-foreground">{{ t('admin.settings.selfOrderHint') }}</p>
             </CardContent>
           </Card>
+          <div class="mt-4 flex justify-end">
+            <Button :disabled="saving" @click="save">
+              {{ saving ? t('admin.settings.saving') : t('admin.settings.save') }}
+            </Button>
+          </div>
+        </TabsContent>
 
-          <Card class="mt-3">
+        <TabsContent value="payment" class="mt-4 focus-visible:outline-none">
+          <Card class="max-w-2xl">
             <CardHeader>
               <CardTitle>{{ t('admin.settings.gatewayTitle') }}</CardTitle>
               <CardDescription>{{ t('admin.settings.gatewayDescription') }}</CardDescription>
@@ -429,12 +455,8 @@ watch(isReady, (r) => { if (r) void load(); }, { immediate: true });
               <p class="text-xs text-muted-foreground">{{ t('admin.settings.gatewaySecretHint') }}</p>
             </CardContent>
           </Card>
-
-          </CardContent>
-          
-        </Card>
-        
-      </div>
+        </TabsContent>
+      </TabsRoot>
     </div>
   </DashboardShell>
 </template>

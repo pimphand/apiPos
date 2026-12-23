@@ -1066,7 +1066,11 @@ export default {
     },
     settings: {
       title: 'Store Settings',
-      description: 'Default tax & nota (receipt) format for your store.',
+      description: 'Manage your store info, receipt, self-ordering, and online payments.',
+      tabStoreInfo: 'Store Info',
+      tabReceipt: 'Receipt',
+      tabSelfOrder: 'Self Ordering',
+      tabPayment: 'Payments',
       storeInfoCard: 'Store Info',
       storeInfoDesc: 'Store identity shown on the receipt. The store name is set at registration.',
       storeName: 'Store name',

@@ -1074,7 +1074,11 @@ export default {
     },
     settings: {
       title: 'Pengaturan Toko',
-      description: 'Pajak default & format nota (struk) untuk toko Anda.',
+      description: 'Kelola info toko, struk, pesanan mandiri, dan pembayaran online.',
+      tabStoreInfo: 'Info Toko',
+      tabReceipt: 'Struk',
+      tabSelfOrder: 'Pesanan Mandiri',
+      tabPayment: 'Pembayaran',
       storeInfoCard: 'Info Toko',
       storeInfoDesc: 'Identitas toko yang tercetak di nota. Nama toko ditentukan saat registrasi.',
       storeName: 'Nama toko',
