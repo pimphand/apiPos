@@ -11,7 +11,6 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuBadge,
@@ -31,6 +30,7 @@ import {
 import {
   LayoutDashboard,
   ShoppingCart,
+  ChevronRight,
   Package,
   Tag,
   ClipboardList,
@@ -57,34 +57,29 @@ const { count: offlineCount } = useOfflineQueueCount();
 // Replays the queue when the connection returns (mounted on every page).
 useOfflineAutoSync();
 
-interface SubMenuItem {
-  label: string;
-  href: string;
-  icon?: Component;
-}
-
 interface MenuItem {
   label: string;
   icon: Component;
-  href?: string;
+  href: string;
   permission?: Permission;
   /** Only visible to the system-wide superadmin role (e.g. Store management). */
   superadminOnly?: boolean;
   /** Only visible to store admin & manager roles (store settings page). */
   adminOrManagerOnly?: boolean;
-  children?: SubMenuItem[];
 }
 
 const menuGroups = computed(() => {
-  const groups: { label: string; items: MenuItem[] }[] = [
+  const groups: { label: string; icon: Component; items: MenuItem[] }[] = [
     {
       label: t('sidebar.groupHome'),
+      icon: LayoutDashboard,
       items: [
         { label: t('sidebar.dashboard'), icon: LayoutDashboard, href: '/dashboard' },
       ],
     },
     {
       label: t('sidebar.groupOperations'),
+      icon: ShoppingCart,
       items: [
         { label: t('sidebar.pos'), icon: ShoppingCart, href: '/pos', permission: 'sales.create' },
         { label: t('sidebar.kds'), icon: ClipboardList, href: '/kds/', permission: 'kds.read' },
@@ -94,6 +89,7 @@ const menuGroups = computed(() => {
     },
     {
       label: t('sidebar.groupCatalog'),
+      icon: Package,
       items: [
         { label: t('sidebar.products'), icon: Package, href: '/admin/products', permission: 'products.read' },
         { label: t('sidebar.categories'), icon: Tag, href: '/admin/categories', permission: 'categories.read' },
@@ -102,6 +98,7 @@ const menuGroups = computed(() => {
     },
     {
       label: t('sidebar.groupTransactions'),
+      icon: DollarSign,
       items: [
         { label: t('sidebar.customers'), icon: Users, href: '/admin/customers', permission: 'customers.read' },
         { label: t('sidebar.sales'), icon: DollarSign, href: '/admin/sales', permission: 'sales.read' },
@@ -110,6 +107,7 @@ const menuGroups = computed(() => {
     },
     {
       label: t('sidebar.groupReports'),
+      icon: BarChart3,
       items: [
         { label: t('sidebar.reports'), icon: BarChart3, href: '/reports', permission: 'reports.read' },
         { label: t('sidebar.accounting'), icon: Calculator, href: '/reports/accounting', permission: 'accounting.read' },
@@ -117,6 +115,7 @@ const menuGroups = computed(() => {
     },
     {
       label: t('sidebar.groupSettings'),
+      icon: Settings,
       items: [
         { label: t('sidebar.users'), icon: UserCog, href: '/admin/users', permission: 'users.read' },
         { label: t('sidebar.roles'), icon: Shield, href: '/admin/roles', permission: 'roles.read' },
@@ -178,23 +177,46 @@ function isActive(href: string): boolean {
     <SidebarSeparator />
 
     <SidebarContent>
-      <SidebarGroup v-for="group in menuGroups" :key="group.label">
-        <SidebarGroupLabel>{{ group.label }}</SidebarGroupLabel>
+      <SidebarGroup v-for="group in menuGroups" :key="group.label" class="py-0">
         <SidebarGroupContent>
           <SidebarMenu>
-            <SidebarMenuItem v-for="item in group.items" :key="item.label">
-              <SidebarMenuButton as="a" :href="item.href" :tooltip="item.label" :is-active="isActive(item.href!)">
-                <component :is="item.icon" />
-                <span>{{ item.label }}</span>
-              </SidebarMenuButton>
-              <SidebarMenuBadge
-                v-if="item.href === '/admin/offline-sync' && offlineCount > 0"
-                class="bg-primary text-primary-foreground"
-                :title="t('offlineSync.pendingBadge', { count: offlineCount })"
-              >
-                {{ offlineCount > 99 ? '99+' : offlineCount }}
-              </SidebarMenuBadge>
-            </SidebarMenuItem>
+            <Collapsible
+              as-child
+              class="group/collapsible"
+              :default-open="group.items.some(item => isActive(item.href))"
+            >
+              <SidebarMenuItem>
+                <CollapsibleTrigger as-child>
+                  <SidebarMenuButton
+                    :tooltip="group.label"
+                    :is-active="group.items.some(item => isActive(item.href))"
+                  >
+                    <component :is="group.icon" />
+                    <span>{{ group.label }}</span>
+                    <ChevronRight aria-hidden="true" class="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
+                  </SidebarMenuButton>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                  <SidebarMenuSub>
+                    <SidebarMenuSubItem v-for="item in group.items" :key="item.label">
+                      <SidebarMenuSubButton as-child :is-active="isActive(item.href)">
+                        <a :href="item.href">
+                          <component :is="item.icon" />
+                          <span>{{ item.label }}</span>
+                        </a>
+                      </SidebarMenuSubButton>
+                      <SidebarMenuBadge
+                        v-if="item.href === '/admin/offline-sync' && offlineCount > 0"
+                        class="bg-primary text-primary-foreground"
+                        :title="t('offlineSync.pendingBadge', { count: offlineCount })"
+                      >
+                        {{ offlineCount > 99 ? '99+' : offlineCount }}
+                      </SidebarMenuBadge>
+                    </SidebarMenuSubItem>
+                  </SidebarMenuSub>
+                </CollapsibleContent>
+              </SidebarMenuItem>
+            </Collapsible>
           </SidebarMenu>
         </SidebarGroupContent>
       </SidebarGroup>

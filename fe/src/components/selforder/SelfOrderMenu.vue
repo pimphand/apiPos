@@ -141,6 +141,11 @@ function clearCart() {
   notes.value = '';
 }
 
+function returnToMenu() {
+  if (order.value?.status === 'PAID') clearCart();
+  void boot();
+}
+
 // ---- Flow ----------------------------------------------------------------
 /** Resolve the table token from prop → query string → pretty path (/o/TOKEN). */
 function resolveToken(): string {
@@ -540,7 +545,7 @@ onUnmounted(() => {
         </Button>
         <p v-if="gatewayError && !paymentExpired" class="mt-2 text-sm text-destructive">{{ gatewayError }}</p>
 
-        <Button class="mt-6 w-full" variant="outline" @click="boot">{{ t('selfOrder.backToMenu') }}</Button>
+        <Button class="mt-6 w-full" variant="outline" @click="returnToMenu">{{ t('selfOrder.backToMenu') }}</Button>
       </CardContent>
     </Card>
   </div>
