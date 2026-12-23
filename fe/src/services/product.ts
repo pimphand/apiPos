@@ -252,6 +252,10 @@ export const productService = {
     };
   },
 
+  async deleteSKU(id: string): Promise<void> {
+    await http.delete(`/v1/product-skus/${id}`);
+  },
+
   async getRecipe(skuId: string): Promise<SKURecipe> {
     const response = await http.get<Record<string, unknown>>(`/v1/product-skus/${skuId}/recipe`);
     return normalizeRecipe((response.data?.recipe ?? response.data) as Record<string, unknown>);

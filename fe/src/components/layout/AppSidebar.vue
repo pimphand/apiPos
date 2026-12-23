@@ -32,7 +32,6 @@ import {
   ShoppingCart,
   ChevronRight,
   Package,
-  Tag,
   ClipboardList,
   Table2,
   Users,
@@ -92,7 +91,6 @@ const menuGroups = computed(() => {
       icon: Package,
       items: [
         { label: t('sidebar.products'), icon: Package, href: '/admin/products', permission: 'products.read' },
-        { label: t('sidebar.categories'), icon: Tag, href: '/admin/categories', permission: 'categories.read' },
         { label: t('sidebar.inventory'), icon: ClipboardList, href: '/admin/inventory', permission: 'inventory.read' },
       ],
     },

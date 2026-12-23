@@ -7,7 +7,6 @@ import { usePageGuard } from '@/composables/usePageGuard';
 import { apiMessage } from '@/lib/apiError';
 import { can } from '@/lib/rbac';
 import type { Category } from '@/types';
-import DashboardShell from '@/components/layout/DashboardShell.vue';
 import Button from '@/components/ui/button/Button.vue';
 import Input from '@/components/ui/input/Input.vue';
 import Label from '@/components/ui/label/Label.vue';
@@ -125,7 +124,6 @@ watch(isReady, (r) => { if (r) load(); }, { immediate: true });
 </script>
 
 <template>
-  <DashboardShell>
   <div v-if="!allowed" class="flex flex-col items-center justify-center py-24 text-center bg-card rounded-xl border">
     <h3 class="text-xl font-semibold">{{ t('admin.shared.accessRestricted') }}</h3>
     <p class="text-muted-foreground mt-2 max-w-sm">{{ t('admin.shared.noPermission', { action: t('admin.categories.noPermissionAction') }) }}</p>
@@ -241,5 +239,4 @@ watch(isReady, (r) => { if (r) load(); }, { immediate: true });
       </DialogContent>
     </Dialog>
   </div>
-  </DashboardShell>
 </template>
