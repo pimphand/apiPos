@@ -248,7 +248,7 @@ async function payOnline() {
     }
     await loadMidtransSnap(checkout.snap_js_url, checkout.client_key);
     const snap = (window as any).snap;
-    if (!snap?.pay) throw new Error('Midtrans checkout is unavailable');
+    if (!snap?.pay) throw new Error('QRIS checkout is unavailable');
     const returnURL = (result: 'success' | 'failure' | 'pending') => paymentReturnURL(result, { order_token: token });
     snap.pay(checkout.snap_token, {
       onSuccess: () => { window.location.assign(returnURL('success')); },

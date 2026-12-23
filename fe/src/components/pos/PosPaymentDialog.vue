@@ -140,7 +140,7 @@ function submit() {
               <SelectItem value="CARD">Card</SelectItem>
               <SelectItem value="BANK_TRANSFER">Bank Transfer</SelectItem>
               <SelectItem value="EWALLET">E-Wallet</SelectItem>
-              <SelectItem value="MIDTRANS" :disabled="!gatewayAvailable">Midtrans online</SelectItem>
+              <SelectItem value="MIDTRANS" :disabled="!gatewayAvailable">QRIS</SelectItem>
             </SelectContent>
           </Select>
         </div>

@@ -16,6 +16,7 @@ import { useLocaleStore } from '@/stores/locale';
 import { useUiStore } from '@/stores/ui';
 import { apiMessage } from '@/lib/apiError';
 import { formatCurrency } from '@/lib/utils';
+import { onlineSalesTotal } from '@/lib/cashierShift';
 import type { CashierShift, ShiftItem, ShiftSummary } from '@/types';
 
 /**
@@ -72,6 +73,18 @@ const itemsLoading = ref(false);
 const differencePreview = computed(
   () => (Number(closeActual.value) || 0) - (props.summary?.expected_cash ?? 0)
 );
+const onlineMethodLabels: Record<string, string> = {
+  CARD: 'card',
+  BANK_TRANSFER: 'bankTransfer',
+  EWALLET: 'ewallet',
+  OTHER: 'other',
+};
+const onlineMethodSales = computed(() => Object.entries(props.summary?.revenue_by_method ?? {})
+  .filter(([method, amount]) => method && method !== 'CASH' && amount > 0)
+  .map(([method, amount]) => ({
+    label: onlineMethodLabels[method] ? t(`admin.payments.${onlineMethodLabels[method]}`) : method,
+    amount,
+  })));
 
 function openOpenShiftDialog() {
   openForm.opening_cash = 0;
@@ -204,6 +217,15 @@ defineExpose({
           <div>
             <div class="text-muted-foreground">{{ t('posShift.totalSalesAmount') }}</div>
             <div class="font-medium tabular-nums">{{ formatCurrency(summary.total_sales_amount) }}</div>
+          </div>
+          <div>
+            <div class="text-muted-foreground">{{ t('posShift.onlineSales') }}</div>
+            <div class="font-medium tabular-nums">{{ formatCurrency(onlineSalesTotal(summary.revenue_by_method)) }}</div>
+            <div v-if="onlineMethodSales.length" class="mt-1 space-y-0.5 text-xs text-muted-foreground">
+              <div v-for="method in onlineMethodSales" :key="method.label" class="flex justify-between gap-2">
+                <span>{{ method.label }}</span><span class="tabular-nums">{{ formatCurrency(method.amount) }}</span>
+              </div>
+            </div>
           </div>
           <div>
             <div class="text-muted-foreground">{{ t('posShift.expectedCash') }}</div>
@@ -352,6 +374,10 @@ defineExpose({
         <div>
           <div class="text-muted-foreground">{{ t('posShift.totalSalesAmount') }}</div>
           <div class="font-medium tabular-nums">{{ formatCurrency(closedResult.total_sales_amount) }}</div>
+        </div>
+        <div>
+          <div class="text-muted-foreground">{{ t('posShift.onlineSales') }}</div>
+          <div class="font-medium tabular-nums">{{ formatCurrency(onlineSalesTotal(closedResult.revenue_by_method)) }}</div>
         </div>
         <div>
           <div class="text-muted-foreground">{{ t('posShift.expectedCash') }}</div>

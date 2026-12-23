@@ -278,7 +278,7 @@ async function openGatewayCheckout(checkout: GatewayCheckout) {
   }
   await loadMidtransSnap(checkout.snap_js_url, checkout.client_key);
   const snap = (window as any).snap;
-  if (!snap?.pay) throw new Error('Midtrans checkout is unavailable');
+  if (!snap?.pay) throw new Error('QRIS checkout is unavailable');
   const returnURL = (result: 'failure' | 'pending') => paymentReturnURL(result, { attempt_id: checkout.attempt_id });
   snap.pay(checkout.snap_token, {
     onSuccess: completeGatewaySale,

@@ -9,7 +9,7 @@ export function loadMidtransSnap(url: string, clientKey: string): Promise<void> 
     script.setAttribute('data-client-key', clientKey);
     script.dataset.clientKey = clientKey;
     script.onload = () => resolve();
-    script.onerror = () => reject(new Error('Could not load Midtrans checkout'));
+script.onerror = () => reject(new Error('Could not load QRIS checkout'));
     document.head.appendChild(script);
   });
 }
