@@ -1134,9 +1134,17 @@ watch(isReady, async (r) => {
  * SKU's stock dropped below the quantity in the cart, clamp it (or drop the
  * line) so the cashier never over-sells stock that another client just used.
  */
-async function onRealtimeStockEvent(_ev: RealtimeEvent) {
+async function onRealtimeStockEvent(ev: RealtimeEvent) {
   if (currentShift.value) searchProducts();
   await revalidateCartStock();
+  if (
+    currentShift.value &&
+    (ev.event === RealtimeEventType.saleCreated ||
+      ev.event === RealtimeEventType.saleCancelled ||
+      ev.event === RealtimeEventType.saleRefunded)
+  ) {
+    await loadSummary().catch(() => null);
+  }
 }
 
 async function revalidateCartStock() {

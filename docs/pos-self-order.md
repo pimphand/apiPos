@@ -53,7 +53,7 @@ Tujuan utama:
 | D11 | **Sale self-order tanpa kasir → `cashier_id`/`created_by` nullable** | Tidak ada user di meja; `sales.cashier_id` & `inventory_transactions.created_by` dibuat nullable (NULL = aksi pelanggan), mengikuti pola `activity_logs.user_id`. |
 | D12 | **Event order masuk dan lunas terpisah** | Submit memancarkan `selforder.created` (`PENDING`) untuk notifikasi kasir; pembayaran sukses memancarkan satu `sale.created` (`PAID`) untuk alur POS/dapur. |
 | D13 | **Rate limit per IP pada endpoint publik (interceptor in-process)** | Interceptor gRPC per-IP (sliding window, mis. 10 submit + 60 pay/menit) dipasang hanya pada service `selforder.v1.*`; cukup untuk single-instance MVP, ganti ke store bersama (Redis) bila multi-instance. |
-| D14 | **Self-order tidak tercatat di shift kasir** | Tanpa cashier saat order dibuat → `sales.shift_id` NULL & tanpa baris `shift_items`; pembayaran self-order tidak masuk ringkasan shift, tetapi tetap muncul di laporan sales per store. |
+| D14 | **Self-order masuk shift saat dibayar kasir** | Saat order dibuat, `sales.shift_id` masih NULL. Konfirmasi oleh kasir memerlukan shift OPEN, lalu menautkan sale dan ledger item ke shift tersebut. |
 
 ## 3. Alur (flow)
 
@@ -281,10 +281,10 @@ Semua method tersebut juga lewat interceptor rate limit per IP (§5 poin 5).
 > `realtime.PublishFromContext` tidak bisa mengisi `StoreID` dari claims —
 > service wajib mengisi `Event.StoreID` secara eksplisit saat publish (D2/§5).
 
-> **Shift kasir (D14)**: sale self-order tidak terhubung ke shift mana pun —
-> `sales.shift_id` NULL dan tanpa baris `shift_items`. Revenue self-order
-> (termasuk pembayaran tunai di kasir) tidak ikut hitung shift (`total_sales_amount`,
-> `revenue_*`, `cash_sales`), tapi tetap muncul di laporan sales per store.
+> **Shift kasir (D14)**: sale self-order ditautkan ke shift kasir yang
+> mengonfirmasi pembayarannya. Ringkasan POS diperbarui melalui event
+> `sale.created`; transaksi tunai ikut `cash_sales`, dan itemnya ikut ledger
+> shift untuk validasi saat shift ditutup.
 
 ### 6.3 Error handling
 

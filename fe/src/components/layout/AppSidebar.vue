@@ -47,7 +47,6 @@ import {
   FileText,
   Store,
   Settings,
-  RefreshCw,
 } from '@lucide/vue';
 
 const authStore = useAuthStore();
@@ -79,11 +78,18 @@ interface MenuItem {
 const menuGroups = computed(() => {
   const groups: { label: string; items: MenuItem[] }[] = [
     {
-      label: t('sidebar.groupMain'),
+      label: t('sidebar.groupHome'),
       items: [
         { label: t('sidebar.dashboard'), icon: LayoutDashboard, href: '/dashboard' },
+      ],
+    },
+    {
+      label: t('sidebar.groupOperations'),
+      items: [
         { label: t('sidebar.pos'), icon: ShoppingCart, href: '/pos', permission: 'sales.create' },
         { label: t('sidebar.kds'), icon: ClipboardList, href: '/kds/', permission: 'kds.read' },
+        { label: t('sidebar.tables'), icon: Table2, href: '/admin/tables', permission: 'tables.read' },
+        { label: t('sidebar.cashier'), icon: Clock, href: '/admin/cashier', permission: 'cashier.view_shift' },
       ],
     },
     {
@@ -92,7 +98,6 @@ const menuGroups = computed(() => {
         { label: t('sidebar.products'), icon: Package, href: '/admin/products', permission: 'products.read' },
         { label: t('sidebar.categories'), icon: Tag, href: '/admin/categories', permission: 'categories.read' },
         { label: t('sidebar.inventory'), icon: ClipboardList, href: '/admin/inventory', permission: 'inventory.read' },
-        { label: t('sidebar.tables'), icon: Table2, href: '/admin/tables', permission: 'tables.read' },
       ],
     },
     {
@@ -104,23 +109,21 @@ const menuGroups = computed(() => {
       ],
     },
     {
-      label: t('sidebar.groupOperations'),
+      label: t('sidebar.groupReports'),
       items: [
-        { label: t('sidebar.cashier'), icon: Clock, href: '/admin/cashier', permission: 'cashier.view_shift' },
-        // { label: t('sidebar.sync'), icon: RefreshCw, href: '/admin/offline-sync', permission: 'sales.create' },
         { label: t('sidebar.reports'), icon: BarChart3, href: '/reports', permission: 'reports.read' },
         { label: t('sidebar.accounting'), icon: Calculator, href: '/reports/accounting', permission: 'accounting.read' },
       ],
     },
     {
-      label: t('sidebar.groupAdministration'),
+      label: t('sidebar.groupSettings'),
       items: [
         { label: t('sidebar.users'), icon: UserCog, href: '/admin/users', permission: 'users.read' },
         { label: t('sidebar.roles'), icon: Shield, href: '/admin/roles', permission: 'roles.read' },
         { label: t('sidebar.permissions'), icon: KeyRound, href: '/admin/permissions', permission: 'permissions.read' },
-        { label: t('sidebar.stores'), icon: Store, href: '/admin/stores', superadminOnly: true },
-        { label: t('sidebar.activityLogs'), icon: FileText, href: '/admin/activity-logs', permission: 'activity_logs.read' },
         { label: t('sidebar.settings'), icon: Settings, href: '/admin/settings', adminOrManagerOnly: true },
+        { label: t('sidebar.activityLogs'), icon: FileText, href: '/admin/activity-logs', permission: 'activity_logs.read' },
+        { label: t('sidebar.stores'), icon: Store, href: '/admin/stores', superadminOnly: true },
       ],
     },
   ];
