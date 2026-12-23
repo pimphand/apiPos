@@ -65,3 +65,41 @@ func TestValidateImportRows(t *testing.T) {
 		})
 	}
 }
+
+func TestParseRecipeImportRowsGroupsIngredientsByProductSKU(t *testing.T) {
+	rows := [][]string{
+		{"product_name", "product_sku", "category", "selling_price", "ingredient_sku", "quantity"},
+		{"Es Kopi Susu", "KOPI-001", "Minuman", "18000", "BAHAN-KOPI", "18"},
+		{"Es Kopi Susu", "KOPI-001", "Minuman", "18000", "BAHAN-SUSU", "120"},
+	}
+
+	groups, err := parseRecipeImportRows(rows)
+	if err != nil {
+		t.Fatalf("parseRecipeImportRows() error = %v", err)
+	}
+	if len(groups) != 1 || len(groups[0].ingredients) != 2 {
+		t.Fatalf("expected one recipe with two ingredients, got %#v", groups)
+	}
+	if groups[0].ingredients[0].quantity != 18 || groups[0].ingredients[1].sku != "BAHAN-SUSU" {
+		t.Fatalf("unexpected recipe ingredients: %#v", groups[0].ingredients)
+	}
+}
+
+func TestParseRecipeImportRowsRejectsInvalidRowsAndMarksConflictingGroups(t *testing.T) {
+	header := []string{"product_name", "product_sku", "category", "selling_price", "ingredient_sku", "quantity"}
+	if _, err := parseRecipeImportRows([][]string{header, {"Es Kopi", "KOPI-001", "Minuman", "18000", "BAHAN-KOPI", "0"}}); err == nil {
+		t.Fatal("parseRecipeImportRows() accepted a zero ingredient quantity")
+	}
+
+	groups, err := parseRecipeImportRows([][]string{
+		header,
+		{"Es Kopi", "KOPI-001", "Minuman", "18000", "BAHAN-KOPI", "18"},
+		{"Es Kopi", "KOPI-001", "Minuman", "19000", "BAHAN-SUSU", "120"},
+	})
+	if err != nil {
+		t.Fatalf("parseRecipeImportRows() error = %v", err)
+	}
+	if len(groups) != 1 || groups[0].err == "" {
+		t.Fatalf("expected conflicting recipe rows to be marked invalid, got %#v", groups)
+	}
+}

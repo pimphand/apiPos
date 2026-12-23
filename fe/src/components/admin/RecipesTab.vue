@@ -14,7 +14,9 @@ import PaginationBar from '@/components/ui/PaginationBar.vue';
 import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import ProductImportDialog from '@/components/admin/ProductImportDialog.vue';
 
 const props = defineProps<{ canCreate: boolean; canUpdate: boolean }>();
 const { isReady, allowed } = usePageGuard('products.read');
@@ -31,7 +33,9 @@ const ingredientCosts = ref(new Map<string, number>());
 const ingredientOptions = ref<Array<ProductSKU & { product_name: string }>>([]);
 const categories = ref<Category[]>([]);
 const formOpen = ref(false);
+const importOpen = ref(false);
 const saving = ref(false);
+const statusSaving = ref(false);
 const formStep = ref<'recipe' | 'product'>('recipe');
 const editing = ref<RecipeRow | null>(null);
 const form = reactive({
@@ -46,13 +50,15 @@ const pageLoading = ref(false);
 const page = ref(1);
 const perPage = 20;
 const search = ref('');
+const activeFilter = ref<'active' | 'inactive' | 'all'>('active');
 
 const filteredOutputs = computed(() => {
   const term = search.value.trim().toLocaleLowerCase();
-  if (!term) return outputs.value;
-  return outputs.value.filter(({ product, sku }) =>
-    `${product.name} ${sku.sku} ${sku.variant}`.toLocaleLowerCase().includes(term),
-  );
+  return outputs.value.filter(({ product, sku }) => {
+    if (activeFilter.value !== 'all' && sku.is_active !== (activeFilter.value === 'active')) return false;
+    if (!term) return true;
+    return `${product.name} ${sku.sku} ${sku.variant}`.toLocaleLowerCase().includes(term);
+  });
 });
 
 async function listAllProducts(ingredientsOnly?: string): Promise<Product[]> {
@@ -136,6 +142,13 @@ async function loadPage() {
 }
 
 function applySearch() {
+  page.value = 1;
+  void loadPage();
+}
+
+function changeFilter(value: unknown) {
+  if (value !== 'active' && value !== 'inactive' && value !== 'all') return;
+  activeFilter.value = value;
   page.value = 1;
   void loadPage();
 }
@@ -278,6 +291,41 @@ async function saveRecipe() {
   }
 }
 
+async function setRecipeActive(row: RecipeRow, isActive: boolean) {
+  statusSaving.value = true;
+  try {
+    await productService.update(row.product.id, {
+      is_active: row.product.is_active,
+      sku_updates: [{
+        id: row.sku.id,
+        sku: row.sku.sku,
+        unit: row.sku.unit,
+        cost_price: row.sku.cost_price,
+        selling_price: row.sku.selling_price,
+        minimum_stock: row.sku.minimum_stock,
+        is_active: isActive,
+        stock_tracking_mode: 'RECIPE',
+        is_ingredient: false,
+        recipe_ingredients: row.recipe.ingredients.map((ingredient) => ({
+          ingredient_sku_id: ingredient.ingredient_sku_id,
+          quantity: ingredient.quantity,
+        })),
+      }],
+    });
+    ui.addToast('success', isActive ? t('admin.products.recipeRestored') : t('admin.products.recipeDeleted'));
+    await load();
+  } catch (err) {
+    ui.addToast('error', apiMessage(err));
+  } finally {
+    statusSaving.value = false;
+  }
+}
+
+function onImportOpenChange(value: boolean) {
+  importOpen.value = value;
+  if (!value) void load();
+}
+
 watch(isReady, (ready) => {
   if (ready) void load();
 }, { immediate: true });
@@ -297,6 +345,7 @@ watch(isReady, (ready) => {
       </div>
       <div class="flex gap-2">
         <Button variant="outline" :disabled="loading" @click="load">{{ t('admin.shared.refresh') }}</Button>
+        <Button v-if="props.canCreate" variant="outline" @click="importOpen = true">{{ t('admin.products.recipeImportButton') }}</Button>
         <Button v-if="props.canCreate" @click="openCreate">{{ t('admin.products.newRecipe') }}</Button>
       </div>
     </div>
@@ -307,6 +356,17 @@ watch(isReady, (ready) => {
           <Input v-model="search" :placeholder="t('admin.products.recipeSearchPlaceholder')" @keyup.enter="applySearch" />
         </div>
         <Button variant="outline" @click="applySearch">{{ t('admin.shared.search') }}</Button>
+        <div class="min-w-40 space-y-1">
+          <Label class="text-xs">{{ t('admin.products.recipeFilter') }}</Label>
+          <Select :model-value="activeFilter" @update:model-value="changeFilter">
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="active">{{ t('admin.shared.active') }}</SelectItem>
+              <SelectItem value="inactive">{{ t('admin.shared.inactive') }}</SelectItem>
+              <SelectItem value="all">{{ t('admin.shared.all') }}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </CardContent>
     </Card>
 
@@ -352,7 +412,23 @@ watch(isReady, (ready) => {
               </TableCell>
               <TableCell class="text-right tabular-nums">{{ row.recipe.available_stock }}</TableCell>
               <TableCell v-if="props.canUpdate" class="text-right">
-                <Button variant="outline" size="sm" @click="openEdit(row)">{{ t('admin.products.editRecipe') }}</Button>
+                <div class="flex justify-end gap-2">
+                  <Button v-if="row.sku.is_active" variant="outline" size="sm" @click="openEdit(row)">{{ t('admin.products.editRecipe') }}</Button>
+                  <AlertDialog v-if="row.sku.is_active">
+                    <AlertDialogTrigger as-child><Button variant="destructive" size="sm" :disabled="statusSaving">{{ t('admin.shared.delete') }}</Button></AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>{{ t('admin.products.recipeDeleteTitle') }}</AlertDialogTitle>
+                        <AlertDialogDescription>{{ t('admin.products.recipeDeleteDescription', { name: row.product.name }) }}</AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>{{ t('admin.shared.cancel') }}</AlertDialogCancel>
+                        <AlertDialogAction @click="setRecipeActive(row, false)">{{ t('admin.shared.delete') }}</AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                  <Button v-else variant="outline" size="sm" :disabled="statusSaving" @click="setRecipeActive(row, true)">{{ t('admin.shared.restore') }}</Button>
+                </div>
               </TableCell>
             </TableRow>
           </TableBody>
@@ -439,5 +515,6 @@ watch(isReady, (ready) => {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+    <ProductImportDialog :open="importOpen" mode="recipes" @update:open="onImportOpenChange" />
   </div>
 </template>

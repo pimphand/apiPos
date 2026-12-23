@@ -380,6 +380,8 @@ func (s *Server) startHTTP() error {
 	httpMux.HandleFunc("/api/v1/ingredients/import", importHandler.ServeIngredientsHTTP)
 	httpMux.HandleFunc("/api/v1/ingredients/import-sample", importHandler.ServeIngredientsSampleCSV)
 	httpMux.HandleFunc("/api/v1/ingredients/export", importHandler.ExportIngredientsCSV)
+	httpMux.HandleFunc("/api/v1/recipes/import", importHandler.ServeRecipesHTTP)
+	httpMux.HandleFunc("/api/v1/recipes/import-sample", importHandler.ServeRecipesSampleCSV)
 	httpMux.Handle("/api/v1/payment-gateways/midtrans/notifications", handler.NewPaymentGatewayWebhookHandler(s.paymentGatewayService, handler.NewActivityLogger(s.activityLogService)))
 	httpMux.Handle("/api/v1/kds/", noStore(kdsCORS(mux, s.config.PublicAppURL)))
 	httpMux.Handle("/api/", enableCORS(mux))

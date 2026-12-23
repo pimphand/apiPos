@@ -35,6 +35,10 @@
       "description": "Import, export, and maintain ingredient SKUs used by recipes"
     },
     {
+      "name": "Recipes",
+      "description": "Import recipe components and create recipe-managed products"
+    },
+    {
       "name": "Roles",
       "description": "Role management and permission assignment"
     },
@@ -4310,7 +4314,7 @@
       "post": {
         "tags": ["Ingredients"],
         "summary": "Import Ingredients from CSV/Excel",
-        "description": "Upload the CSV or XLSX ingredient template to create direct-stock ingredient SKUs. Units must be g, ml, or pcs.",
+        "description": "Upload the CSV or XLSX ingredient template to create direct-stock ingredient SKUs. Units must be g, ml, or pcs. cost_price is the price for one selected unit (for example, price per gram when unit is g).",
         "operationId": "ingredient_import",
         "security": [{"BearerAuth": []}],
         "consumes": ["multipart/form-data"],
@@ -4336,7 +4340,7 @@
       "get": {
         "tags": ["Ingredients"],
         "summary": "Download Ingredient Import Template",
-        "description": "Download a sample CSV with name, sku, category, cost_price, stock, minimum_stock, and unit columns.",
+        "description": "Download a sample CSV with name, sku, category, cost_price, stock, minimum_stock, and unit columns. cost_price is the price for one selected unit; stock uses that same unit.",
         "operationId": "ingredient_import_sample",
         "produces": ["text/csv"],
         "responses": {
@@ -4358,6 +4362,33 @@
           "403": {"description": "Missing products.read permission"},
           "500": {"description": "Failed to check permissions or export ingredients"}
         }
+      }
+    },
+    "/api/v1/recipes/import": {
+      "post": {
+        "tags": ["Recipes"],
+        "summary": "Import Recipes from CSV or XLSX",
+        "description": "Each row defines one ingredient quantity. Rows sharing product_sku form one recipe product; ingredient cost is calculated from unit cost multiplied by quantity.",
+        "operationId": "recipe_import",
+        "security": [{"BearerAuth": []}],
+        "consumes": ["multipart/form-data"],
+        "parameters": [{"in": "formData", "name": "file", "type": "file", "required": true, "description": "CSV or XLSX file (max 10 MB)"}],
+        "responses": {
+          "200": {"description": "Import result summary", "schema": {"$ref": "#/definitions/v1ImportResult"}},
+          "400": {"description": "Invalid file or recipe row values"},
+          "401": {"description": "Unauthenticated"},
+          "403": {"description": "Missing products.create permission"}
+        }
+      }
+    },
+    "/api/v1/recipes/import-sample": {
+      "get": {
+        "tags": ["Recipes"],
+        "summary": "Download Recipe Import Template",
+        "description": "Download a CSV template with one row per recipe ingredient.",
+        "operationId": "recipe_import_sample",
+        "produces": ["text/csv"],
+        "responses": {"200": {"description": "CSV file download", "schema": {"type": "file"}}}
       }
     },
     "/api/v1/settings/payment-gateways": {

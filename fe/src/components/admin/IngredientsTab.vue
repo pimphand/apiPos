@@ -41,6 +41,7 @@ const form = reactive({ name: '', description: '', category_id: '', sku: '', uni
 const rows = computed(() => products.value.flatMap((product) =>
   (product.skus ?? []).filter((sku) => sku.is_ingredient).map((sku) => ({ product, sku })),
 ));
+const costPriceLabel = computed(() => t('admin.products.costPricePerUnit', { unit: form.unit }));
 const canCreate = computed(() => can(authStore.currentUser, 'products.create'));
 const canUpdate = computed(() => can(authStore.currentUser, 'products.update'));
 const canDelete = computed(() => can(authStore.currentUser, 'products.delete'));
@@ -253,7 +254,7 @@ watch(importOpen, (open, wasOpen) => {
               <TableHead>{{ t('admin.products.skuCode') }}</TableHead>
               <TableHead>{{ t('admin.products.unit') }}</TableHead>
               <TableHead class="text-right">{{ t('admin.products.stock') }}</TableHead>
-              <TableHead class="text-right">{{ t('admin.products.costPrice') }}</TableHead>
+              <TableHead class="text-right">{{ t('admin.products.costPricePerUnitHeader') }}</TableHead>
               <TableHead>{{ t('admin.shared.status') }}</TableHead>
               <TableHead v-if="showActions" class="text-right">{{ t('admin.shared.actions') }}</TableHead>
             </TableRow>
@@ -266,7 +267,7 @@ watch(importOpen, (open, wasOpen) => {
               <TableCell>{{ sku.sku }}</TableCell>
               <TableCell>{{ sku.unit }}</TableCell>
               <TableCell class="text-right tabular-nums">{{ sku.stock }}</TableCell>
-              <TableCell class="text-right tabular-nums">{{ sku.cost_price.toLocaleString('id-ID') }}</TableCell>
+              <TableCell class="text-right tabular-nums">{{ sku.cost_price.toLocaleString('id-ID') }} / {{ sku.unit }}</TableCell>
               <TableCell>{{ sku.is_active ? t('admin.shared.active') : t('admin.shared.inactive') }}</TableCell>
               <TableCell v-if="showActions" class="text-right">
                 <div class="flex justify-end gap-2">
@@ -335,8 +336,9 @@ watch(importOpen, (open, wasOpen) => {
             </Select>
           </div>
           <div class="space-y-2">
-            <Label>{{ t('admin.products.costPrice') }}</Label>
-            <Input v-model.number="form.cost_price" type="number" min="0" />
+            <Label>{{ costPriceLabel }}</Label>
+            <Input v-model.number="form.cost_price" type="number" min="0" step="any" />
+            <p class="text-xs text-muted-foreground">{{ t('admin.products.costPriceUnitHint', { unit: form.unit }) }}</p>
           </div>
           <div class="space-y-2">
             <Label>{{ t('admin.products.stock') }}</Label>

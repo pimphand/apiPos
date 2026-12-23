@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/csv"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/xuri/excelize/v2"
+	"gorm.io/gorm"
 
 	"apiPos/internal/auth"
 	"apiPos/internal/category"
@@ -36,6 +38,7 @@ const (
 	maxImportFileBytes = 10 << 20
 	maxExcelArchive    = 64 << 20
 	maxExcelXML        = 16 << 20
+	maxRecipeMoney     = 9999999999999.99
 )
 
 func NewProductImportHandler(
@@ -75,6 +78,130 @@ func (h *ProductImportHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 // ServeIngredientsHTTP handles POST /api/v1/ingredients/import.
 func (h *ProductImportHandler) ServeIngredientsHTTP(w http.ResponseWriter, r *http.Request) {
 	h.serveImport(w, r, true)
+}
+
+// ServeRecipesHTTP handles POST /api/v1/recipes/import.
+func (h *ProductImportHandler) ServeRecipesHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+		return
+	}
+	claims, err := h.authService.ClaimsFromRequest(r)
+	if err != nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthenticated"})
+		return
+	}
+	if !h.requirePermission(w, r, claims, "products.create") {
+		return
+	}
+	storeID, err := uuid.Parse(claims.StoreID)
+	if err != nil {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "no store"})
+		return
+	}
+	r = r.WithContext(auth.ContextWithClaims(r.Context(), claims))
+	r.Body = http.MaxBytesReader(w, r.Body, maxImportFileBytes)
+	if err := r.ParseMultipartForm(maxImportFileBytes); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid upload or file exceeds 10 MB"})
+		return
+	}
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "file field required"})
+		return
+	}
+	defer file.Close()
+	var rows [][]string
+	switch strings.ToLower(filepath.Ext(header.Filename)) {
+	case ".csv":
+		rows, err = parseCSV(file)
+	case ".xlsx":
+		rows, err = parseExcel(file)
+	default:
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "file must be CSV or XLSX"})
+		return
+	}
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid CSV or XLSX file"})
+		return
+	}
+	groups, err := parseRecipeImportRows(rows)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+
+	result := ImportResult{Total: len(groups), Errors: []ImportRowError{}}
+	categoryMap := h.loadCategoryMap(r)
+	for _, group := range groups {
+		if group.err != "" {
+			result.Failed++
+			result.Errors = append(result.Errors, ImportRowError{Row: group.row, Msg: group.err})
+			continue
+		}
+		if existing, lookupErr := h.repos.ProductSKU.GetBySKUInStore(r.Context(), group.sku, storeID.String()); lookupErr == nil && existing != nil {
+			result.Failed++
+			result.Errors = append(result.Errors, ImportRowError{Row: group.row, Msg: fmt.Sprintf("SKU '%s' already exists", group.sku)})
+			continue
+		} else if lookupErr != nil && !errors.Is(lookupErr, gorm.ErrRecordNotFound) {
+			result.Failed++
+			result.Errors = append(result.Errors, ImportRowError{Row: group.row, Msg: "could not check product SKU"})
+			continue
+		}
+
+		components := make([]product.RecipeIngredientUpdate, 0, len(group.ingredients))
+		var cost float64
+		for _, ingredient := range group.ingredients {
+			sku, lookupErr := h.repos.ProductSKU.GetBySKUInStore(r.Context(), ingredient.sku, storeID.String())
+			if lookupErr != nil || sku == nil || !sku.IsIngredient || sku.StockTrackingMode != "DIRECT" || (sku.Unit != "g" && sku.Unit != "ml" && sku.Unit != "pcs") {
+				group.err = fmt.Sprintf("ingredient SKU '%s' must exist as a direct-stock ingredient in g, ml, or pcs", ingredient.sku)
+				break
+			}
+			components = append(components, product.RecipeIngredientUpdate{IngredientSKUID: sku.ID.String(), Quantity: ingredient.quantity})
+			cost += sku.CostPrice * float64(ingredient.quantity)
+			if math.IsInf(cost, 0) || cost > maxRecipeMoney {
+				group.err = "calculated recipe cost is too large"
+				break
+			}
+		}
+		if group.err != "" {
+			result.Failed++
+			result.Errors = append(result.Errors, ImportRowError{Row: group.row, Msg: group.err})
+			continue
+		}
+
+		categoryID := categoryMap[strings.ToLower(group.category)]
+		if categoryID == "" && group.category != "" {
+			category, createErr := h.categoryService.CreateCategory(r.Context(), group.category, "")
+			if createErr != nil {
+				result.Failed++
+				result.Errors = append(result.Errors, ImportRowError{Row: group.row, Msg: "category could not be resolved"})
+				continue
+			}
+			categoryID = category.ID.String()
+			categoryMap[strings.ToLower(group.category)] = categoryID
+		}
+		ingredient := false
+		_, createErr := h.productService.CreateProduct(r.Context(), product.CreateProductRequest{
+			Name: group.name, CategoryID: categoryID, CostPrice: cost, SellingPrice: group.sellingPrice,
+			SKUUpdates: []product.SKUUpdateItem{{
+				SKU: group.sku, Unit: "pcs", CostPrice: cost, SellingPrice: group.sellingPrice,
+				StockTrackingMode: "RECIPE", IsIngredient: &ingredient, RecipeIngredients: components,
+			}},
+		})
+		if createErr != nil {
+			result.Failed++
+			result.Errors = append(result.Errors, ImportRowError{Row: group.row, Msg: "could not create recipe product"})
+			continue
+		}
+		result.Imported++
+	}
+	if result.Imported > 0 && h.activityLogger != nil {
+		h.activityLogger.Log(r.Context(), "CREATE", "recipes", "", fmt.Sprintf(
+			`{"total":%d,"imported":%d,"failed":%d}`, result.Total, result.Imported, result.Failed,
+		))
+	}
+	writeJSON(w, http.StatusOK, result)
 }
 
 func (h *ProductImportHandler) serveImport(w http.ResponseWriter, r *http.Request, ingredientsOnly bool) {
@@ -214,9 +341,22 @@ func (h *ProductImportHandler) ServeIngredientsSampleCSV(w http.ResponseWriter, 
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="ingredient_import_template.csv"`)
 	_, _ = io.WriteString(w, "\ufeffname,sku,category,cost_price,stock,minimum_stock,unit\n")
-	_, _ = io.WriteString(w, "Biji Kopi,BAHAN-KOPI-001,Bahan baku,120000,5000,500,g\n")
-	_, _ = io.WriteString(w, "Susu Fresh,BAHAN-SUSU-001,Bahan baku,18000,10000,1000,ml\n")
-	_, _ = io.WriteString(w, "Gula Aren,BAHAN-GULA-001,Bahan baku,35000,2000,250,g\n")
+	_, _ = io.WriteString(w, "Biji Kopi,BAHAN-KOPI-001,Bahan baku,24,5000,500,g\n")
+	_, _ = io.WriteString(w, "Susu Fresh,BAHAN-SUSU-001,Bahan baku,1.8,10000,1000,ml\n")
+	_, _ = io.WriteString(w, "Gula Aren,BAHAN-GULA-001,Bahan baku,17.5,2000,250,g\n")
+}
+
+// ServeRecipesSampleCSV downloads the recipe import template.
+func (h *ProductImportHandler) ServeRecipesSampleCSV(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="recipe_import_template.csv"`)
+	_, _ = io.WriteString(w, "\ufeffproduct_name,product_sku,category,selling_price,ingredient_sku,quantity\n")
+	_, _ = io.WriteString(w, "Es Kopi Susu,KOPI-SUSU-001,Minuman,18000,BAHAN-KOPI-001,18\n")
+	_, _ = io.WriteString(w, "Es Kopi Susu,KOPI-SUSU-001,Minuman,18000,BAHAN-SUSU-001,120\n")
 }
 
 // ExportIngredientsCSV downloads the current store's ingredients.
@@ -403,6 +543,95 @@ func validateImportRows(rows [][]string, ingredientsOnly bool) error {
 		}
 	}
 	return nil
+}
+
+type recipeImportIngredient struct {
+	sku      string
+	quantity int32
+}
+
+type recipeImportGroup struct {
+	row          int
+	name         string
+	sku          string
+	category     string
+	sellingPrice float64
+	ingredients  []recipeImportIngredient
+	seen         map[string]bool
+	err          string
+}
+
+func parseRecipeImportRows(rows [][]string) ([]recipeImportGroup, error) {
+	if len(rows) < 2 || len(rows[0]) == 0 {
+		return nil, fmt.Errorf("file must include a header and at least one data row")
+	}
+	seenHeaders := make(map[string]bool, len(rows[0]))
+	for _, raw := range rows[0] {
+		column := normalizeHeaderCell(raw)
+		if column == "" {
+			continue
+		}
+		if seenHeaders[column] {
+			return nil, fmt.Errorf("duplicate column '%s'", column)
+		}
+		seenHeaders[column] = true
+	}
+	header := normalizeHeader(rows[0])
+	for _, required := range []string{"product_name", "product_sku", "selling_price", "ingredient_sku", "quantity"} {
+		if _, ok := header[required]; !ok {
+			return nil, fmt.Errorf("required column '%s' is missing", required)
+		}
+	}
+
+	groups := make([]recipeImportGroup, 0)
+	groupBySKU := make(map[string]int)
+	for index, row := range rows[1:] {
+		line := index + 2
+		get := func(key string) string {
+			column, ok := header[key]
+			if !ok || column >= len(row) {
+				return ""
+			}
+			return strings.TrimSpace(row[column])
+		}
+		name, sku, category, ingredientSKU := get("product_name"), get("product_sku"), get("category"), get("ingredient_sku")
+		if name == "" || sku == "" || ingredientSKU == "" || get("selling_price") == "" || get("quantity") == "" {
+			return nil, fmt.Errorf("row %d: product_name, product_sku, selling_price, ingredient_sku, and quantity are required", line)
+		}
+		sellingPrice, err := parseNonNegativeFloat(get("selling_price"))
+		if err != nil {
+			return nil, fmt.Errorf("row %d: invalid selling_price", line)
+		}
+		if sellingPrice > maxRecipeMoney {
+			return nil, fmt.Errorf("row %d: selling_price is too large", line)
+		}
+		quantity, err := parseNonNegativeInt(get("quantity"))
+		if err != nil || quantity < 1 || quantity > math.MaxInt32 {
+			return nil, fmt.Errorf("row %d: quantity must be a positive whole number", line)
+		}
+
+		groupIndex, exists := groupBySKU[sku]
+		if !exists {
+			groupIndex = len(groups)
+			groupBySKU[sku] = groupIndex
+			groups = append(groups, recipeImportGroup{
+				row: line, name: name, sku: sku, category: category, sellingPrice: sellingPrice,
+				seen: make(map[string]bool),
+			})
+		}
+		group := &groups[groupIndex]
+		if group.name != name || group.category != category || group.sellingPrice != sellingPrice {
+			group.err = "product name, category, and selling price must match on every row for this SKU"
+			continue
+		}
+		if group.seen[ingredientSKU] {
+			group.err = fmt.Sprintf("ingredient SKU '%s' appears more than once", ingredientSKU)
+			continue
+		}
+		group.seen[ingredientSKU] = true
+		group.ingredients = append(group.ingredients, recipeImportIngredient{sku: ingredientSKU, quantity: int32(quantity)})
+	}
+	return groups, nil
 }
 
 // processRows validates and creates products from parsed rows.

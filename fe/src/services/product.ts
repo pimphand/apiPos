@@ -219,6 +219,16 @@ export const productService = {
     URL.revokeObjectURL(url);
   },
 
+  async downloadRecipeSample(): Promise<void> {
+    const response = await http.get('/v1/recipes/import-sample', { responseType: 'blob' });
+    const url = URL.createObjectURL(new Blob([response.data]));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'recipe_import_template.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  },
+
   async exportIngredients(): Promise<void> {
     const response = await http.get('/v1/ingredients/export', { responseType: 'blob' });
     const url = URL.createObjectURL(new Blob([response.data]));
@@ -244,6 +254,16 @@ export const productService = {
     const formData = new FormData();
     formData.append('file', file);
     const response = await http.post<ImportResult>('/v1/ingredients/import', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60_000,
+    });
+    return response.data as ImportResult;
+  },
+
+  async importRecipes(file: File): Promise<ImportResult> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await http.post<ImportResult>('/v1/recipes/import', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
       timeout: 60_000,
     });
