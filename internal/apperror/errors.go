@@ -184,6 +184,8 @@ func describePGError(err error) (string, codes.Code) {
 		// Also check the error message for table hints
 		errMsg := err.Error()
 		switch {
+		case strings.Contains(constraint, "product_sku_recipe_items") && strings.Contains(constraint, "ingredient_sku_id"):
+			return "Ingredient is used in a recipe. Remove it from recipes first.", codes.FailedPrecondition
 		case strings.Contains(constraint, "role") || strings.Contains(errMsg, "roles"):
 			return "Invalid role reference", codes.InvalidArgument
 		case strings.Contains(constraint, "store") || strings.Contains(errMsg, "stores"):

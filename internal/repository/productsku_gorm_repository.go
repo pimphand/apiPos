@@ -252,6 +252,15 @@ func (r *productSKURepository) Delete(ctx context.Context, id uuid.UUID) error {
 		if err := tx.Where("id = ?", id).First(&sku).Error; err != nil {
 			return err
 		}
+		var recipeUsage int64
+		if err := tx.Model(&gormdb.ProductSKURecipeItem{}).
+			Where("store_id = ? AND ingredient_sku_id = ?", sku.StoreID, id).
+			Count(&recipeUsage).Error; err != nil {
+			return err
+		}
+		if recipeUsage > 0 {
+			return ErrSKUUsedAsIngredient
+		}
 		if err := tx.Delete(&sku).Error; err != nil {
 			return err
 		}

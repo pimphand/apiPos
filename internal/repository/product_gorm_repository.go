@@ -31,7 +31,7 @@ type ProductRepository interface {
 type ProductListParams struct {
 	IsActive        string // "" = all, "true" = active only, "false" = inactive only
 	CategoryID      string
-	IngredientsOnly bool
+	IngredientsOnly bool // false excludes ingredient-only products but keeps products without SKUs
 	Page            int32
 	PerPage         int32
 }
@@ -40,7 +40,7 @@ type ProductListParams struct {
 type ProductSearchParams struct {
 	Name            string
 	IsActive        string
-	IngredientsOnly bool
+	IngredientsOnly bool // false excludes ingredient-only products but keeps products without SKUs
 	Page            int32
 	PerPage         int32
 }
@@ -107,9 +107,7 @@ func (r *ProductRepo) List(ctx context.Context, params ProductListParams) ([]gor
 	if params.CategoryID != "" {
 		query = query.Where("category_id = ?", params.CategoryID)
 	}
-	if params.IngredientsOnly {
-		query = query.Where("EXISTS (SELECT 1 FROM product_skus WHERE product_skus.product_id = products.id AND product_skus.store_id IS NOT DISTINCT FROM products.store_id AND product_skus.is_ingredient = TRUE)")
-	}
+	query = filterIngredientProducts(query, params.IngredientsOnly)
 
 	// Get total count
 	if err := query.Count(&totalCount).Error; err != nil {
@@ -144,9 +142,7 @@ func (r *ProductRepo) SearchByName(ctx context.Context, params ProductSearchPara
 	} else if params.IsActive == "false" {
 		query = query.Where("is_active = ?", false)
 	}
-	if params.IngredientsOnly {
-		query = query.Where("EXISTS (SELECT 1 FROM product_skus WHERE product_skus.product_id = products.id AND product_skus.store_id IS NOT DISTINCT FROM products.store_id AND product_skus.is_ingredient = TRUE)")
-	}
+	query = filterIngredientProducts(query, params.IngredientsOnly)
 
 	// Get total count
 	if err := query.Count(&totalCount).Error; err != nil {
@@ -161,6 +157,16 @@ func (r *ProductRepo) SearchByName(ctx context.Context, params ProductSearchPara
 		Find(&products).Error
 
 	return products, totalCount, err
+}
+
+func filterIngredientProducts(query *gorm.DB, ingredientsOnly bool) *gorm.DB {
+	if ingredientsOnly {
+		return query.Where("EXISTS (SELECT 1 FROM product_skus WHERE product_skus.product_id = products.id AND product_skus.store_id IS NOT DISTINCT FROM products.store_id AND product_skus.is_ingredient = TRUE)")
+	}
+	return query.Where(`
+		NOT EXISTS (SELECT 1 FROM product_skus WHERE product_skus.product_id = products.id AND product_skus.store_id IS NOT DISTINCT FROM products.store_id AND product_skus.is_ingredient = TRUE)
+		OR EXISTS (SELECT 1 FROM product_skus WHERE product_skus.product_id = products.id AND product_skus.store_id IS NOT DISTINCT FROM products.store_id AND product_skus.is_ingredient = FALSE)
+	`)
 }
 
 // Update updates a product

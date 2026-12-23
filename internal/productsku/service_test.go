@@ -11,7 +11,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
+	"apiPos/internal/apperror"
 	gormdb "apiPos/internal/database/gorm"
+	"apiPos/internal/repository"
+	"google.golang.org/grpc/codes"
 )
 
 // mockProductSKURepo is a mock for ProductSKURepository
@@ -534,6 +537,18 @@ func TestProductSKUService_DeleteProductSKU(t *testing.T) {
 		err := svc.DeleteProductSKU(ctx, validID)
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "delete failed")
+	})
+
+	t.Run("ingredient used in recipe", func(t *testing.T) {
+		mockRepo := &mockProductSKURepo{
+			deleteFunc: func(context.Context, uuid.UUID) error {
+				return repository.ErrSKUUsedAsIngredient
+			},
+		}
+		err := NewService(mockRepo).DeleteProductSKU(ctx, validID)
+		mapped := apperror.MapError(err)
+		assert.Equal(t, codes.FailedPrecondition, mapped.Code)
+		assert.Equal(t, "Ingredient is used in a recipe. Remove it from recipes first.", mapped.Message)
 	})
 }
 

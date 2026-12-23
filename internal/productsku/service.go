@@ -364,6 +364,9 @@ func (s *Service) DeleteProductSKU(ctx context.Context, id string) error {
 	}
 
 	if err := s.productSKURepo.Delete(ctx, productSKUID); err != nil {
+		if errors.Is(err, repository.ErrSKUUsedAsIngredient) {
+			return apperror.Wrap(apperror.ErrFailedPrecondition, "Ingredient is used in a recipe. Remove it from recipes first.", err)
+		}
 		return err
 	}
 
