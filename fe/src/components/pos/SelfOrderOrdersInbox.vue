@@ -104,7 +104,6 @@ async function openPayment(order: ActiveSelfOrderSale): Promise<void> {
     }
     paymentOrder.value = order;
     paymentAmount.value = Math.max(0, detail.sale.grand_total - detail.amount_paid);
-    paymentMethod.value = 'CASH';
     paymentOpen.value = true;
   } catch (error) {
     ui.addToast('error', apiMessage(error));
