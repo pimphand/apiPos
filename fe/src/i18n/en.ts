@@ -985,7 +985,7 @@ export default {
       cash: 'Cash',
       card: 'Card',
       bankTransfer: 'Bank Transfer',
-      ewallet: 'QRIS',
+      ewallet: 'E-Wallet',
       other: 'Other',
       midtrans: 'QRIS',
       filterBySale: 'Filter by Sale ID',

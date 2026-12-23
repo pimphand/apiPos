@@ -994,7 +994,7 @@ export default {
       cash: 'Tunai',
       card: 'Kartu',
       bankTransfer: 'Transfer Bank',
-      ewallet: 'QRIS',
+      ewallet: 'Dompet Digital',
       other: 'Lainnya',
       midtrans: 'QRIS',
       filterBySale: 'Filter berdasarkan ID Penjualan',

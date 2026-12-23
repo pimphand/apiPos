@@ -140,8 +140,8 @@ function submit() {
               <SelectItem value="CASH">Cash</SelectItem>
               <SelectItem value="CARD">Card</SelectItem>
               <SelectItem value="BANK_TRANSFER">Bank Transfer</SelectItem>
-              <SelectItem value="EWALLET">{{ t('admin.payments.ewallet') }}</SelectItem>
-              <SelectItem value="MIDTRANS" :disabled="!gatewayAvailable">QRIS</SelectItem>
+              <SelectItem value="EWALLET">{{ t(readOnlySale ? 'admin.payments.midtrans' : 'admin.payments.ewallet') }}</SelectItem>
+              <SelectItem v-if="!readOnlySale" value="MIDTRANS" :disabled="!gatewayAvailable">QRIS</SelectItem>
             </SelectContent>
           </Select>
         </div>
