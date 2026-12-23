@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { useLocaleStore } from '@/stores/locale';
 import { can } from '@/lib/rbac';
@@ -14,9 +14,9 @@ const props = defineProps<{ initialTab?: Tab }>();
 const authStore = useAuthStore();
 const t = useLocaleStore().t;
 const activeTab = ref<Tab>(props.initialTab ?? 'products');
-const productsTab = ref<InstanceType<typeof ProductsTab> | null>(null);
 const canReadProducts = computed(() => can(authStore.currentUser, 'products.read'));
 const canCreateProducts = computed(() => can(authStore.currentUser, 'products.create'));
+const canUpdateProducts = computed(() => can(authStore.currentUser, 'products.update'));
 const canReadCategories = computed(() => can(authStore.currentUser, 'categories.read'));
 const canReadAny = computed(() => canReadProducts.value || canReadCategories.value);
 
@@ -26,11 +26,6 @@ watch([canReadProducts, canReadCategories], () => {
   if (activeTab.value !== 'categories' && !canReadProducts.value && canReadCategories.value) activeTab.value = 'categories';
 }, { immediate: true });
 
-async function createRecipeProduct() {
-  activeTab.value = 'products';
-  await nextTick();
-  productsTab.value?.openCreateRecipe();
-}
 </script>
 
 <template>
@@ -73,8 +68,8 @@ async function createRecipeProduct() {
 
       <IngredientsTab v-if="activeTab === 'ingredients' && canReadProducts" />
       <CategoriesTab v-else-if="activeTab === 'categories' && canReadCategories" />
-      <ProductsTab v-else-if="activeTab === 'products' && canReadProducts" ref="productsTab" />
-      <RecipesTab v-else-if="activeTab === 'recipes' && canReadProducts" :can-create="canCreateProducts" @create-product="createRecipeProduct" />
+      <ProductsTab v-else-if="activeTab === 'products' && canReadProducts" />
+      <RecipesTab v-else-if="activeTab === 'recipes' && canReadProducts" :can-create="canCreateProducts" :can-update="canUpdateProducts" />
     </div>
     <div v-else class="flex flex-col items-center justify-center py-24 text-center bg-card rounded-xl border">
       <h3 class="text-xl font-semibold">{{ t('admin.shared.accessRestricted') }}</h3>

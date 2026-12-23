@@ -1,19 +1,22 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { productService, type SKURecipe } from '@/services/product';
+import { categoryService } from '@/services/category';
 import { apiMessage } from '@/lib/apiError';
 import { usePageGuard } from '@/composables/usePageGuard';
 import { useLocaleStore } from '@/stores/locale';
 import { useUiStore } from '@/stores/ui';
-import type { Product, ProductSKU } from '@/types';
+import type { Category, Product, ProductSKU } from '@/types';
 import Button from '@/components/ui/button/Button.vue';
 import Input from '@/components/ui/input/Input.vue';
+import Label from '@/components/ui/label/Label.vue';
 import PaginationBar from '@/components/ui/PaginationBar.vue';
 import { Card, CardContent } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
-const props = defineProps<{ canCreate: boolean }>();
-const emit = defineEmits<{ createProduct: [] }>();
+const props = defineProps<{ canCreate: boolean; canUpdate: boolean }>();
 const { isReady, allowed } = usePageGuard('products.read');
 const locale = useLocaleStore();
 const t = locale.t;
@@ -25,6 +28,19 @@ type RecipeRow = RecipeOutput & { recipe: SKURecipe; costPerProduct: number | nu
 const outputs = ref<RecipeOutput[]>([]);
 const rows = ref<RecipeRow[]>([]);
 const ingredientCosts = ref(new Map<string, number>());
+const ingredientOptions = ref<Array<ProductSKU & { product_name: string }>>([]);
+const categories = ref<Category[]>([]);
+const formOpen = ref(false);
+const saving = ref(false);
+const formStep = ref<'recipe' | 'product'>('recipe');
+const editing = ref<RecipeRow | null>(null);
+const form = reactive({
+  name: '',
+  categoryID: '',
+  sku: '',
+  sellingPrice: 0,
+  ingredients: [] as Array<{ ingredient_sku_id: string; quantity: number }>,
+});
 const loading = ref(false);
 const pageLoading = ref(false);
 const page = ref(1);
@@ -66,6 +82,16 @@ async function load() {
         .filter((sku) => sku.is_ingredient)
         .map((sku) => [sku.id, sku.cost_price] as const)),
     );
+    ingredientOptions.value = ingredients.flatMap((product) => (product.skus ?? [])
+      .filter((sku) => sku.is_ingredient && sku.stock_tracking_mode === 'DIRECT' && ['g', 'ml', 'pcs'].includes(sku.unit))
+      .map((sku) => ({ ...sku, product_name: product.name })),
+    );
+    try {
+      const categoryResult = await categoryService.list({ is_active: 'true', page: 1, per_page: 100 });
+      categories.value = categoryResult.categories;
+    } catch {
+      categories.value = [];
+    }
     page.value = 1;
     await loadPage();
   } catch (err) {
@@ -128,6 +154,130 @@ function lineCost(ingredientSkuID: string, quantity: number): number | null {
   return unitCost === undefined ? null : unitCost * quantity;
 }
 
+const estimatedCost = computed(() => {
+  if (form.ingredients.length === 0) return null;
+  let total = 0;
+  for (const ingredient of form.ingredients) {
+    const unitCost = ingredientCosts.value.get(ingredient.ingredient_sku_id);
+    if (!ingredient.ingredient_sku_id || unitCost === undefined) return null;
+    total += unitCost * ingredient.quantity;
+  }
+  return total;
+});
+
+function resetForm() {
+  editing.value = null;
+  formStep.value = 'recipe';
+  form.name = '';
+  form.categoryID = categories.value[0]?.id ?? '';
+  form.sku = '';
+  form.sellingPrice = 0;
+  form.ingredients = [{ ingredient_sku_id: '', quantity: 1 }];
+}
+
+function openCreate() {
+  resetForm();
+  formOpen.value = true;
+}
+
+function openEdit(row: RecipeRow) {
+  editing.value = row;
+  formStep.value = 'recipe';
+  form.name = row.product.name;
+  form.categoryID = row.product.category_id;
+  form.sku = row.sku.sku;
+  form.sellingPrice = row.sku.selling_price;
+  form.ingredients = row.recipe.ingredients.map((ingredient) => ({
+    ingredient_sku_id: ingredient.ingredient_sku_id,
+    quantity: ingredient.quantity,
+  }));
+  formOpen.value = true;
+}
+
+function addIngredient() {
+  form.ingredients.push({ ingredient_sku_id: '', quantity: 1 });
+}
+
+function recipeIsValid(): boolean {
+  const ids = form.ingredients.map((ingredient) => ingredient.ingredient_sku_id);
+  return estimatedCost.value !== null &&
+    form.ingredients.every((ingredient) => Number.isInteger(ingredient.quantity) && ingredient.quantity > 0) &&
+    new Set(ids).size === ids.length;
+}
+
+function continueToProduct() {
+  if (!recipeIsValid()) {
+    ui.addToast('error', t('admin.products.recipeInvalid'));
+    return;
+  }
+  formStep.value = 'product';
+}
+
+async function saveRecipe() {
+  const cost = estimatedCost.value;
+  if (!form.name.trim() || !form.categoryID || !form.sku.trim() || !Number.isFinite(form.sellingPrice) || form.sellingPrice < 0) {
+    ui.addToast('error', t('admin.products.recipeFieldsRequired'));
+    return;
+  }
+  if (cost === null || !recipeIsValid()) {
+    ui.addToast('error', t('admin.products.recipeInvalid'));
+    return;
+  }
+
+  saving.value = true;
+  const recipeIngredients = form.ingredients.map((ingredient) => ({ ...ingredient }));
+  try {
+    if (editing.value) {
+      await productService.update(editing.value.product.id, {
+        name: form.name.trim(),
+        category_id: form.categoryID,
+        cost_price: cost,
+        selling_price: form.sellingPrice,
+        is_active: editing.value.product.is_active,
+        sku_updates: [{
+          id: editing.value.sku.id,
+          sku: form.sku.trim(),
+          unit: editing.value.sku.unit || 'pcs',
+          cost_price: cost,
+          selling_price: form.sellingPrice,
+          minimum_stock: editing.value.sku.minimum_stock,
+          is_active: editing.value.sku.is_active,
+          stock_tracking_mode: 'RECIPE',
+          is_ingredient: false,
+          recipe_ingredients: recipeIngredients,
+        }],
+      });
+      ui.addToast('success', t('admin.products.toastUpdated'));
+    } else {
+      await productService.create({
+        name: form.name.trim(),
+        category_id: form.categoryID,
+        cost_price: cost,
+        selling_price: form.sellingPrice,
+        stock: 0,
+        sku_updates: [{
+          sku: form.sku.trim(),
+          unit: 'pcs',
+          cost_price: cost,
+          selling_price: form.sellingPrice,
+          stock: 0,
+          is_active: true,
+          stock_tracking_mode: 'RECIPE',
+          is_ingredient: false,
+          recipe_ingredients: recipeIngredients,
+        }],
+      });
+      ui.addToast('success', t('admin.products.toastCreated'));
+    }
+    formOpen.value = false;
+    await load();
+  } catch (err) {
+    ui.addToast('error', apiMessage(err));
+  } finally {
+    saving.value = false;
+  }
+}
+
 watch(isReady, (ready) => {
   if (ready) void load();
 }, { immediate: true });
@@ -147,7 +297,7 @@ watch(isReady, (ready) => {
       </div>
       <div class="flex gap-2">
         <Button variant="outline" :disabled="loading" @click="load">{{ t('admin.shared.refresh') }}</Button>
-        <Button v-if="props.canCreate" @click="emit('createProduct')">{{ t('admin.products.newRecipeProduct') }}</Button>
+        <Button v-if="props.canCreate" @click="openCreate">{{ t('admin.products.newRecipe') }}</Button>
       </div>
     </div>
 
@@ -170,14 +320,15 @@ watch(isReady, (ready) => {
               <TableHead>{{ t('admin.products.recipeIngredients') }}</TableHead>
               <TableHead class="text-right">{{ t('admin.products.recipeCostPerProduct') }}</TableHead>
               <TableHead class="text-right">{{ t('admin.products.recipeAvailable') }}</TableHead>
+              <TableHead v-if="props.canUpdate" class="text-right">{{ t('admin.shared.actions') }}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             <TableRow v-if="loading || pageLoading">
-              <TableCell colspan="5" class="py-8 text-center text-muted-foreground">{{ t('admin.shared.loading') }}</TableCell>
+              <TableCell :colspan="props.canUpdate ? 6 : 5" class="py-8 text-center text-muted-foreground">{{ t('admin.shared.loading') }}</TableCell>
             </TableRow>
             <TableRow v-else-if="rows.length === 0">
-              <TableCell colspan="5" class="py-8 text-center text-muted-foreground">{{ t('admin.products.noRecipes') }}</TableCell>
+              <TableCell :colspan="props.canUpdate ? 6 : 5" class="py-8 text-center text-muted-foreground">{{ t('admin.products.noRecipes') }}</TableCell>
             </TableRow>
             <TableRow v-for="row in rows" :key="row.sku.id">
               <TableCell class="font-medium">{{ row.product.name }}<span v-if="row.sku.variant" class="text-muted-foreground"> / {{ row.sku.variant }}</span></TableCell>
@@ -200,6 +351,9 @@ watch(isReady, (ready) => {
                 {{ row.costPerProduct === null ? '—' : formatMoney(row.costPerProduct) }}
               </TableCell>
               <TableCell class="text-right tabular-nums">{{ row.recipe.available_stock }}</TableCell>
+              <TableCell v-if="props.canUpdate" class="text-right">
+                <Button variant="outline" size="sm" @click="openEdit(row)">{{ t('admin.products.editRecipe') }}</Button>
+              </TableCell>
             </TableRow>
           </TableBody>
         </Table>
@@ -208,5 +362,82 @@ watch(isReady, (ready) => {
         </div>
       </CardContent>
     </Card>
+
+    <Dialog v-model:open="formOpen">
+      <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{{ formStep === 'recipe' ? t('admin.products.recipeStepRecipe') : t('admin.products.recipeStepProduct') }}</DialogTitle>
+          <DialogDescription>{{ t('admin.products.recipeCreateDescription') }}</DialogDescription>
+        </DialogHeader>
+
+        <div class="flex items-center gap-2 text-xs text-muted-foreground">
+          <span :class="formStep === 'recipe' ? 'font-semibold text-primary' : ''">1. {{ t('admin.products.recipeStepRecipe') }}</span>
+          <span>→</span>
+          <span :class="formStep === 'product' ? 'font-semibold text-primary' : ''">2. {{ t('admin.products.recipeStepProduct') }}</span>
+        </div>
+
+        <div v-if="formStep === 'recipe'" class="space-y-3 border-t pt-4">
+          <div>
+            <h3 class="font-semibold">{{ t('admin.products.recipeIngredients') }}</h3>
+            <p class="text-xs text-muted-foreground">{{ t('admin.products.recipeDescription') }}</p>
+          </div>
+          <div v-for="(ingredient, index) in form.ingredients" :key="index" class="grid grid-cols-[minmax(0,1fr)_7rem_auto] items-end gap-2">
+            <div class="space-y-1">
+              <Label class="text-xs">{{ t('admin.products.recipeIngredient') }}</Label>
+              <Select v-model="ingredient.ingredient_sku_id">
+                <SelectTrigger class="w-full"><SelectValue :placeholder="t('admin.products.recipeSelectIngredient')" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem v-for="item in ingredientOptions" :key="item.id" :value="item.id">
+                    {{ item.product_name }} · {{ item.sku }}<span v-if="item.variant"> / {{ item.variant }}</span> ({{ item.unit }})
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div class="space-y-1">
+              <Label class="text-xs">{{ t('admin.products.recipeQuantity') }}</Label>
+              <Input v-model.number="ingredient.quantity" type="number" min="1" step="1" />
+            </div>
+            <Button variant="ghost" size="sm" :aria-label="t('admin.products.remove')" @click="form.ingredients.splice(index, 1)">×</Button>
+          </div>
+          <p v-if="ingredientOptions.length === 0" class="text-sm text-muted-foreground">{{ t('admin.products.recipeUnitHint') }}</p>
+          <Button variant="outline" size="sm" @click="addIngredient">{{ t('admin.products.addIngredient') }}</Button>
+          <div class="rounded-md bg-muted px-3 py-2 text-sm">
+            {{ t('admin.products.recipeCostPerProduct') }}:
+            <strong>{{ estimatedCost === null ? '—' : formatMoney(estimatedCost) }}</strong>
+          </div>
+        </div>
+
+        <div v-else class="grid gap-4 border-t pt-4 sm:grid-cols-2">
+          <div class="space-y-2 sm:col-span-2">
+            <Label>{{ t('admin.products.recipeOutputName') }}</Label>
+            <Input v-model="form.name" :placeholder="t('admin.products.namePlaceholder')" />
+          </div>
+          <div class="space-y-2 sm:col-span-2">
+            <Label>{{ t('admin.products.category') }}</Label>
+            <Select v-model="form.categoryID">
+              <SelectTrigger><SelectValue :placeholder="t('admin.products.selectCategory')" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem v-for="category in categories" :key="category.id" :value="category.id">{{ category.name }}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div class="space-y-2">
+            <Label>{{ t('admin.products.recipeOutputSKU') }}</Label>
+            <Input v-model="form.sku" :placeholder="t('admin.products.skuCodePlaceholder')" />
+          </div>
+          <div class="space-y-2">
+            <Label>{{ t('admin.products.recipeSellingPrice') }}</Label>
+            <Input v-model.number="form.sellingPrice" type="number" min="0" step="any" />
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" :disabled="saving" @click="formOpen = false">{{ t('admin.shared.cancel') }}</Button>
+          <Button v-if="formStep === 'product'" variant="outline" :disabled="saving" @click="formStep = 'recipe'">{{ t('admin.products.recipeBack') }}</Button>
+          <Button v-if="formStep === 'recipe'" :disabled="saving" @click="continueToProduct">{{ t('admin.products.recipeNext') }}</Button>
+          <Button v-else :disabled="saving" @click="saveRecipe">{{ saving ? t('admin.shared.saving') : t('admin.shared.save') }}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </div>
 </template>

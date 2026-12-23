@@ -57,39 +57,6 @@ type SKUFormRow = ProductSKU & {
 const skuRows = ref<SKUFormRow[]>([]);
 
 const initialSKUsLoading = ref(false);
-const ingredientOptions = ref<Array<ProductSKU & { product_name: string }>>([]);
-
-async function loadIngredientOptions() {
-  try {
-    const first = await productService.list({ is_active: 'true', ingredients_only: 'true', get_sku: true, page: 1, per_page: 100 });
-    const all = [...first.products];
-    for (let pageIndex = 2; pageIndex <= Math.ceil(first.total_count / 100); pageIndex += 1) {
-      const next = await productService.list({ is_active: 'true', ingredients_only: 'true', get_sku: true, page: pageIndex, per_page: 100 });
-      all.push(...next.products);
-    }
-    ingredientOptions.value = all.flatMap((product) =>
-      (product.skus ?? [])
-        .filter((sku) => sku.is_ingredient && sku.stock_tracking_mode === 'DIRECT' && ['g', 'ml', 'pcs'].includes(sku.unit))
-        .map((sku) => ({ ...sku, product_name: product.name })),
-    );
-  } catch (err) {
-    ui.addToast('error', apiMessage(err));
-    ingredientOptions.value = [];
-  }
-}
-
-function addRecipeRow(sku: SKUFormRow) {
-  sku.recipe_ingredients.push({ ingredient_sku_id: '', quantity: 1 });
-}
-
-function setRecipeMode(sku: SKUFormRow, event: Event) {
-  const checked = (event.target as HTMLInputElement).checked;
-  sku.stock_tracking_mode = checked ? 'RECIPE' : 'DIRECT';
-  if (checked) {
-    sku.is_ingredient = false;
-    if (sku.recipe_ingredients.length === 0) addRecipeRow(sku);
-  }
-}
 
 async function loadCategories() {
   try {
@@ -176,21 +143,7 @@ async function openCreate() {
   resetForm();
   skuRows.value = [newSkuRow()];
   formOpen.value = true;
-  void loadIngredientOptions();
 }
-
-function openCreateRecipe() {
-  editing.value = null;
-  resetForm();
-  const sku = newSkuRow();
-  sku.stock_tracking_mode = 'RECIPE';
-  sku.recipe_ingredients = [{ ingredient_sku_id: '', quantity: 1 }];
-  skuRows.value = [sku];
-  formOpen.value = true;
-  void loadIngredientOptions();
-}
-
-defineExpose({ openCreateRecipe });
 
 async function openEdit(p: Product) {
   editing.value = p;
@@ -218,7 +171,6 @@ async function openEdit(p: Product) {
     initialSKUsLoading.value = false;
   }
   formOpen.value = true;
-  void loadIngredientOptions();
 }
 
 function addSkuRow() {
@@ -644,12 +596,9 @@ onUnmounted(() => {
                 </div>
               </div>
             </div>
-            <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-              <label class="inline-flex items-center gap-2">
-                <input type="checkbox" :checked="sku.stock_tracking_mode === 'RECIPE'" @change="setRecipeMode(sku, $event)" />
-                <span>{{ t('admin.products.useRecipe') }}</span>
-              </label>
-            </div>
+            <p v-if="sku.stock_tracking_mode === 'RECIPE'" class="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
+              {{ t('admin.products.manageRecipeInRecipesTab') }}
+            </p>
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <div class="space-y-1">
                 <Label class="text-xs">{{ t('admin.products.skuCode') }}</Label>
@@ -677,7 +626,8 @@ onUnmounted(() => {
               </div>
               <div class="space-y-1">
                 <Label class="text-xs">{{ t('admin.products.costPrice') }}</Label>
-                <Input v-model.number="sku.cost_price" type="number" min="0" step="any" />
+                <Input v-model.number="sku.cost_price" type="number" min="0" step="any" :disabled="sku.stock_tracking_mode === 'RECIPE'" />
+                <p v-if="sku.stock_tracking_mode === 'RECIPE'" class="text-xs text-muted-foreground">{{ t('admin.products.recipeCostAutoHint') }}</p>
               </div>
               <div class="space-y-1">
                 <Label class="text-xs">{{ t('admin.products.sellingPriceShort') }}</Label>
@@ -712,32 +662,6 @@ onUnmounted(() => {
                 <Label class="text-xs">{{ t('admin.products.volume') }}</Label>
                 <Input v-model.number="sku.volume" type="number" min="0" step="any" />
               </div>
-            </div>
-            <div v-if="sku.stock_tracking_mode === 'RECIPE'" class="space-y-3 border-t pt-3">
-              <div>
-                <h4 class="text-sm font-medium">{{ t('admin.products.recipeTitle') }}</h4>
-                <p class="text-xs text-muted-foreground">{{ t('admin.products.recipeDescription') }}</p>
-              </div>
-              <div v-for="(ingredient, ingredientIndex) in sku.recipe_ingredients" :key="ingredientIndex" class="grid grid-cols-[minmax(0,1fr)_7rem_auto] items-end gap-2">
-                <div class="space-y-1">
-                  <Label class="text-xs">{{ t('admin.products.recipeIngredient') }}</Label>
-                  <Select v-model="ingredient.ingredient_sku_id">
-                    <SelectTrigger class="w-full"><SelectValue :placeholder="t('admin.products.recipeSelectIngredient')" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem v-for="item in ingredientOptions.filter((option) => option.id !== sku.id)" :key="item.id" :value="item.id">
-                        {{ item.product_name }} · {{ item.sku }}<span v-if="item.variant"> / {{ item.variant }}</span> ({{ item.unit }})
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div class="space-y-1">
-                  <Label class="text-xs">{{ t('admin.products.recipeQuantity') }}</Label>
-                  <Input v-model.number="ingredient.quantity" type="number" min="1" step="1" />
-                </div>
-                <Button variant="ghost" size="sm" :aria-label="t('admin.products.remove')" @click="sku.recipe_ingredients.splice(ingredientIndex, 1)">×</Button>
-              </div>
-              <p v-if="ingredientOptions.length === 0" class="text-sm text-muted-foreground">{{ t('admin.products.recipeUnitHint') }}</p>
-              <Button variant="outline" size="sm" @click="addRecipeRow(sku)">{{ t('admin.products.addIngredient') }}</Button>
             </div>
           </div>
         </div>
