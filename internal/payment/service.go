@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -141,6 +142,7 @@ func (s *Service) CreatePayment(ctx context.Context, req CreatePaymentRequest) (
 		if isSelfOrder && !sale.CashierPaymentRequested {
 			return apperror.Wrap(apperror.ErrFailedPrecondition, "Self order has not requested cashier payment", nil)
 		}
+		var selfOrderShift *gormdb.CashierShift
 		if req.PaymentMethod != PaymentMethodCash && req.Amount > remaining.InexactFloat64() {
 			return apperror.Wrap(apperror.ErrInvalidRequest,
 				fmt.Sprintf("Payment amount (%.2f) exceeds remaining (%.2f)", req.Amount, remaining.InexactFloat64()), nil)
@@ -155,6 +157,22 @@ func (s *Service) CreatePayment(ctx context.Context, req CreatePaymentRequest) (
 			if !amount.Equal(remaining) {
 				return apperror.Wrap(apperror.ErrInvalidRequest, "Self orders require full payment", nil)
 			}
+			cashierID, err := uuid.Parse(claims.UserID)
+			if err != nil || cashierID == uuid.Nil {
+				return apperror.ErrUnauthorized
+			}
+			var shift gormdb.CashierShift
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+				Where("user_id = ? AND store_id = ? AND status = ?", cashierID, storeID, "OPEN").
+				Order("opened_at DESC").First(&shift).Error; err != nil {
+				if errors.Is(err, gorm.ErrRecordNotFound) {
+					return apperror.Wrap(apperror.ErrShiftNotOpen, "You must open a shift before confirming a self order payment", nil)
+				}
+				return apperror.Wrap(apperror.ErrInternal, "Failed to load open cashier shift", err)
+			}
+			sale.CashierID = cashierID
+			sale.ShiftID = &shift.ID
+			selfOrderShift = &shift
 		}
 		payment = gormdb.Payment{
 			SaleID: sale.ID, StoreID: storeID, PaymentMethod: req.PaymentMethod,
@@ -167,11 +185,15 @@ func (s *Service) CreatePayment(ctx context.Context, req CreatePaymentRequest) (
 			return nil
 		}
 		sale.Status = "PAID"
-		if err := tx.Model(&sale).Where("store_id = ?", storeID).
-			Updates(map[string]any{"status": sale.Status, "cashier_payment_requested": false}).Error; err != nil {
+		saleUpdates := map[string]any{"status": sale.Status, "cashier_payment_requested": false}
+		if isSelfOrder {
+			saleUpdates["cashier_id"] = sale.CashierID
+			saleUpdates["shift_id"] = sale.ShiftID
+		}
+		if err := tx.Model(&sale).Where("store_id = ?", storeID).Updates(saleUpdates).Error; err != nil {
 			return err
 		}
-		if sale.ShiftID != nil {
+		if sale.ShiftID != nil && !isSelfOrder {
 			if err := tx.Model(&gormdb.ShiftItem{}).
 				Where("sale_id = ? AND store_id = ? AND direction = ?", sale.ID, storeID, "OUT").
 				Update("payment_method", payment.PaymentMethod).Error; err != nil {
@@ -186,6 +208,42 @@ func (s *Service) CreatePayment(ctx context.Context, req CreatePaymentRequest) (
 			var items []gormdb.SaleItem
 			if err := tx.Where("sale_id = ? AND store_id = ?", sale.ID, storeID).Find(&items).Error; err != nil {
 				return err
+			}
+			shiftItems := make([]gormdb.ShiftItem, 0, len(items))
+			for _, item := range items {
+				var product gormdb.Product
+				if err := tx.Where("id = ? AND store_id = ?", item.ProductID, storeID).First(&product).Error; err != nil {
+					return apperror.Wrap(apperror.ErrInternal, "Failed to load self-order product for shift", err)
+				}
+				line := gormdb.ShiftItem{
+					ShiftID: selfOrderShift.ID, StoreID: storeID, SaleID: &sale.ID,
+					Direction: "OUT", ItemType: "PRODUCT", ProductID: item.ProductID,
+					ProductName: product.Name, Quantity: float64(item.Quantity),
+					UnitPrice: item.UnitPrice, DiscountAmount: item.Discount, LineAmount: item.Subtotal,
+					PaymentMethod: payment.PaymentMethod, ReferenceNo: sale.InvoiceNumber, CreatedBy: sale.CashierID,
+				}
+				if item.ProductSKUID != nil {
+					var sku gormdb.ProductSKU
+					if err := tx.Where("id = ? AND store_id = ?", *item.ProductSKUID, storeID).First(&sku).Error; err != nil {
+						return apperror.Wrap(apperror.ErrInternal, "Failed to load self-order SKU for shift", err)
+					}
+					line.ItemType = "SKU"
+					line.ProductSKUID = item.ProductSKUID
+					line.SKUCode = sku.SKU
+					var variant []string
+					for _, value := range []string{sku.Variant, sku.Color, sku.Size} {
+						if value = strings.TrimSpace(value); value != "" {
+							variant = append(variant, value)
+						}
+					}
+					line.VariantLabel = strings.Join(variant, " / ")
+				}
+				shiftItems = append(shiftItems, line)
+			}
+			if len(shiftItems) > 0 {
+				if err := tx.Create(&shiftItems).Error; err != nil {
+					return apperror.Wrap(apperror.ErrInternal, "Failed to record self-order shift items", err)
+				}
 			}
 			_, err := s.posting.PostSale(ctx, tx, &sale, items, []gormdb.Payment{payment})
 			return err

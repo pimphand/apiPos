@@ -3,6 +3,7 @@ package integration
 import (
 	"os"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -11,6 +12,7 @@ import (
 	"apiPos/internal/accounting"
 	"apiPos/internal/apperror"
 	"apiPos/internal/auth"
+	"apiPos/internal/cashier"
 	gormdb "apiPos/internal/database/gorm"
 	"apiPos/internal/payment"
 	"apiPos/internal/permission"
@@ -94,9 +96,13 @@ func TestStorePrivilegesAndSelfOrderConfirmation(t *testing.T) {
 		require.Equal(t, "PENDING", state.Status)
 		_, err = orders.RequestCashierPayment(ctx, orderToken.String())
 		require.NoError(t, err)
+		shift := gormdb.CashierShift{
+			UserID: tenant.user.ID, StoreID: tenant.store.ID, Status: cashier.ShiftStatusOpen, OpenedAt: time.Now(),
+		}
+		require.NoError(t, db.Create(&shift).Error)
 
 		payments := payment.NewService(repos)
-		req := payment.CreatePaymentRequest{SaleID: order.ID.String(), PaymentMethod: payment.PaymentMethodBankTransfer, Amount: 125}
+		req := payment.CreatePaymentRequest{SaleID: order.ID.String(), PaymentMethod: payment.PaymentMethodCash, Amount: 125}
 		_, err = payments.CreatePayment(t.Context(), req)
 		require.ErrorIs(t, err, apperror.ErrUnauthorized)
 		outsideStore := auth.ContextWithClaims(t.Context(), &auth.Claims{RoleName: "cashier", StoreID: uuid.NewString()})
@@ -106,6 +112,19 @@ func TestStorePrivilegesAndSelfOrderConfirmation(t *testing.T) {
 		p, err := payments.CreatePayment(ctx, req)
 		require.NoError(t, err)
 		require.Equal(t, tenant.store.ID, p.StoreID)
+		var paidOrder gormdb.Sale
+		require.NoError(t, db.First(&paidOrder, "id = ?", order.ID).Error)
+		require.Equal(t, tenant.user.ID, paidOrder.CashierID)
+		require.NotNil(t, paidOrder.ShiftID)
+		require.Equal(t, shift.ID, *paidOrder.ShiftID)
+		shiftSummary, err := cashier.NewService(repos).GetShiftSummary(ctx, shift.ID.String())
+		require.NoError(t, err)
+		require.Equal(t, 125.0, shiftSummary.CashSales)
+		closedShift, err := cashier.NewService(repos).CloseShift(ctx, cashier.CloseShiftRequest{
+			ShiftID: shift.ID.String(), UserID: tenant.user.ID.String(), StoreID: tenant.store.ID.String(), ActualCash: 125, ClosingCash: 125,
+		})
+		require.NoError(t, err)
+		require.Equal(t, cashier.ShiftStatusClosed, closedShift.Status)
 		var tickets []gormdb.KDSTicket
 		require.NoError(t, db.Where("sale_id = ? AND store_id = ?", order.ID, tenant.store.ID).Find(&tickets).Error)
 		require.Len(t, tickets, 1, "a successful self-order payment creates its KDS ticket")
@@ -114,7 +133,7 @@ func TestStorePrivilegesAndSelfOrderConfirmation(t *testing.T) {
 		status := apperror.MapError(err).GRPCStatus()
 		require.Equal(t, codes.InvalidArgument, status.Code())
 		require.Equal(t, "Sale is already paid", status.Message())
-		confirmed, err := orders.PayPublicOrder(t.Context(), orderToken.String(), payment.PaymentMethodBankTransfer)
+		confirmed, err := orders.PayPublicOrder(t.Context(), orderToken.String(), payment.PaymentMethodCash)
 		require.NoError(t, err)
 		require.Equal(t, order.ID, confirmed.ID)
 		require.Equal(t, "PAID", confirmed.Status)

@@ -9,6 +9,7 @@ import { loadMidtransSnap, paymentReturnURL } from '@/lib/midtransSnap';
 import { useLocaleStore } from '@/stores/locale';
 import { formatCurrency } from '@/lib/utils';
 import Button from '@/components/ui/button/Button.vue';
+import Input from '@/components/ui/input/Input.vue';
 import { Card, CardContent } from '@/components/ui/card';
 import SelfOrderCartPanel from '@/components/selforder/SelfOrderCartPanel.vue';
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -36,6 +37,7 @@ const errorMessage = ref('');
 const tableInfo = ref<{ code: string; name: string; store_name: string } | null>(null);
 const menu = ref<PublicMenu | null>(null);
 const activeCategory = ref<string>('all');
+const searchQuery = ref('');
 
 interface CartLine {
   product_id: string;
@@ -93,8 +95,11 @@ const paymentTitleKey = computed(() => {
 
 const filteredProducts = computed(() => {
   const list = menu.value?.products ?? [];
-  if (activeCategory.value === 'all') return list;
-  return list.filter((p) => p.category_id === activeCategory.value);
+  const query = searchQuery.value.trim().toLowerCase();
+  return list.filter((product) =>
+    (activeCategory.value === 'all' || product.category_id === activeCategory.value) &&
+    (!query || product.name.toLowerCase().includes(query))
+  );
 });
 
 /** Variant label (variant / color / size). */
@@ -345,6 +350,14 @@ onUnmounted(() => {
     <!-- Menu + cart -->
     <div v-else-if="stage === 'menu'" class="mx-auto grid max-w-5xl grid-cols-1 gap-4 px-4 pt-4 lg:grid-cols-3">
       <div class="lg:col-span-2">
+        <Input
+          v-model="searchQuery"
+          type="search"
+          :aria-label="t('selfOrder.searchProducts')"
+          :placeholder="t('selfOrder.searchProducts')"
+          class="mb-3 h-10 bg-background"
+        />
+
         <!-- Category filter -->
         <div class="mb-3 flex flex-wrap gap-2">
           <Button
@@ -496,6 +509,19 @@ onUnmounted(() => {
           <div class="flex justify-between">
             <span class="text-muted-foreground">{{ t('selfOrder.inboxStatus') }}</span>
             <span class="font-medium">{{ t(paymentStatusKey) }}</span>
+          </div>
+        </div>
+
+        <div v-if="cart.length" class="mt-4 rounded-xl border bg-card p-4 text-left">
+          <h3 class="mb-2 font-semibold">{{ t('selfOrder.orderDetails') }}</h3>
+          <div v-for="item in cart" :key="`${item.product_id}:${item.sku_id}`" class="flex items-start justify-between gap-3 border-t py-2 first:border-0 first:pt-0 last:pb-0">
+            <div class="min-w-0">
+              <p class="font-medium">{{ item.product_name }}</p>
+              <p v-if="item.variant_label || item.sku_code" class="text-xs text-muted-foreground">
+                {{ [item.variant_label, item.sku_code].filter(Boolean).join(' · ') }}
+              </p>
+            </div>
+            <span class="shrink-0 tabular-nums">{{ item.quantity }} ×</span>
           </div>
         </div>
 

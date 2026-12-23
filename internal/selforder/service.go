@@ -33,7 +33,6 @@ var allowedPaymentMethods = map[string]bool{
 	"CARD":          true,
 	"BANK_TRANSFER": true,
 	"EWALLET":       true,
-	"OTHER":         true,
 }
 
 // SelfOrderCashierPaymentTimeout is the payment deadline unless checkout starts online.
@@ -229,6 +228,7 @@ func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, item
 
 		var subtotal float64
 		var saleItems []gormdb.SaleItem
+		var inventoryTransactions []gormdb.InventoryTransaction
 		for _, item := range items {
 			var unitPrice float64
 			productID, perr := uuid.Parse(item.ProductID)
@@ -323,9 +323,7 @@ func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, item
 				BeforeStock:   beforeStock,
 				AfterStock:    afterStock,
 			}
-			if err := tx.Omit("CreatedBy").Create(invTxn).Error; err != nil {
-				return apperror.Wrap(apperror.ErrInternal, "Failed to record inventory", err)
-			}
+			inventoryTransactions = append(inventoryTransactions, *invTxn)
 		}
 
 		tax, grandTotal := computeOrderTotals(subtotal, taxRate)
@@ -363,6 +361,14 @@ func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, item
 			saleItems[i].SaleID = sale.ID
 			if err := tx.Create(&saleItems[i]).Error; err != nil {
 				return apperror.Wrap(apperror.ErrInternal, "Failed to create order items", err)
+			}
+		}
+		for i := range inventoryTransactions {
+			inventoryTransactions[i].ReferenceID = sale.ID
+		}
+		if len(inventoryTransactions) > 0 {
+			if err := tx.Omit("CreatedBy").Create(&inventoryTransactions).Error; err != nil {
+				return apperror.Wrap(apperror.ErrInternal, "Failed to record inventory", err)
 			}
 		}
 

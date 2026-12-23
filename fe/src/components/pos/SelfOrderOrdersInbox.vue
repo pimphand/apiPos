@@ -45,7 +45,12 @@ const paymentAmount = ref(0);
 const paymentMethod = ref('CASH');
 const paymentOpen = ref(false);
 const paymentBusy = ref(false);
-const paymentMethods = ['CASH', 'CARD', 'BANK_TRANSFER', 'EWALLET', 'OTHER'];
+const paymentMethods = {
+  CASH: 'cash',
+  CARD: 'card',
+  BANK_TRANSFER: 'bankTransfer',
+  EWALLET: 'ewallet',
+};
 let loadVersion = 0;
 let detailLoadVersion = 0;
 let refreshTimer: ReturnType<typeof setInterval> | null = null;
@@ -400,7 +405,9 @@ onUnmounted(() => {
             <SelectValue :placeholder="t('admin.sales.paymentMethod')" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem v-for="method in paymentMethods" :key="method" :value="method">{{ method }}</SelectItem>
+            <SelectItem v-for="(label, method) in paymentMethods" :key="method" :value="method">
+              {{ t(`admin.payments.${label}`) }}
+            </SelectItem>
           </SelectContent>
         </Select>
         <DialogFooter>

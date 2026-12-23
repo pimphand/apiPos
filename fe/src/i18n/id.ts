@@ -216,6 +216,8 @@ export default {
     tableLabel: 'Meja {code}',
     menu: 'Menu',
     cart: 'Pesanan Anda',
+    searchProducts: 'Cari nama produk...',
+    orderDetails: 'Detail pesanan',
     emptyCart: 'Keranjang Anda kosong. Tambahkan item dari menu.',
     add: 'Tambah',
     added: 'Ditambahkan',

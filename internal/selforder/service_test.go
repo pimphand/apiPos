@@ -17,13 +17,13 @@ func TestValidatePaymentMethod(t *testing.T) {
 	})
 
 	t.Run("unknown rejected", func(t *testing.T) {
-		err := ValidatePaymentMethod("BITCOIN")
+		err := ValidatePaymentMethod("OTHER")
 		assert.Error(t, err)
 		assert.Equal(t, codes.InvalidArgument, apperror.MapError(err).GRPCStatus().Code())
 	})
 
 	t.Run("supported methods accepted", func(t *testing.T) {
-		for _, m := range []string{"CASH", "CARD", "BANK_TRANSFER", "EWALLET", "OTHER"} {
+		for _, m := range []string{"CASH", "CARD", "BANK_TRANSFER", "EWALLET"} {
 			assert.NoError(t, ValidatePaymentMethod(m), "method %s must be accepted", m)
 		}
 	})

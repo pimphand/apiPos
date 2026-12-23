@@ -562,7 +562,7 @@ func (s *Service) loadSaleMovementRows(ctx context.Context, tx *gorm.DB, shift *
 
 		var inventoryQty float64
 		if err := tx.Model(&gormdb.InventoryTransaction{}).
-			Where("reference_type = ? AND reference_id = ?", "SALE", sale.ID).
+			Where("reference_type IN ? AND reference_id = ?", []string{"SALE", "SELF_ORDER"}, sale.ID).
 			Select("COALESCE(SUM(quantity), 0)").
 			Scan(&inventoryQty).Error; err != nil {
 			return nil, apperror.Wrap(apperror.ErrInternal, "Failed to sum inventory SALE rows", err)

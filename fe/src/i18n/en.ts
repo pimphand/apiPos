@@ -211,6 +211,8 @@ export default {
     tableLabel: 'Table {code}',
     menu: 'Menu',
     cart: 'Your Order',
+    searchProducts: 'Search product names...',
+    orderDetails: 'Order details',
     emptyCart: 'Your cart is empty. Add items from the menu.',
     add: 'Add',
     added: 'Added',
