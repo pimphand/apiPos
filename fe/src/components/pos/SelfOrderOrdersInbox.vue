@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { ClipboardList, ChevronLeft, ChevronRight, Eye, Printer, RefreshCw } from '@lucide/vue';
+import { ClipboardList, ChevronLeft, ChevronRight, Printer, RefreshCw } from '@lucide/vue';
 import { saleService, type ActiveSelfOrderSale } from '@/services/sale';
 import { paymentService } from '@/services/payment';
 import type { SaleDetailResponse } from '@/types';
@@ -37,6 +37,7 @@ const total = ref(0);
 const sales = ref<ActiveSelfOrderSale[]>([]);
 const printingID = ref('');
 const detailOrder = ref<SaleDetailResponse | null>(null);
+const detailSummaryOrder = ref<ActiveSelfOrderSale | null>(null);
 const detailLoading = ref(false);
 const detailOpen = ref(false);
 const paymentOrder = ref<ActiveSelfOrderSale | null>(null);
@@ -127,6 +128,7 @@ async function confirmPayment(): Promise<void> {
 
 async function openDetail(order: ActiveSelfOrderSale): Promise<void> {
   const version = ++detailLoadVersion;
+  detailSummaryOrder.value = order;
   detailOrder.value = null;
   detailOpen.value = true;
   detailLoading.value = true;
@@ -141,6 +143,16 @@ async function openDetail(order: ActiveSelfOrderSale): Promise<void> {
   } finally {
     if (version === detailLoadVersion) detailLoading.value = false;
   }
+}
+
+function openPaymentFromDetail(): void {
+  if (!detailSummaryOrder.value) return;
+  detailOpen.value = false;
+  void openPayment(detailSummaryOrder.value);
+}
+
+function printDetailOrder(): void {
+  if (detailSummaryOrder.value) void printOrder(detailSummaryOrder.value);
 }
 
 async function printOrder(order: ActiveSelfOrderSale): Promise<void> {
@@ -234,52 +246,23 @@ onUnmounted(() => {
               <TableRow>
                 <TableHead>{{ t('selfOrder.inboxTable') }}</TableHead>
                 <TableHead>{{ t('selfOrder.inboxCustomer') }}</TableHead>
-                <TableHead class="text-right">{{ t('selfOrder.inboxQuantity') }}</TableHead>
+                <TableHead class="whitespace-pre-line text-right">{{ t('selfOrder.inboxQuantity') }}</TableHead>
                 <TableHead>{{ t('selfOrder.inboxStatus') }}</TableHead>
-                <TableHead class="text-right">{{ t('selfOrder.inboxActions') }}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               <TableRow v-for="order in sales" :key="order.id">
-                <TableCell class="font-medium">{{ order.table_no || '—' }}</TableCell>
+                <TableCell>
+                  <Button variant="link" class="h-auto p-0 font-medium" @click="openDetail(order)">
+                    {{ order.table_no || '—' }}
+                  </Button>
+                </TableCell>
                 <TableCell>{{ order.customer_name || '—' }}</TableCell>
                 <TableCell class="text-right tabular-nums">{{ order.total_quantity }}</TableCell>
                 <TableCell>
                   <Badge :variant="order.status === 'PAID' ? 'default' : 'secondary'">
                     {{ t(order.status === 'PAID' ? 'selfOrder.statusPaid' : order.cashier_payment_requested ? 'selfOrder.payAtCashier' : 'selfOrder.statusPending') }}
                   </Badge>
-                </TableCell>
-                <TableCell class="text-right">
-                  <div class="flex justify-end gap-2">
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      class="h-8 w-8"
-                      :title="t('admin.sales.viewDetail')"
-                      :aria-label="t('admin.sales.viewDetail')"
-                      @click="openDetail(order)"
-                    >
-                      <Eye class="h-4 w-4" aria-hidden="true" />
-                    </Button>
-                    <Button
-                      v-if="canProcessPayment && order.status === 'PENDING' && order.cashier_payment_requested"
-                      size="sm"
-                      :disabled="paymentBusy"
-                      @click="openPayment(order)"
-                    >{{ t('admin.sales.confirmPayment') }}</Button>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      class="h-8 w-8"
-                      :disabled="order.status !== 'PAID' || !showKitchenPrint || printingID === order.id"
-                      :title="t('selfOrder.inboxPrint')"
-                      :aria-label="t('selfOrder.inboxPrint')"
-                      @click="printOrder(order)"
-                    >
-                      <RefreshCw v-if="printingID === order.id" class="h-4 w-4 animate-spin" aria-hidden="true" />
-                      <Printer v-else class="h-4 w-4" aria-hidden="true" />
-                    </Button>
-                  </div>
                 </TableCell>
               </TableRow>
             </TableBody>
@@ -386,6 +369,23 @@ onUnmounted(() => {
             </div>
           </div>
         </template>
+        <DialogFooter v-if="detailOrder" class="gap-2 sm:justify-end">
+          <Button
+            v-if="canProcessPayment && detailOrder.sale.status === 'PENDING' && detailSummaryOrder?.cashier_payment_requested"
+            :disabled="paymentBusy"
+            @click="openPaymentFromDetail"
+          >{{ t('admin.sales.confirmPayment') }}</Button>
+          <Button
+            v-if="showKitchenPrint"
+            variant="outline"
+            :disabled="detailOrder.sale.status !== 'PAID' || printingID === detailOrder.sale.id"
+            @click="printDetailOrder"
+          >
+            <RefreshCw v-if="printingID === detailOrder.sale.id" class="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+            <Printer v-else class="mr-2 h-4 w-4" aria-hidden="true" />
+            {{ t('selfOrder.inboxPrint') }}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
 
