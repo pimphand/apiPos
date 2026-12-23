@@ -261,7 +261,7 @@ watch(isReady, (r) => { if (r) void load(); }, { immediate: true });
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="store-info" class="mt-4 focus-visible:outline-none">
+        <TabsContent value="store-info" class="mt-4">
           <Card>
             <CardHeader>
               <CardTitle>{{ t('admin.settings.storeInfoCard') }}</CardTitle>
@@ -289,7 +289,7 @@ watch(isReady, (r) => { if (r) void load(); }, { immediate: true });
           </Card>
         </TabsContent>
 
-        <TabsContent value="receipt" class="mt-4 focus-visible:outline-none">
+        <TabsContent value="receipt" class="mt-4">
           <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
             <div class="flex flex-col gap-4">
               <Card>
@@ -366,7 +366,7 @@ watch(isReady, (r) => { if (r) void load(); }, { immediate: true });
           </div>
         </TabsContent>
 
-        <TabsContent value="self-order" class="mt-4 focus-visible:outline-none">
+        <TabsContent value="self-order" class="mt-4">
           <Card class="max-w-2xl">
             <CardHeader>
               <CardTitle>{{ t('admin.settings.selfOrderCard') }}</CardTitle>
@@ -390,7 +390,7 @@ watch(isReady, (r) => { if (r) void load(); }, { immediate: true });
           </div>
         </TabsContent>
 
-        <TabsContent value="payment" class="mt-4 focus-visible:outline-none">
+        <TabsContent value="payment" class="mt-4">
           <Card class="max-w-2xl">
             <CardHeader>
               <CardTitle>{{ t('admin.settings.gatewayTitle') }}</CardTitle>
