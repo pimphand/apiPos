@@ -340,10 +340,10 @@ func (h *ProductImportHandler) ServeIngredientsSampleCSV(w http.ResponseWriter, 
 	}
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="ingredient_import_template.csv"`)
-	_, _ = io.WriteString(w, "\ufeffname,sku,category,cost_price,stock,minimum_stock,unit\n")
-	_, _ = io.WriteString(w, "Biji Kopi,BAHAN-KOPI-001,Bahan baku,24,5000,500,g\n")
-	_, _ = io.WriteString(w, "Susu Fresh,BAHAN-SUSU-001,Bahan baku,1.8,10000,1000,ml\n")
-	_, _ = io.WriteString(w, "Gula Aren,BAHAN-GULA-001,Bahan baku,17.5,2000,250,g\n")
+	_, _ = io.WriteString(w, "\ufeffname,sku,category,cost_price,cost_price_basis,stock,minimum_stock,unit\n")
+	_, _ = io.WriteString(w, "Biji Kopi,BAHAN-KOPI-001,Bahan baku,24000,1000,5000,500,g\n")
+	_, _ = io.WriteString(w, "Susu Fresh,BAHAN-SUSU-001,Bahan baku,1800,1000,10000,1000,ml\n")
+	_, _ = io.WriteString(w, "Gula Aren,BAHAN-GULA-001,Bahan baku,17500,1000,2000,250,g\n")
 }
 
 // ServeRecipesSampleCSV downloads the recipe import template.
@@ -403,7 +403,7 @@ func (h *ProductImportHandler) ExportIngredientsCSV(w http.ResponseWriter, r *ht
 	var output bytes.Buffer
 	output.WriteString("\ufeff")
 	writer := csv.NewWriter(&output)
-	if err := writer.Write([]string{"name", "sku", "category", "cost_price", "stock", "minimum_stock", "unit"}); err != nil {
+	if err := writer.Write([]string{"name", "sku", "category", "cost_price", "cost_price_basis", "stock", "minimum_stock", "unit"}); err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to export ingredients"})
 		return
 	}
@@ -433,7 +433,7 @@ func (h *ProductImportHandler) ExportIngredientsCSV(w http.ResponseWriter, r *ht
 					}
 					if err := writer.Write([]string{
 						spreadsheetSafe(product.Name), spreadsheetSafe(sku.SKU), spreadsheetSafe(categoryNames[product.CategoryID.String()]),
-						strconv.FormatFloat(sku.CostPrice, 'f', -1, 64), strconv.FormatInt(int64(sku.Stock), 10),
+						strconv.FormatFloat(sku.CostPrice, 'f', -1, 64), "1", strconv.FormatInt(int64(sku.Stock), 10),
 						strconv.FormatInt(int64(sku.MinimumStock), 10), spreadsheetSafe(sku.Unit),
 					}); err != nil {
 						writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to export ingredients"})
@@ -682,7 +682,7 @@ func (h *ProductImportHandler) importRow(r *http.Request, storeID, userID uuid.U
 	unit := get("unit")
 	if ingredientsOnly {
 		var err error
-		costPrice, err = parseNonNegativeFloat(get("cost_price"))
+		costPrice, err = parseIngredientCost(get("cost_price"), get("cost_price_basis"))
 		if err != nil {
 			return fmt.Errorf("invalid cost_price")
 		}
@@ -836,6 +836,21 @@ func parseNonNegativeFloat(s string) (float64, error) {
 		return 0, fmt.Errorf("invalid non-negative number")
 	}
 	return value, nil
+}
+
+func parseIngredientCost(rawPrice, rawBasis string) (float64, error) {
+	price, err := parseNonNegativeFloat(rawPrice)
+	if err != nil {
+		return 0, err
+	}
+	basis := 1
+	if strings.TrimSpace(rawBasis) != "" {
+		basis, err = strconv.Atoi(strings.ReplaceAll(strings.TrimSpace(rawBasis), ",", ""))
+		if err != nil || (basis != 1 && basis != 1000) {
+			return 0, fmt.Errorf("cost price basis must be 1 or 1000")
+		}
+	}
+	return price / float64(basis), nil
 }
 
 func parseNonNegativeInt(s string) (int, error) {

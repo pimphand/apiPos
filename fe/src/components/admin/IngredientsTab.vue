@@ -36,12 +36,13 @@ const importOpen = ref(false);
 const editingProduct = ref<Product | null>(null);
 const editingSKU = ref<ProductSKU | null>(null);
 const saving = ref(false);
+const costPriceBasis = ref<'1' | '1000'>('1');
 const form = reactive({ name: '', description: '', category_id: '', sku: '', unit: 'g', cost_price: 0, stock: 0, minimum_stock: 0 });
 
 const rows = computed(() => products.value.flatMap((product) =>
   (product.skus ?? []).filter((sku) => sku.is_ingredient).map((sku) => ({ product, sku })),
 ));
-const costPriceLabel = computed(() => t('admin.products.costPricePerUnit', { unit: form.unit }));
+const costPriceLabel = computed(() => t('admin.products.costPricePerBasis', { count: costPriceBasis.value, unit: form.unit }));
 const canCreate = computed(() => can(authStore.currentUser, 'products.create'));
 const canUpdate = computed(() => can(authStore.currentUser, 'products.update'));
 const canDelete = computed(() => can(authStore.currentUser, 'products.delete'));
@@ -78,6 +79,7 @@ function resetForm() {
   form.category_id = categories.value.find((category) => category.is_active)?.id ?? '';
   form.sku = '';
   form.unit = 'g';
+  costPriceBasis.value = '1';
   form.cost_price = 0;
   form.stock = 0;
   form.minimum_stock = 0;
@@ -98,6 +100,7 @@ function openEdit(product: Product, sku: ProductSKU) {
   form.category_id = product.category_id;
   form.sku = sku.sku;
   form.unit = sku.unit;
+  costPriceBasis.value = '1';
   form.cost_price = sku.cost_price;
   form.stock = sku.stock;
   form.minimum_stock = sku.minimum_stock;
@@ -106,6 +109,7 @@ function openEdit(product: Product, sku: ProductSKU) {
 
 async function save() {
   saving.value = true;
+  const costPricePerUnit = form.cost_price / Number(costPriceBasis.value);
   const skuUpdate = {
     id: editingSKU.value?.id,
     sku: form.sku,
@@ -114,7 +118,7 @@ async function save() {
     color: editingSKU.value?.color || undefined,
     size: editingSKU.value?.size || undefined,
     unit: form.unit,
-    cost_price: form.cost_price,
+    cost_price: costPricePerUnit,
     selling_price: editingSKU.value?.selling_price ?? 0,
     stock: form.stock,
     minimum_stock: form.minimum_stock,
@@ -135,7 +139,7 @@ async function save() {
         name: form.name,
         description: form.description || undefined,
         category_id: form.category_id,
-        cost_price: form.cost_price,
+        cost_price: costPricePerUnit,
         selling_price: editingProduct.value.selling_price,
         minimum_stock: form.minimum_stock,
         is_active: editingProduct.value.is_active,
@@ -147,7 +151,7 @@ async function save() {
         name: form.name,
         description: form.description || undefined,
         category_id: form.category_id,
-        cost_price: form.cost_price,
+        cost_price: costPricePerUnit,
         selling_price: 0,
         stock: form.stock,
         minimum_stock: form.minimum_stock,
@@ -267,7 +271,10 @@ watch(importOpen, (open, wasOpen) => {
               <TableCell>{{ sku.sku }}</TableCell>
               <TableCell>{{ sku.unit }}</TableCell>
               <TableCell class="text-right tabular-nums">{{ sku.stock }}</TableCell>
-              <TableCell class="text-right tabular-nums">{{ sku.cost_price.toLocaleString('id-ID') }} / {{ sku.unit }}</TableCell>
+              <TableCell class="text-right tabular-nums">
+                {{ sku.cost_price.toLocaleString('id-ID') }} / 1 {{ sku.unit }}
+                <div class="text-xs text-muted-foreground">{{ (sku.cost_price * 1000).toLocaleString('id-ID') }} / 1.000 {{ sku.unit }}</div>
+              </TableCell>
               <TableCell>{{ sku.is_active ? t('admin.shared.active') : t('admin.shared.inactive') }}</TableCell>
               <TableCell v-if="showActions" class="text-right">
                 <div class="flex justify-end gap-2">
@@ -332,6 +339,16 @@ watch(importOpen, (open, wasOpen) => {
                 <SelectItem value="g">g</SelectItem>
                 <SelectItem value="ml">ml</SelectItem>
                 <SelectItem value="pcs">pcs</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div class="space-y-2">
+            <Label>{{ t('admin.products.priceBasis') }}</Label>
+            <Select v-model="costPriceBasis">
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="1">{{ t('admin.products.costBasisOption', { count: 1, unit: form.unit }) }}</SelectItem>
+                <SelectItem value="1000">{{ t('admin.products.costBasisOption', { count: 1000, unit: form.unit }) }}</SelectItem>
               </SelectContent>
             </Select>
           </div>

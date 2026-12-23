@@ -4314,7 +4314,7 @@
       "post": {
         "tags": ["Ingredients"],
         "summary": "Import Ingredients from CSV/Excel",
-        "description": "Upload the CSV or XLSX ingredient template to create direct-stock ingredient SKUs. Units must be g, ml, or pcs. cost_price is the price for one selected unit (for example, price per gram when unit is g).",
+        "description": "Upload the CSV or XLSX ingredient template to create direct-stock ingredient SKUs. Units must be g, ml, or pcs. Optional cost_price_basis may be 1 or 1000 (default 1); cost_price is converted to the price for one selected unit before recipe costing.",
         "operationId": "ingredient_import",
         "security": [{"BearerAuth": []}],
         "consumes": ["multipart/form-data"],
@@ -4340,7 +4340,7 @@
       "get": {
         "tags": ["Ingredients"],
         "summary": "Download Ingredient Import Template",
-        "description": "Download a sample CSV with name, sku, category, cost_price, stock, minimum_stock, and unit columns. cost_price is the price for one selected unit; stock uses that same unit.",
+        "description": "Download a sample CSV with name, sku, category, cost_price, cost_price_basis, stock, minimum_stock, and unit columns. Basis 1000 means cost_price is the amount for 1,000 selected units; stock uses that same unit.",
         "operationId": "ingredient_import_sample",
         "produces": ["text/csv"],
         "responses": {

@@ -66,6 +66,20 @@ func TestValidateImportRows(t *testing.T) {
 	}
 }
 
+func TestParseIngredientCostConvertsPerThousandToPerUnit(t *testing.T) {
+	perUnit, err := parseIngredientCost("24", "1")
+	if err != nil || perUnit != 24 {
+		t.Fatalf("per-unit cost = %v, %v; want 24, nil", perUnit, err)
+	}
+	perThousand, err := parseIngredientCost("24000", "1000")
+	if err != nil || perThousand != 24 {
+		t.Fatalf("per-thousand cost = %v, %v; want 24, nil", perThousand, err)
+	}
+	if _, err := parseIngredientCost("24000", "100"); err == nil {
+		t.Fatal("parseIngredientCost() accepted unsupported cost basis")
+	}
+}
+
 func TestParseRecipeImportRowsGroupsIngredientsByProductSKU(t *testing.T) {
 	rows := [][]string{
 		{"product_name", "product_sku", "category", "selling_price", "ingredient_sku", "quantity"},
