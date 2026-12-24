@@ -714,7 +714,7 @@ type SupplierPrice struct {
 	ID                        uuid.UUID       `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
 	StoreID                   uuid.UUID       `gorm:"type:uuid;not null;index:idx_supplier_prices_store_id" json:"store_id"`
 	SupplierID                uuid.UUID       `gorm:"type:uuid;not null" json:"supplier_id"`
-	ProductSKUID              uuid.UUID       `gorm:"type:uuid;not null" json:"product_sku_id"`
+	ProductSKUID              uuid.UUID       `gorm:"type:uuid;column:product_sku_id;not null" json:"product_sku_id"`
 	SupplierItemCode          string          `gorm:"type:varchar(100)" json:"supplier_item_code"`
 	PurchaseUnit              string          `gorm:"type:varchar(50);not null" json:"purchase_unit"`
 	StockUnitsPerPurchaseUnit int32           `gorm:"not null" json:"stock_units_per_purchase_unit"`
@@ -747,7 +747,7 @@ type PurchaseRequestItem struct {
 	ID                uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
 	StoreID           uuid.UUID `gorm:"type:uuid;not null;index:idx_purchase_request_items_store_id" json:"store_id"`
 	PurchaseRequestID uuid.UUID `gorm:"type:uuid;not null" json:"purchase_request_id"`
-	ProductSKUID      uuid.UUID `gorm:"type:uuid;not null" json:"product_sku_id"`
+	ProductSKUID      uuid.UUID `gorm:"type:uuid;column:product_sku_id;not null" json:"product_sku_id"`
 	RequestedStockQty int32     `gorm:"not null" json:"requested_stock_qty"`
 	Note              string    `gorm:"type:text" json:"note"`
 	CreatedAt         time.Time `gorm:"autoCreateTime" json:"created_at"`
@@ -777,7 +777,7 @@ type PurchaseOrderItem struct {
 	ID                        uuid.UUID       `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
 	StoreID                   uuid.UUID       `gorm:"type:uuid;not null;index:idx_purchase_order_items_store_id" json:"store_id"`
 	PurchaseOrderID           uuid.UUID       `gorm:"type:uuid;not null" json:"purchase_order_id"`
-	ProductSKUID              uuid.UUID       `gorm:"type:uuid;not null" json:"product_sku_id"`
+	ProductSKUID              uuid.UUID       `gorm:"type:uuid;column:product_sku_id;not null" json:"product_sku_id"`
 	OrderQty                  int32           `gorm:"not null" json:"order_qty"`
 	PurchaseUnit              string          `gorm:"type:varchar(50);not null" json:"purchase_unit"`
 	StockUnitsPerPurchaseUnit int32           `gorm:"not null" json:"stock_units_per_purchase_unit"`
