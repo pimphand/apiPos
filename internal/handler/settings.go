@@ -165,12 +165,22 @@ func (h *SettingsHandler) UpdateStoreInfo(ctx context.Context, req *settingsv1.U
 	return &settingsv1.SettingsResponse{StoreInfo: toProtoStoreInfo(store)}, nil
 }
 
+func (h *SettingsHandler) UpdateStoreTimeZone(ctx context.Context, req *settingsv1.UpdateStoreTimeZoneRequest) (*settingsv1.SettingsResponse, error) {
+	store, err := h.service.UpdateStoreTimeZone(ctx, req.TimeZone)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	h.logs.Log(ctx, "UPDATE", "settings", store.ID.String(), `{"time_zone":"`+store.TimeZone+`"}`)
+	return &settingsv1.SettingsResponse{StoreInfo: toProtoStoreInfo(store)}, nil
+}
+
 // toProtoStoreInfo converts a GORM Store model to proto StoreInfo
 func toProtoStoreInfo(s *gormdb.Store) *settingsv1.StoreInfo {
 	return &settingsv1.StoreInfo{
-		Name:    s.Name,
-		Address: s.Address,
-		Phone:   s.Phone,
+		Name:     s.Name,
+		Address:  s.Address,
+		Phone:    s.Phone,
+		TimeZone: s.TimeZone,
 	}
 }
 

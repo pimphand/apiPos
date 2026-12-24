@@ -1,0 +1,8 @@
+---
+import DashboardLayout from '@/layouts/DashboardLayout.astro';
+import EmployeeManagementPage from '@/components/admin/EmployeeManagementPage.vue';
+---
+
+<DashboardLayout title="Manajemen Karyawan - POS Application">
+  <EmployeeManagementPage client:only="vue" />
+</DashboardLayout>

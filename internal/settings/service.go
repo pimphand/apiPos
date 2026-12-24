@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -356,6 +357,33 @@ func (s *Service) UpdateStoreInfo(ctx context.Context, address, phone string) (*
 	store.Phone = strings.TrimSpace(phone)
 	if err := s.repos.Store.Update(ctx, store); err != nil {
 		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to save store info", err)
+	}
+	return store, nil
+}
+
+func (s *Service) UpdateStoreTimeZone(ctx context.Context, timeZone string) (*gormdb.Store, error) {
+	claims, ok := auth.ClaimsFromContext(ctx)
+	if !ok || claims == nil {
+		return nil, apperror.ErrUnauthorized
+	}
+	if claims.RoleName != "admin" && claims.RoleName != "manager" {
+		return nil, apperror.ErrForbidden
+	}
+	timeZone = strings.TrimSpace(timeZone)
+	if _, err := time.LoadLocation(timeZone); err != nil {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid IANA time zone", nil)
+	}
+	storeID, err := s.SettingsStoreID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	store, err := s.repos.Store.GetByID(ctx, storeID)
+	if err != nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to load store info", err)
+	}
+	store.TimeZone = timeZone
+	if err := s.repos.Store.Update(ctx, store); err != nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to save store time zone", err)
 	}
 	return store, nil
 }

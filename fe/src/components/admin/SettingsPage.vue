@@ -76,7 +76,7 @@ function defaults(): StoreSettings {
 }
 
 const form = ref<StoreSettings>(defaults());
-const storeInfo = ref<StoreInfo>({ name: '', address: '', phone: '' });
+const storeInfo = ref<StoreInfo>({ name: '', address: '', phone: '', time_zone: 'Asia/Jakarta' });
 const activeTab = ref('store-info');
 const loading = ref(true);
 const saving = ref(false);
@@ -225,6 +225,7 @@ async function saveStoreInfo() {
       address: storeInfo.value.address,
       phone: storeInfo.value.phone,
     });
+    storeInfo.value = await settingsService.updateStoreTimeZone(storeInfo.value.time_zone);
     ui.addToast('success', t('admin.settings.toastSaved'));
   } catch (err) {
     ui.addToast('error', apiMessage(err));
@@ -316,6 +317,10 @@ watch(isReady, (r) => { if (r) void load(); }, { immediate: true });
               <div class="flex items-center gap-3">
                 <Label class="w-32 shrink-0">{{ t('admin.settings.storePhone') }}</Label>
                 <Input v-model="storeInfo.phone" type="tel" class="flex-1 h-9" :placeholder="t('admin.settings.storePhoneHint')" />
+              </div>
+              <div class="flex items-center gap-3">
+                <Label class="w-32 shrink-0">Zona waktu</Label>
+                <Input v-model="storeInfo.time_zone" class="flex-1 h-9" placeholder="Asia/Jakarta" />
               </div>
               <div class="flex justify-end">
                 <Button variant="outline" :disabled="savingInfo" @click="saveStoreInfo">

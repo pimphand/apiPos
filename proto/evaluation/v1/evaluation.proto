@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package evaluation.v1;
+
+option go_package = "apiPos/gen/evaluation/v1;evaluationv1";
+
+import "google/api/annotations.proto";
+
+service EvaluationService {
+  rpc CreatePerformanceReview(CreatePerformanceReviewRequest) returns (PerformanceReviewResponse) { option (google.api.http) = { post: "/api/v1/evaluations" body: "*" }; }
+  rpc ListPerformanceReviews(ListPerformanceReviewsRequest) returns (ListPerformanceReviewsResponse) { option (google.api.http) = { get: "/api/v1/evaluations" }; }
+  rpc AcknowledgePerformanceReview(AcknowledgePerformanceReviewRequest) returns (PerformanceReviewResponse) { option (google.api.http) = { post: "/api/v1/evaluations/{id}/acknowledge" body: "*" }; }
+}
+
+message CreatePerformanceReviewRequest { string employee_id = 1; string period_start = 2; string period_end = 3; string performance_score = 4; string comments = 5; }
+message ListPerformanceReviewsRequest { string employee_id = 1; int32 page = 2; int32 per_page = 3; }
+message AcknowledgePerformanceReviewRequest { string id = 1; }
+message PerformanceReviewResponse { PerformanceReview review = 1; }
+message ListPerformanceReviewsResponse { repeated PerformanceReview reviews = 1; int64 total_count = 2; int32 page = 3; int32 per_page = 4; }
+message PerformanceReview { string id = 1; string employee_id = 2; string reviewer_id = 3; string period_start = 4; string period_end = 5; string attendance_score = 6; string punctuality_score = 7; string performance_score = 8; string comments = 9; string acknowledged_at = 10; string created_at = 11; int32 scheduled_shifts = 12; int32 attended_shifts = 13; int32 late_shifts = 14; }

@@ -891,6 +891,7 @@ export interface StoreInfo {
   name: string;    // read-only
   address: string;
   phone: string;
+  time_zone: string;
 }
 
 // Self order (dine-in via QR table — docs/pos-self-order.md) ---------------

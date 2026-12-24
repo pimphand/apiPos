@@ -22,6 +22,7 @@ const (
 	SettingsService_GetSettings_FullMethodName                = "/settings.v1.SettingsService/GetSettings"
 	SettingsService_UpdateSettings_FullMethodName             = "/settings.v1.SettingsService/UpdateSettings"
 	SettingsService_UpdateStoreInfo_FullMethodName            = "/settings.v1.SettingsService/UpdateStoreInfo"
+	SettingsService_UpdateStoreTimeZone_FullMethodName        = "/settings.v1.SettingsService/UpdateStoreTimeZone"
 	SettingsService_ListPaymentGatewayAccounts_FullMethodName = "/settings.v1.SettingsService/ListPaymentGatewayAccounts"
 	SettingsService_SavePaymentGatewayAccount_FullMethodName  = "/settings.v1.SettingsService/SavePaymentGatewayAccount"
 	SettingsService_ActivatePaymentGateway_FullMethodName     = "/settings.v1.SettingsService/ActivatePaymentGateway"
@@ -43,6 +44,7 @@ type SettingsServiceClient interface {
 	// UpdateStoreInfo saves the store's own contact info (address & phone).
 	// The store name is identity and stays read-only here.
 	UpdateStoreInfo(ctx context.Context, in *UpdateStoreInfoRequest, opts ...grpc.CallOption) (*SettingsResponse, error)
+	UpdateStoreTimeZone(ctx context.Context, in *UpdateStoreTimeZoneRequest, opts ...grpc.CallOption) (*SettingsResponse, error)
 	// ListPaymentGatewayAccounts lists safe configuration state and masked key hints.
 	ListPaymentGatewayAccounts(ctx context.Context, in *GetSettingsRequest, opts ...grpc.CallOption) (*PaymentGatewayAccountsResponse, error)
 	// SavePaymentGatewayAccount encrypts provider credentials at rest.
@@ -83,6 +85,16 @@ func (c *settingsServiceClient) UpdateStoreInfo(ctx context.Context, in *UpdateS
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SettingsResponse)
 	err := c.cc.Invoke(ctx, SettingsService_UpdateStoreInfo_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *settingsServiceClient) UpdateStoreTimeZone(ctx context.Context, in *UpdateStoreTimeZoneRequest, opts ...grpc.CallOption) (*SettingsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SettingsResponse)
+	err := c.cc.Invoke(ctx, SettingsService_UpdateStoreTimeZone_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -135,6 +147,7 @@ type SettingsServiceServer interface {
 	// UpdateStoreInfo saves the store's own contact info (address & phone).
 	// The store name is identity and stays read-only here.
 	UpdateStoreInfo(context.Context, *UpdateStoreInfoRequest) (*SettingsResponse, error)
+	UpdateStoreTimeZone(context.Context, *UpdateStoreTimeZoneRequest) (*SettingsResponse, error)
 	// ListPaymentGatewayAccounts lists safe configuration state and masked key hints.
 	ListPaymentGatewayAccounts(context.Context, *GetSettingsRequest) (*PaymentGatewayAccountsResponse, error)
 	// SavePaymentGatewayAccount encrypts provider credentials at rest.
@@ -159,6 +172,9 @@ func (UnimplementedSettingsServiceServer) UpdateSettings(context.Context, *Updat
 }
 func (UnimplementedSettingsServiceServer) UpdateStoreInfo(context.Context, *UpdateStoreInfoRequest) (*SettingsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateStoreInfo not implemented")
+}
+func (UnimplementedSettingsServiceServer) UpdateStoreTimeZone(context.Context, *UpdateStoreTimeZoneRequest) (*SettingsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateStoreTimeZone not implemented")
 }
 func (UnimplementedSettingsServiceServer) ListPaymentGatewayAccounts(context.Context, *GetSettingsRequest) (*PaymentGatewayAccountsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListPaymentGatewayAccounts not implemented")
@@ -244,6 +260,24 @@ func _SettingsService_UpdateStoreInfo_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SettingsService_UpdateStoreTimeZone_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateStoreTimeZoneRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SettingsServiceServer).UpdateStoreTimeZone(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SettingsService_UpdateStoreTimeZone_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SettingsServiceServer).UpdateStoreTimeZone(ctx, req.(*UpdateStoreTimeZoneRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _SettingsService_ListPaymentGatewayAccounts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetSettingsRequest)
 	if err := dec(in); err != nil {
@@ -316,6 +350,10 @@ var SettingsService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateStoreInfo",
 			Handler:    _SettingsService_UpdateStoreInfo_Handler,
+		},
+		{
+			MethodName: "UpdateStoreTimeZone",
+			Handler:    _SettingsService_UpdateStoreTimeZone_Handler,
 		},
 		{
 			MethodName: "ListPaymentGatewayAccounts",

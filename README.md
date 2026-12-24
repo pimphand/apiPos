@@ -461,6 +461,35 @@ curl http://localhost:18730/api/v1/users \
   -H "Authorization: Bearer YOUR_TOKEN"
 ```
 
+### Manajemen Karyawan
+
+Jalankan migrasi terbaru sebelum memakai modul ini:
+
+```bash
+make migrate-up
+```
+
+Modul menyediakan profil dan dokumen privat karyawan, jadwal/hari libur serta
+persetujuan izin dan tukar shift, absensi PIN, koreksi absensi, draft dan
+persetujuan payroll, slip gaji, dan evaluasi kinerja. UI admin tersedia di
+`/admin/employees`; kiosk check-in/out berbasis PIN tersedia di `/attendance`
+dan menerima `?store_id=<uuid>` untuk mengisi ID toko.
+
+PIN dapat dikelola pada tab Absensi. Dokumen menerima PDF, JPEG, atau PNG
+sampai 10 MB dan memerlukan konfigurasi R2 yang sudah dipakai aplikasi.
+Payroll menyimpan nominal gaji, tunjangan, lembur, dan potongan sebagai item
+desimal yang dimasukkan/diperiksa operator; perhitungan pajak, BPJS, dan aturan
+lembur menurut regulasi belum otomatis.
+
+Untuk API, lihat bagian EmployeeService, ScheduleService, AttendanceService,
+PayrollService, dan EvaluationService pada Swagger UI. Contoh check-in:
+
+```bash
+curl -X POST http://localhost:18730/api/v1/attendance/check-in \
+  -H 'Content-Type: application/json' \
+  -d '{"store_id":"<store-uuid>","employee_no":"EMP-001","pin":"1234"}'
+```
+
 ## Upgrade keamanan
 
 - Terapkan semua migrasi sampai versi terbaru sebelum memulai backend. Migrasi

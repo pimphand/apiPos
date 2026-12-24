@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package schedule.v1;
+
+option go_package = "apiPos/gen/schedule/v1;schedulev1";
+
+import "google/api/annotations.proto";
+
+service ScheduleService {
+  rpc CreateSchedule(CreateScheduleRequest) returns (ScheduleResponse) { option (google.api.http) = { post: "/api/v1/schedules" body: "*" }; }
+  rpc UpdateSchedule(UpdateScheduleRequest) returns (ScheduleResponse) { option (google.api.http) = { put: "/api/v1/schedules/{id}" body: "*" }; }
+  rpc ListSchedules(ListSchedulesRequest) returns (ListSchedulesResponse) { option (google.api.http) = { get: "/api/v1/schedules" }; }
+  rpc RequestTimeOff(RequestTimeOffRequest) returns (TimeOffResponse) { option (google.api.http) = { post: "/api/v1/schedules/time-off" body: "*" }; }
+  rpc ListTimeOff(ListTimeOffRequest) returns (ListTimeOffResponse) { option (google.api.http) = { get: "/api/v1/schedules/time-off" }; }
+  rpc ReviewTimeOff(ReviewTimeOffRequest) returns (TimeOffResponse) { option (google.api.http) = { post: "/api/v1/schedules/time-off/{id}/review" body: "*" }; }
+  rpc RequestShiftSwap(RequestShiftSwapRequest) returns (ShiftSwapResponse) { option (google.api.http) = { post: "/api/v1/schedules/swaps" body: "*" }; }
+  rpc ListShiftSwaps(ListShiftSwapsRequest) returns (ListShiftSwapsResponse) { option (google.api.http) = { get: "/api/v1/schedules/swaps" }; }
+  rpc ReviewShiftSwap(ReviewShiftSwapRequest) returns (ShiftSwapResponse) { option (google.api.http) = { post: "/api/v1/schedules/swaps/{id}/review" body: "*" }; }
+}
+
+message CreateScheduleRequest { string employee_id = 1; string kind = 2; string title = 3; string starts_at = 4; string ends_at = 5; int32 break_minutes = 6; string status = 7; }
+message UpdateScheduleRequest { string id = 1; string employee_id = 2; string kind = 3; string title = 4; string starts_at = 5; string ends_at = 6; int32 break_minutes = 7; string status = 8; }
+message ListSchedulesRequest { string employee_id = 1; string start_date = 2; string end_date = 3; string status = 4; int32 page = 5; int32 per_page = 6; }
+message RequestTimeOffRequest { string employee_id = 1; string starts_at = 2; string ends_at = 3; string reason = 4; }
+message ListTimeOffRequest { string employee_id = 1; string status = 2; int32 page = 3; int32 per_page = 4; }
+message ReviewTimeOffRequest { string id = 1; string decision = 2; string note = 3; }
+message RequestShiftSwapRequest { string schedule_id = 1; string target_schedule_id = 2; }
+message ListShiftSwapsRequest { string status = 1; int32 page = 2; int32 per_page = 3; }
+message ReviewShiftSwapRequest { string id = 1; string decision = 2; string note = 3; }
+message ScheduleResponse { EmployeeSchedule schedule = 1; }
+message ListSchedulesResponse { repeated EmployeeSchedule schedules = 1; int64 total_count = 2; int32 page = 3; int32 per_page = 4; }
+message TimeOffResponse { TimeOffRequest request = 1; }
+message ListTimeOffResponse { repeated TimeOffRequest requests = 1; int64 total_count = 2; int32 page = 3; int32 per_page = 4; }
+message ShiftSwapResponse { ShiftSwapRequest request = 1; }
+message ListShiftSwapsResponse { repeated ShiftSwapRequest requests = 1; int64 total_count = 2; int32 page = 3; int32 per_page = 4; }
+message EmployeeSchedule { string id = 1; string employee_id = 2; string kind = 3; string title = 4; string starts_at = 5; string ends_at = 6; int32 break_minutes = 7; string status = 8; }
+message TimeOffRequest { string id = 1; string employee_id = 2; string starts_at = 3; string ends_at = 4; string reason = 5; string status = 6; string review_note = 7; string reviewed_by = 8; }
+message ShiftSwapRequest { string id = 1; string schedule_id = 2; string target_schedule_id = 3; string requested_by = 4; string status = 5; string review_note = 6; string reviewed_by = 7; }

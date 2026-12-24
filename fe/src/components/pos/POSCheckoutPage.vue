@@ -260,7 +260,7 @@ const enabledPaymentMethods = computed(() => {
     .map((method) => method.code);
 });
 /** Store identity (name/address/phone) from GET /settings — printed on the nota. */
-const storeInfo = ref<StoreInfo>({ name: '', address: '', phone: '' });
+const storeInfo = ref<StoreInfo>({ name: '', address: '', phone: '', time_zone: 'Asia/Jakarta' });
 /** Default tax % for fresh carts — from store settings, fallback 11. */
 const defaultTaxRate = computed(() => {
   const v = settings.value?.tax_rate;

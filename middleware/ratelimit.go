@@ -45,6 +45,8 @@ var selfOrderRateLimits = []rateLimitRule{
 var authRateLimits = []rateLimitRule{
 	{method: "/auth.v1.AuthService/Login", limit: 10, window: time.Minute},
 	{method: "/auth.v1.AuthService/Register", limit: 5, window: 10 * time.Minute},
+	{method: "/attendance.v1.AttendanceService/CheckInWithPIN", limit: 60, window: time.Minute},
+	{method: "/attendance.v1.AttendanceService/CheckOutWithPIN", limit: 60, window: time.Minute},
 }
 
 // windowEntry is one observed call inside a sliding window.

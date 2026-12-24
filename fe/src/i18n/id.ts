@@ -24,6 +24,7 @@ export default {
     reports: 'Laporan',
     accounting: 'Akuntansi',
     users: 'Pengguna',
+    employees: 'Karyawan',
     roles: 'Peran',
     permissions: 'Izin Akses',
     stores: 'Toko',

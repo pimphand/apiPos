@@ -107,6 +107,8 @@ func isPublicEndpoint(method string) bool {
 		"/selforder.v1.SelfOrderService/InitiateGatewayCheckout",
 		"/selforder.v1.SelfOrderService/GetGatewayCheckoutStatus",
 		"/selforder.v1.SelfOrderService/GetPublicOrderReceipt",
+		"/attendance.v1.AttendanceService/CheckInWithPIN",
+		"/attendance.v1.AttendanceService/CheckOutWithPIN",
 	}
 
 	for _, endpoint := range publicEndpoints {

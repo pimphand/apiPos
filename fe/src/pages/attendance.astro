@@ -1,0 +1,8 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import AttendanceKioskPage from '@/components/attendance/AttendanceKioskPage.vue';
+---
+
+<BaseLayout title="Absensi Karyawan - POS Application">
+  <AttendanceKioskPage client:only="vue" />
+</BaseLayout>

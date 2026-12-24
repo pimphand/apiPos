@@ -75,6 +75,7 @@ function normalizeStoreInfo(raw: Record<string, unknown>): StoreInfo {
     name: str(raw.name),
     address: str(raw.address ?? raw.Address),
     phone: str(raw.phone ?? raw.Phone),
+    time_zone: str(raw.time_zone ?? raw.timeZone) || 'Asia/Jakarta',
   };
 }
 
@@ -113,6 +114,12 @@ export const settingsService = {
     const body = (response.data ?? {}) as Record<string, unknown>;
     const infoRaw = (body.store_info ?? body) as Record<string, unknown>;
     return normalizeStoreInfo(infoRaw ?? {});
+  },
+
+  async updateStoreTimeZone(time_zone: string): Promise<StoreInfo> {
+    const response = await http.put<Record<string, unknown>>('/v1/settings/store-time-zone', { time_zone });
+    const body = (response.data ?? {}) as Record<string, unknown>;
+    return normalizeStoreInfo((body.store_info ?? body) as Record<string, unknown>);
   },
 
   async listPaymentGateways(): Promise<PaymentGatewayAccountStatus[]> {

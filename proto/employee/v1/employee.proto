@@ -1,0 +1,31 @@
+syntax = "proto3";
+
+package employee.v1;
+
+option go_package = "apiPos/gen/employee/v1;employeev1";
+
+import "google/api/annotations.proto";
+
+service EmployeeService {
+  rpc CreateEmployee(CreateEmployeeRequest) returns (EmployeeResponse) { option (google.api.http) = { post: "/api/v1/employees" body: "*" }; }
+  rpc GetEmployee(GetEmployeeRequest) returns (EmployeeResponse) { option (google.api.http) = { get: "/api/v1/employees/{id}" }; }
+  rpc ListEmployees(ListEmployeesRequest) returns (ListEmployeesResponse) { option (google.api.http) = { get: "/api/v1/employees" }; }
+  rpc UpdateEmployee(UpdateEmployeeRequest) returns (EmployeeResponse) { option (google.api.http) = { put: "/api/v1/employees/{id}" body: "*" }; }
+  rpc DeactivateEmployee(DeactivateEmployeeRequest) returns (EmployeeResponse) { option (google.api.http) = { patch: "/api/v1/employees/{id}/status" body: "*" }; }
+  rpc ListEmployeeDocuments(ListEmployeeDocumentsRequest) returns (ListEmployeeDocumentsResponse) { option (google.api.http) = { get: "/api/v1/employees/{employee_id}/documents" }; }
+  rpc DeleteEmployeeDocument(DeleteEmployeeDocumentRequest) returns (DeleteEmployeeDocumentResponse) { option (google.api.http) = { delete: "/api/v1/employees/{employee_id}/documents/{id}" }; }
+}
+
+message CreateEmployeeRequest { string store_id = 1; string user_id = 2; string employee_no = 3; string full_name = 4; string position_title = 5; string phone = 6; string email = 7; string started_at = 8; }
+message GetEmployeeRequest { string id = 1; }
+message ListEmployeesRequest { string status = 1; string search = 2; int32 page = 3; int32 per_page = 4; }
+message UpdateEmployeeRequest { string id = 1; string user_id = 2; string employee_no = 3; string full_name = 4; string position_title = 5; string phone = 6; string email = 7; string started_at = 8; }
+message DeactivateEmployeeRequest { string id = 1; string status = 2; string ended_at = 3; }
+message ListEmployeeDocumentsRequest { string employee_id = 1; int32 page = 2; int32 per_page = 3; }
+message DeleteEmployeeDocumentRequest { string employee_id = 1; string id = 2; }
+message DeleteEmployeeDocumentResponse { bool success = 1; }
+message EmployeeResponse { Employee employee = 1; }
+message ListEmployeesResponse { repeated Employee employees = 1; int64 total_count = 2; int32 page = 3; int32 per_page = 4; }
+message ListEmployeeDocumentsResponse { repeated EmployeeDocument documents = 1; int64 total_count = 2; int32 page = 3; int32 per_page = 4; }
+message Employee { string id = 1; string store_id = 2; string user_id = 3; string employee_no = 4; string full_name = 5; string position_title = 6; string status = 7; string phone = 8; string email = 9; string started_at = 10; string ended_at = 11; string created_at = 12; }
+message EmployeeDocument { string id = 1; string employee_id = 2; string document_type = 3; string file_name = 4; string content_type = 5; int64 size_bytes = 6; string expires_at = 7; string download_url = 8; string created_at = 9; }

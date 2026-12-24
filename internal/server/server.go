@@ -22,13 +22,17 @@ import (
 
 	accountingv1 "apiPos/gen/accounting/v1"
 	activitylogv1 "apiPos/gen/activitylog/v1"
+	attendancev1 "apiPos/gen/attendance/v1"
 	authv1 "apiPos/gen/auth/v1"
 	cashierpb "apiPos/gen/cashier/v1"
 	categoryv1 "apiPos/gen/category/v1"
 	customerv1 "apiPos/gen/customer/v1"
+	employeev1 "apiPos/gen/employee/v1"
+	evaluationv1 "apiPos/gen/evaluation/v1"
 	inventoryv1 "apiPos/gen/inventory/v1"
 	kdsv1 "apiPos/gen/kds/v1"
 	paymentv1 "apiPos/gen/payment/v1"
+	payrollv1 "apiPos/gen/payroll/v1"
 	permissionv1 "apiPos/gen/permission/v1"
 	productv1 "apiPos/gen/product/v1"
 	productskuv1 "apiPos/gen/productsku/v1"
@@ -36,6 +40,7 @@ import (
 	reportv1 "apiPos/gen/report/v1"
 	rolev1 "apiPos/gen/role/v1"
 	salev1 "apiPos/gen/sale/v1"
+	schedulev1 "apiPos/gen/schedule/v1"
 	selforderv1 "apiPos/gen/selforder/v1"
 	settingsv1 "apiPos/gen/settings/v1"
 	storev1 "apiPos/gen/store/v1"
@@ -69,6 +74,7 @@ import (
 	"apiPos/internal/sale"
 	"apiPos/internal/selforder"
 	"apiPos/internal/settings"
+	"apiPos/internal/staff"
 	"apiPos/internal/store"
 	"apiPos/internal/table"
 	"apiPos/internal/user"
@@ -106,6 +112,8 @@ type Server struct {
 	tableService          *table.Service
 	purchasingService     *purchasing.Service
 	purchasingPhotoStore  *objectstore.R2
+	staffService          *staff.Service
+	staffDocumentStore    *objectstore.R2
 	realtimeHub           *realtime.Hub
 }
 
@@ -136,9 +144,12 @@ func New(cfg *config.Config, db *gormdb.DB) *Server {
 	selfOrderService := selforder.NewService(repos)
 	tableService := table.NewService(repos)
 	purchasingService := purchasing.NewService(repos.DB(), accountingPosting)
+	staffService := staff.NewService(repos)
 	var purchasingPhotoStore *objectstore.R2
+	var staffDocumentStore *objectstore.R2
 	if cfg.R2.Enabled() {
 		purchasingPhotoStore = objectstore.NewR2(cfg.R2.Endpoint, cfg.R2.Bucket, cfg.R2.AccessKeyID, cfg.R2.SecretAccessKey, cfg.R2.PublicURL)
+		staffDocumentStore = objectstore.NewR2(cfg.R2.Endpoint, cfg.R2.Bucket, cfg.R2.AccessKeyID, cfg.R2.SecretAccessKey, cfg.R2.PublicURL)
 	}
 
 	return &Server{
@@ -170,6 +181,8 @@ func New(cfg *config.Config, db *gormdb.DB) *Server {
 		tableService:          tableService,
 		purchasingService:     purchasingService,
 		purchasingPhotoStore:  purchasingPhotoStore,
+		staffService:          staffService,
+		staffDocumentStore:    staffDocumentStore,
 		realtimeHub:           realtime.Default(),
 	}
 }
@@ -289,6 +302,21 @@ func (s *Server) startHTTP() error {
 	if err := userv1.RegisterUserServiceHandlerFromEndpoint(ctx, mux, fmt.Sprintf("localhost:%d", s.config.GRPC.Port), opts); err != nil {
 		return fmt.Errorf("failed to register user gateway: %w", err)
 	}
+	if err := employeev1.RegisterEmployeeServiceHandlerFromEndpoint(ctx, mux, fmt.Sprintf("localhost:%d", s.config.GRPC.Port), opts); err != nil {
+		return fmt.Errorf("failed to register employee gateway: %w", err)
+	}
+	if err := schedulev1.RegisterScheduleServiceHandlerFromEndpoint(ctx, mux, fmt.Sprintf("localhost:%d", s.config.GRPC.Port), opts); err != nil {
+		return fmt.Errorf("failed to register schedule gateway: %w", err)
+	}
+	if err := attendancev1.RegisterAttendanceServiceHandlerFromEndpoint(ctx, mux, fmt.Sprintf("localhost:%d", s.config.GRPC.Port), opts); err != nil {
+		return fmt.Errorf("failed to register attendance gateway: %w", err)
+	}
+	if err := payrollv1.RegisterPayrollServiceHandlerFromEndpoint(ctx, mux, fmt.Sprintf("localhost:%d", s.config.GRPC.Port), opts); err != nil {
+		return fmt.Errorf("failed to register payroll gateway: %w", err)
+	}
+	if err := evaluationv1.RegisterEvaluationServiceHandlerFromEndpoint(ctx, mux, fmt.Sprintf("localhost:%d", s.config.GRPC.Port), opts); err != nil {
+		return fmt.Errorf("failed to register evaluation gateway: %w", err)
+	}
 
 	// Register CategoryService
 	if err := categoryv1.RegisterCategoryServiceHandlerFromEndpoint(ctx, mux, fmt.Sprintf("localhost:%d", s.config.GRPC.Port), opts); err != nil {
@@ -393,6 +421,11 @@ func (s *Server) startHTTP() error {
 	httpMux.Handle("GET /ws", realtimeGateway)
 	httpMux.HandleFunc("POST /api/v1/realtime/ticket", realtimeGateway.IssueTicket)
 	httpMux.Handle("/api/v1/products/import", enableCORS(http.HandlerFunc(importHandler.ServeHTTP)))
+	if s.staffDocumentStore != nil {
+		documents := handler.NewEmployeeDocumentHandler(s.staffService, s.authService, s.activityLogService, s.repositories, s.staffDocumentStore)
+		httpMux.Handle("POST /api/v1/employees/{employeeID}/documents/upload", enableCORS(documents))
+		httpMux.Handle("GET /api/v1/employees/{employeeID}/documents/{documentID}/download", enableCORS(documents))
+	}
 	httpMux.Handle("/api/v1/purchasing-attachments", enableCORS(http.HandlerFunc(attachmentHandler.ServeHTTP)))
 	httpMux.Handle("/api/v1/products/import-sample", enableCORS(http.HandlerFunc(importHandler.ServeSampleCSV)))
 	httpMux.Handle("/api/v1/ingredients/import", enableCORS(http.HandlerFunc(importHandler.ServeIngredientsHTTP)))
@@ -459,6 +492,11 @@ func (s *Server) registerServices() {
 	healthServer.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
 	healthServer.SetServingStatus("auth.v1.AuthService", healthpb.HealthCheckResponse_SERVING)
 	healthServer.SetServingStatus("user.v1.UserService", healthpb.HealthCheckResponse_SERVING)
+	healthServer.SetServingStatus("employee.v1.EmployeeService", healthpb.HealthCheckResponse_SERVING)
+	healthServer.SetServingStatus("schedule.v1.ScheduleService", healthpb.HealthCheckResponse_SERVING)
+	healthServer.SetServingStatus("attendance.v1.AttendanceService", healthpb.HealthCheckResponse_SERVING)
+	healthServer.SetServingStatus("payroll.v1.PayrollService", healthpb.HealthCheckResponse_SERVING)
+	healthServer.SetServingStatus("evaluation.v1.EvaluationService", healthpb.HealthCheckResponse_SERVING)
 	healthServer.SetServingStatus("category.v1.CategoryService", healthpb.HealthCheckResponse_SERVING)
 	healthServer.SetServingStatus("product.v1.ProductService", healthpb.HealthCheckResponse_SERVING)
 	healthServer.SetServingStatus("productsku.v1.ProductServiceSKUService", healthpb.HealthCheckResponse_SERVING)
@@ -486,6 +524,12 @@ func (s *Server) registerServices() {
 
 	userHandler := handler.NewUserHandler(s.userService, logs)
 	userv1.RegisterUserServiceServer(s.grpcServer, userHandler)
+	staffHandler := handler.NewStaffHandler(s.staffService, logs, s.staffDocumentStore)
+	employeev1.RegisterEmployeeServiceServer(s.grpcServer, staffHandler)
+	schedulev1.RegisterScheduleServiceServer(s.grpcServer, staffHandler)
+	attendancev1.RegisterAttendanceServiceServer(s.grpcServer, staffHandler)
+	payrollv1.RegisterPayrollServiceServer(s.grpcServer, staffHandler)
+	evaluationv1.RegisterEvaluationServiceServer(s.grpcServer, staffHandler)
 
 	categoryHandler := handler.NewCategoryHandler(s.categoryService, logs)
 	categoryv1.RegisterCategoryServiceServer(s.grpcServer, categoryHandler)
@@ -716,6 +760,37 @@ func endpointPermissions() map[string]string {
 		"/report.v1.ReportService/GetPaymentMethodSummary": "reports.read",
 		"/report.v1.ReportService/GetInventorySummary":     "reports.read",
 		"/report.v1.ReportService/GetLowStockProducts":     "reports.read",
+
+		// ── Employee management ───────────────────────────────────
+		"/employee.v1.EmployeeService/CreateEmployee":                   "employees.create",
+		"/employee.v1.EmployeeService/GetEmployee":                      "employees.read",
+		"/employee.v1.EmployeeService/ListEmployees":                    "employees.read",
+		"/employee.v1.EmployeeService/UpdateEmployee":                   "employees.update",
+		"/employee.v1.EmployeeService/DeactivateEmployee":               "employees.update",
+		"/employee.v1.EmployeeService/ListEmployeeDocuments":            "employees.read",
+		"/employee.v1.EmployeeService/DeleteEmployeeDocument":           "employees.delete",
+		"/schedule.v1.ScheduleService/CreateSchedule":                   "schedules.create",
+		"/schedule.v1.ScheduleService/UpdateSchedule":                   "schedules.update",
+		"/schedule.v1.ScheduleService/ListSchedules":                    "schedules.read",
+		"/schedule.v1.ScheduleService/RequestTimeOff":                   "schedules.request",
+		"/schedule.v1.ScheduleService/ListTimeOff":                      "schedules.read",
+		"/schedule.v1.ScheduleService/ReviewTimeOff":                    "schedules.approve",
+		"/schedule.v1.ScheduleService/RequestShiftSwap":                 "schedules.request",
+		"/schedule.v1.ScheduleService/ListShiftSwaps":                   "schedules.read",
+		"/schedule.v1.ScheduleService/ReviewShiftSwap":                  "schedules.approve",
+		"/attendance.v1.AttendanceService/SetAttendancePIN":             "attendance.manage",
+		"/attendance.v1.AttendanceService/ListAttendance":               "attendance.read",
+		"/attendance.v1.AttendanceService/CorrectAttendance":            "attendance.correct",
+		"/payroll.v1.PayrollService/SetCompensation":                    "payroll.manage",
+		"/payroll.v1.PayrollService/ListCompensation":                   "payroll.read",
+		"/payroll.v1.PayrollService/CreatePayrollRun":                   "payroll.manage",
+		"/payroll.v1.PayrollService/ListPayrollRuns":                    "payroll.read",
+		"/payroll.v1.PayrollService/ApprovePayrollRun":                  "payroll.approve",
+		"/payroll.v1.PayrollService/MarkPayrollPaid":                    "payroll.pay",
+		"/payroll.v1.PayrollService/GetPayslip":                         "payroll.read",
+		"/evaluation.v1.EvaluationService/CreatePerformanceReview":      "evaluations.create",
+		"/evaluation.v1.EvaluationService/ListPerformanceReviews":       "evaluations.read",
+		"/evaluation.v1.EvaluationService/AcknowledgePerformanceReview": "evaluations.acknowledge",
 
 		// ── Accounting ────────────────────────────────────────────
 		"/accounting.v1.AccountingService/ListAccounts":        "accounting.read",

@@ -1,0 +1,13 @@
+DROP TABLE IF EXISTS employee_performance_reviews;
+DROP TABLE IF EXISTS employee_payroll_items;
+DROP TABLE IF EXISTS employee_payroll_runs;
+DROP TABLE IF EXISTS employee_compensation;
+DROP TABLE IF EXISTS employee_attendance_corrections;
+DROP TABLE IF EXISTS employee_attendance_sessions;
+DROP TABLE IF EXISTS employee_attendance_credentials;
+DROP TABLE IF EXISTS employee_shift_swaps;
+DROP TABLE IF EXISTS employee_time_off_requests;
+DROP TABLE IF EXISTS employee_schedules;
+DROP TABLE IF EXISTS employee_documents;
+DROP TABLE IF EXISTS employees;
+ALTER TABLE stores DROP COLUMN IF EXISTS time_zone;

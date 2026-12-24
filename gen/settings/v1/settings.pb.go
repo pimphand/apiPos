@@ -562,6 +562,7 @@ type StoreInfo struct {
 	Name          string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Address       string `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`
 	Phone         string `protobuf:"bytes,3,opt,name=phone,proto3" json:"phone,omitempty"`
+	TimeZone      string `protobuf:"bytes,4,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -613,6 +614,13 @@ func (x *StoreInfo) GetAddress() string {
 func (x *StoreInfo) GetPhone() string {
 	if x != nil {
 		return x.Phone
+	}
+	return ""
+}
+
+func (x *StoreInfo) GetTimeZone() string {
+	if x != nil {
+		return x.TimeZone
 	}
 	return ""
 }
@@ -669,6 +677,50 @@ func (x *UpdateStoreInfoRequest) GetPhone() string {
 	return ""
 }
 
+type UpdateStoreTimeZoneRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TimeZone      string                 `protobuf:"bytes,1,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateStoreTimeZoneRequest) Reset() {
+	*x = UpdateStoreTimeZoneRequest{}
+	mi := &file_settings_v1_settings_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateStoreTimeZoneRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateStoreTimeZoneRequest) ProtoMessage() {}
+
+func (x *UpdateStoreTimeZoneRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_settings_v1_settings_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateStoreTimeZoneRequest.ProtoReflect.Descriptor instead.
+func (*UpdateStoreTimeZoneRequest) Descriptor() ([]byte, []int) {
+	return file_settings_v1_settings_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *UpdateStoreTimeZoneRequest) GetTimeZone() string {
+	if x != nil {
+		return x.TimeZone
+	}
+	return ""
+}
+
 type SavePaymentGatewayAccountRequest struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	Provider           string                 `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
@@ -683,7 +735,7 @@ type SavePaymentGatewayAccountRequest struct {
 
 func (x *SavePaymentGatewayAccountRequest) Reset() {
 	*x = SavePaymentGatewayAccountRequest{}
-	mi := &file_settings_v1_settings_proto_msgTypes[6]
+	mi := &file_settings_v1_settings_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -695,7 +747,7 @@ func (x *SavePaymentGatewayAccountRequest) String() string {
 func (*SavePaymentGatewayAccountRequest) ProtoMessage() {}
 
 func (x *SavePaymentGatewayAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_settings_v1_settings_proto_msgTypes[6]
+	mi := &file_settings_v1_settings_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -708,7 +760,7 @@ func (x *SavePaymentGatewayAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SavePaymentGatewayAccountRequest.ProtoReflect.Descriptor instead.
 func (*SavePaymentGatewayAccountRequest) Descriptor() ([]byte, []int) {
-	return file_settings_v1_settings_proto_rawDescGZIP(), []int{6}
+	return file_settings_v1_settings_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *SavePaymentGatewayAccountRequest) GetProvider() string {
@@ -763,7 +815,7 @@ type ActivatePaymentGatewayRequest struct {
 
 func (x *ActivatePaymentGatewayRequest) Reset() {
 	*x = ActivatePaymentGatewayRequest{}
-	mi := &file_settings_v1_settings_proto_msgTypes[7]
+	mi := &file_settings_v1_settings_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -775,7 +827,7 @@ func (x *ActivatePaymentGatewayRequest) String() string {
 func (*ActivatePaymentGatewayRequest) ProtoMessage() {}
 
 func (x *ActivatePaymentGatewayRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_settings_v1_settings_proto_msgTypes[7]
+	mi := &file_settings_v1_settings_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -788,7 +840,7 @@ func (x *ActivatePaymentGatewayRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivatePaymentGatewayRequest.ProtoReflect.Descriptor instead.
 func (*ActivatePaymentGatewayRequest) Descriptor() ([]byte, []int) {
-	return file_settings_v1_settings_proto_rawDescGZIP(), []int{7}
+	return file_settings_v1_settings_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ActivatePaymentGatewayRequest) GetProvider() string {
@@ -814,7 +866,7 @@ type PaymentGatewayAccountsResponse struct {
 
 func (x *PaymentGatewayAccountsResponse) Reset() {
 	*x = PaymentGatewayAccountsResponse{}
-	mi := &file_settings_v1_settings_proto_msgTypes[8]
+	mi := &file_settings_v1_settings_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -826,7 +878,7 @@ func (x *PaymentGatewayAccountsResponse) String() string {
 func (*PaymentGatewayAccountsResponse) ProtoMessage() {}
 
 func (x *PaymentGatewayAccountsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_settings_v1_settings_proto_msgTypes[8]
+	mi := &file_settings_v1_settings_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -839,7 +891,7 @@ func (x *PaymentGatewayAccountsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PaymentGatewayAccountsResponse.ProtoReflect.Descriptor instead.
 func (*PaymentGatewayAccountsResponse) Descriptor() ([]byte, []int) {
-	return file_settings_v1_settings_proto_rawDescGZIP(), []int{8}
+	return file_settings_v1_settings_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *PaymentGatewayAccountsResponse) GetAccounts() []*PaymentGatewayAccountStatus {
@@ -866,7 +918,7 @@ type PaymentGatewayAccountStatus struct {
 
 func (x *PaymentGatewayAccountStatus) Reset() {
 	*x = PaymentGatewayAccountStatus{}
-	mi := &file_settings_v1_settings_proto_msgTypes[9]
+	mi := &file_settings_v1_settings_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -878,7 +930,7 @@ func (x *PaymentGatewayAccountStatus) String() string {
 func (*PaymentGatewayAccountStatus) ProtoMessage() {}
 
 func (x *PaymentGatewayAccountStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_settings_v1_settings_proto_msgTypes[9]
+	mi := &file_settings_v1_settings_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -891,7 +943,7 @@ func (x *PaymentGatewayAccountStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PaymentGatewayAccountStatus.ProtoReflect.Descriptor instead.
 func (*PaymentGatewayAccountStatus) Descriptor() ([]byte, []int) {
-	return file_settings_v1_settings_proto_rawDescGZIP(), []int{9}
+	return file_settings_v1_settings_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *PaymentGatewayAccountStatus) GetProvider() string {
@@ -968,7 +1020,7 @@ type StorePaymentMethodUpdate struct {
 
 func (x *StorePaymentMethodUpdate) Reset() {
 	*x = StorePaymentMethodUpdate{}
-	mi := &file_settings_v1_settings_proto_msgTypes[10]
+	mi := &file_settings_v1_settings_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -980,7 +1032,7 @@ func (x *StorePaymentMethodUpdate) String() string {
 func (*StorePaymentMethodUpdate) ProtoMessage() {}
 
 func (x *StorePaymentMethodUpdate) ProtoReflect() protoreflect.Message {
-	mi := &file_settings_v1_settings_proto_msgTypes[10]
+	mi := &file_settings_v1_settings_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -993,7 +1045,7 @@ func (x *StorePaymentMethodUpdate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StorePaymentMethodUpdate.ProtoReflect.Descriptor instead.
 func (*StorePaymentMethodUpdate) Descriptor() ([]byte, []int) {
-	return file_settings_v1_settings_proto_rawDescGZIP(), []int{10}
+	return file_settings_v1_settings_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *StorePaymentMethodUpdate) GetCode() string {
@@ -1030,7 +1082,7 @@ type StorePaymentMethodStatus struct {
 
 func (x *StorePaymentMethodStatus) Reset() {
 	*x = StorePaymentMethodStatus{}
-	mi := &file_settings_v1_settings_proto_msgTypes[11]
+	mi := &file_settings_v1_settings_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1042,7 +1094,7 @@ func (x *StorePaymentMethodStatus) String() string {
 func (*StorePaymentMethodStatus) ProtoMessage() {}
 
 func (x *StorePaymentMethodStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_settings_v1_settings_proto_msgTypes[11]
+	mi := &file_settings_v1_settings_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1055,7 +1107,7 @@ func (x *StorePaymentMethodStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StorePaymentMethodStatus.ProtoReflect.Descriptor instead.
 func (*StorePaymentMethodStatus) Descriptor() ([]byte, []int) {
-	return file_settings_v1_settings_proto_rawDescGZIP(), []int{11}
+	return file_settings_v1_settings_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *StorePaymentMethodStatus) GetCode() string {
@@ -1153,14 +1205,17 @@ const file_settings_v1_settings_proto_rawDesc = "" +
 	"\x10SettingsResponse\x126\n" +
 	"\bsettings\x18\x01 \x01(\v2\x1a.settings.v1.StoreSettingsR\bsettings\x125\n" +
 	"\n" +
-	"store_info\x18\x02 \x01(\v2\x16.settings.v1.StoreInfoR\tstoreInfo\"O\n" +
+	"store_info\x18\x02 \x01(\v2\x16.settings.v1.StoreInfoR\tstoreInfo\"l\n" +
 	"\tStoreInfo\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x14\n" +
-	"\x05phone\x18\x03 \x01(\tR\x05phone\"H\n" +
+	"\x05phone\x18\x03 \x01(\tR\x05phone\x12\x1b\n" +
+	"\ttime_zone\x18\x04 \x01(\tR\btimeZone\"H\n" +
 	"\x16UpdateStoreInfoRequest\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x14\n" +
-	"\x05phone\x18\x02 \x01(\tR\x05phone\"\xf1\x01\n" +
+	"\x05phone\x18\x02 \x01(\tR\x05phone\"9\n" +
+	"\x1aUpdateStoreTimeZoneRequest\x12\x1b\n" +
+	"\ttime_zone\x18\x01 \x01(\tR\btimeZone\"\xf1\x01\n" +
 	" SavePaymentGatewayAccountRequest\x12\x1a\n" +
 	"\bprovider\x18\x01 \x01(\tR\bprovider\x12 \n" +
 	"\venvironment\x18\x02 \x01(\tR\venvironment\x12\x1d\n" +
@@ -1199,11 +1254,12 @@ const file_settings_v1_settings_proto_rawDesc = "" +
 	"\tavailable\x18\x03 \x01(\bR\tavailable\x12)\n" +
 	"\x10requires_gateway\x18\x04 \x01(\bR\x0frequiresGateway\x12\x1d\n" +
 	"\n" +
-	"account_id\x18\x05 \x01(\tR\taccountId2\x88\a\n" +
+	"account_id\x18\x05 \x01(\tR\taccountId2\x95\b\n" +
 	"\x0fSettingsService\x12g\n" +
 	"\vGetSettings\x12\x1f.settings.v1.GetSettingsRequest\x1a\x1d.settings.v1.SettingsResponse\"\x18\x82\xd3\xe4\x93\x02\x12\x12\x10/api/v1/settings\x12p\n" +
 	"\x0eUpdateSettings\x12\".settings.v1.UpdateSettingsRequest\x1a\x1d.settings.v1.SettingsResponse\"\x1b\x82\xd3\xe4\x93\x02\x15:\x01*\x1a\x10/api/v1/settings\x12}\n" +
-	"\x0fUpdateStoreInfo\x12#.settings.v1.UpdateStoreInfoRequest\x1a\x1d.settings.v1.SettingsResponse\"&\x82\xd3\xe4\x93\x02 :\x01*\x1a\x1b/api/v1/settings/store-info\x12\x95\x01\n" +
+	"\x0fUpdateStoreInfo\x12#.settings.v1.UpdateStoreInfoRequest\x1a\x1d.settings.v1.SettingsResponse\"&\x82\xd3\xe4\x93\x02 :\x01*\x1a\x1b/api/v1/settings/store-info\x12\x8a\x01\n" +
+	"\x13UpdateStoreTimeZone\x12'.settings.v1.UpdateStoreTimeZoneRequest\x1a\x1d.settings.v1.SettingsResponse\"+\x82\xd3\xe4\x93\x02%:\x01*\x1a /api/v1/settings/store-time-zone\x12\x95\x01\n" +
 	"\x1aListPaymentGatewayAccounts\x12\x1f.settings.v1.GetSettingsRequest\x1a+.settings.v1.PaymentGatewayAccountsResponse\")\x82\xd3\xe4\x93\x02#\x12!/api/v1/settings/payment-gateways\x12\xbe\x01\n" +
 	"\x19SavePaymentGatewayAccount\x12-.settings.v1.SavePaymentGatewayAccountRequest\x1a+.settings.v1.PaymentGatewayAccountsResponse\"E\x82\xd3\xe4\x93\x02?:\x01*\x1a:/api/v1/settings/payment-gateways/{provider}/{environment}\x12\xc1\x01\n" +
 	"\x16ActivatePaymentGateway\x12*.settings.v1.ActivatePaymentGatewayRequest\x1a+.settings.v1.PaymentGatewayAccountsResponse\"N\x82\xd3\xe4\x93\x02H:\x01*\"C/api/v1/settings/payment-gateways/{provider}/{environment}/activateB#Z!apiPos/gen/settings/v1;settingsv1b\x06proto3"
@@ -1220,7 +1276,7 @@ func file_settings_v1_settings_proto_rawDescGZIP() []byte {
 	return file_settings_v1_settings_proto_rawDescData
 }
 
-var file_settings_v1_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_settings_v1_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_settings_v1_settings_proto_goTypes = []any{
 	(*StoreSettings)(nil),                    // 0: settings.v1.StoreSettings
 	(*GetSettingsRequest)(nil),               // 1: settings.v1.GetSettingsRequest
@@ -1228,33 +1284,36 @@ var file_settings_v1_settings_proto_goTypes = []any{
 	(*SettingsResponse)(nil),                 // 3: settings.v1.SettingsResponse
 	(*StoreInfo)(nil),                        // 4: settings.v1.StoreInfo
 	(*UpdateStoreInfoRequest)(nil),           // 5: settings.v1.UpdateStoreInfoRequest
-	(*SavePaymentGatewayAccountRequest)(nil), // 6: settings.v1.SavePaymentGatewayAccountRequest
-	(*ActivatePaymentGatewayRequest)(nil),    // 7: settings.v1.ActivatePaymentGatewayRequest
-	(*PaymentGatewayAccountsResponse)(nil),   // 8: settings.v1.PaymentGatewayAccountsResponse
-	(*PaymentGatewayAccountStatus)(nil),      // 9: settings.v1.PaymentGatewayAccountStatus
-	(*StorePaymentMethodUpdate)(nil),         // 10: settings.v1.StorePaymentMethodUpdate
-	(*StorePaymentMethodStatus)(nil),         // 11: settings.v1.StorePaymentMethodStatus
+	(*UpdateStoreTimeZoneRequest)(nil),       // 6: settings.v1.UpdateStoreTimeZoneRequest
+	(*SavePaymentGatewayAccountRequest)(nil), // 7: settings.v1.SavePaymentGatewayAccountRequest
+	(*ActivatePaymentGatewayRequest)(nil),    // 8: settings.v1.ActivatePaymentGatewayRequest
+	(*PaymentGatewayAccountsResponse)(nil),   // 9: settings.v1.PaymentGatewayAccountsResponse
+	(*PaymentGatewayAccountStatus)(nil),      // 10: settings.v1.PaymentGatewayAccountStatus
+	(*StorePaymentMethodUpdate)(nil),         // 11: settings.v1.StorePaymentMethodUpdate
+	(*StorePaymentMethodStatus)(nil),         // 12: settings.v1.StorePaymentMethodStatus
 }
 var file_settings_v1_settings_proto_depIdxs = []int32{
-	11, // 0: settings.v1.StoreSettings.payment_methods:type_name -> settings.v1.StorePaymentMethodStatus
-	10, // 1: settings.v1.UpdateSettingsRequest.payment_methods:type_name -> settings.v1.StorePaymentMethodUpdate
+	12, // 0: settings.v1.StoreSettings.payment_methods:type_name -> settings.v1.StorePaymentMethodStatus
+	11, // 1: settings.v1.UpdateSettingsRequest.payment_methods:type_name -> settings.v1.StorePaymentMethodUpdate
 	0,  // 2: settings.v1.SettingsResponse.settings:type_name -> settings.v1.StoreSettings
 	4,  // 3: settings.v1.SettingsResponse.store_info:type_name -> settings.v1.StoreInfo
-	9,  // 4: settings.v1.PaymentGatewayAccountsResponse.accounts:type_name -> settings.v1.PaymentGatewayAccountStatus
+	10, // 4: settings.v1.PaymentGatewayAccountsResponse.accounts:type_name -> settings.v1.PaymentGatewayAccountStatus
 	1,  // 5: settings.v1.SettingsService.GetSettings:input_type -> settings.v1.GetSettingsRequest
 	2,  // 6: settings.v1.SettingsService.UpdateSettings:input_type -> settings.v1.UpdateSettingsRequest
 	5,  // 7: settings.v1.SettingsService.UpdateStoreInfo:input_type -> settings.v1.UpdateStoreInfoRequest
-	1,  // 8: settings.v1.SettingsService.ListPaymentGatewayAccounts:input_type -> settings.v1.GetSettingsRequest
-	6,  // 9: settings.v1.SettingsService.SavePaymentGatewayAccount:input_type -> settings.v1.SavePaymentGatewayAccountRequest
-	7,  // 10: settings.v1.SettingsService.ActivatePaymentGateway:input_type -> settings.v1.ActivatePaymentGatewayRequest
-	3,  // 11: settings.v1.SettingsService.GetSettings:output_type -> settings.v1.SettingsResponse
-	3,  // 12: settings.v1.SettingsService.UpdateSettings:output_type -> settings.v1.SettingsResponse
-	3,  // 13: settings.v1.SettingsService.UpdateStoreInfo:output_type -> settings.v1.SettingsResponse
-	8,  // 14: settings.v1.SettingsService.ListPaymentGatewayAccounts:output_type -> settings.v1.PaymentGatewayAccountsResponse
-	8,  // 15: settings.v1.SettingsService.SavePaymentGatewayAccount:output_type -> settings.v1.PaymentGatewayAccountsResponse
-	8,  // 16: settings.v1.SettingsService.ActivatePaymentGateway:output_type -> settings.v1.PaymentGatewayAccountsResponse
-	11, // [11:17] is the sub-list for method output_type
-	5,  // [5:11] is the sub-list for method input_type
+	6,  // 8: settings.v1.SettingsService.UpdateStoreTimeZone:input_type -> settings.v1.UpdateStoreTimeZoneRequest
+	1,  // 9: settings.v1.SettingsService.ListPaymentGatewayAccounts:input_type -> settings.v1.GetSettingsRequest
+	7,  // 10: settings.v1.SettingsService.SavePaymentGatewayAccount:input_type -> settings.v1.SavePaymentGatewayAccountRequest
+	8,  // 11: settings.v1.SettingsService.ActivatePaymentGateway:input_type -> settings.v1.ActivatePaymentGatewayRequest
+	3,  // 12: settings.v1.SettingsService.GetSettings:output_type -> settings.v1.SettingsResponse
+	3,  // 13: settings.v1.SettingsService.UpdateSettings:output_type -> settings.v1.SettingsResponse
+	3,  // 14: settings.v1.SettingsService.UpdateStoreInfo:output_type -> settings.v1.SettingsResponse
+	3,  // 15: settings.v1.SettingsService.UpdateStoreTimeZone:output_type -> settings.v1.SettingsResponse
+	9,  // 16: settings.v1.SettingsService.ListPaymentGatewayAccounts:output_type -> settings.v1.PaymentGatewayAccountsResponse
+	9,  // 17: settings.v1.SettingsService.SavePaymentGatewayAccount:output_type -> settings.v1.PaymentGatewayAccountsResponse
+	9,  // 18: settings.v1.SettingsService.ActivatePaymentGateway:output_type -> settings.v1.PaymentGatewayAccountsResponse
+	12, // [12:19] is the sub-list for method output_type
+	5,  // [5:12] is the sub-list for method input_type
 	5,  // [5:5] is the sub-list for extension type_name
 	5,  // [5:5] is the sub-list for extension extendee
 	0,  // [0:5] is the sub-list for field type_name
@@ -1271,7 +1330,7 @@ func file_settings_v1_settings_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_settings_v1_settings_proto_rawDesc), len(file_settings_v1_settings_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

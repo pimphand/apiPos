@@ -33,12 +33,16 @@ func NewR2(endpoint, bucket, accessKeyID, secretAccessKey, publicURL string) *R2
 }
 
 func (r *R2) Put(ctx context.Context, key string, data []byte) error {
+	return r.PutWithContentType(ctx, key, data, "image/webp")
+}
+
+func (r *R2) PutWithContentType(ctx context.Context, key string, data []byte, contentType string) error {
 	_, err := r.client.PutObject(ctx, &s3.PutObjectInput{
 		Bucket:        aws.String(r.bucket),
 		Key:           aws.String(key),
 		Body:          bytes.NewReader(data),
 		ContentLength: aws.Int64(int64(len(data))),
-		ContentType:   aws.String("image/webp"),
+		ContentType:   aws.String(contentType),
 		CacheControl:  aws.String("private, no-store"),
 	})
 	if err != nil {
@@ -70,6 +74,21 @@ func (r *R2) URL(ctx context.Context, key string) (string, error) {
 	})
 	if err != nil {
 		return "", fmt.Errorf("create purchasing attachment URL: %w", err)
+	}
+	return request.URL, nil
+}
+
+// PrivateURL always returns a signed URL, even when a public asset URL is configured.
+func (r *R2) PrivateURL(ctx context.Context, key, contentType string) (string, error) {
+	request, err := r.presigner.PresignGetObject(ctx, &s3.GetObjectInput{
+		Bucket:                     aws.String(r.bucket),
+		Key:                        aws.String(key),
+		ResponseCacheControl:       aws.String("private, no-store"),
+		ResponseContentDisposition: aws.String("attachment"),
+		ResponseContentType:        aws.String(contentType),
+	}, func(options *s3.PresignOptions) { options.Expires = signedPhotoURLTTL })
+	if err != nil {
+		return "", fmt.Errorf("create private document URL: %w", err)
 	}
 	return request.URL, nil
 }

@@ -24,6 +24,7 @@ export default {
     reports: 'Reports',
     accounting: 'Accounting',
     users: 'Users',
+    employees: 'Employees',
     roles: 'Roles',
     permissions: 'Permissions',
     stores: 'Stores',

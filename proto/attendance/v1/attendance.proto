@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package attendance.v1;
+
+option go_package = "apiPos/gen/attendance/v1;attendancev1";
+
+import "google/api/annotations.proto";
+
+service AttendanceService {
+  rpc SetAttendancePIN(SetAttendancePINRequest) returns (AttendanceCredentialResponse) { option (google.api.http) = { put: "/api/v1/employees/{employee_id}/attendance-pin" body: "*" }; }
+  rpc CheckInWithPIN(PINAttendanceRequest) returns (AttendanceResponse) { option (google.api.http) = { post: "/api/v1/attendance/check-in" body: "*" }; }
+  rpc CheckOutWithPIN(PINAttendanceRequest) returns (AttendanceResponse) { option (google.api.http) = { post: "/api/v1/attendance/check-out" body: "*" }; }
+  rpc ListAttendance(ListAttendanceRequest) returns (ListAttendanceResponse) { option (google.api.http) = { get: "/api/v1/attendance" }; }
+  rpc CorrectAttendance(CorrectAttendanceRequest) returns (AttendanceResponse) { option (google.api.http) = { post: "/api/v1/attendance/{id}/corrections" body: "*" }; }
+}
+
+message SetAttendancePINRequest { string employee_id = 1; string pin = 2; }
+message PINAttendanceRequest { string store_id = 1; string employee_no = 2; string pin = 3; }
+message ListAttendanceRequest { string employee_id = 1; string start_date = 2; string end_date = 3; int32 page = 4; int32 per_page = 5; }
+message CorrectAttendanceRequest { string id = 1; string check_in_at = 2; string check_out_at = 3; string reason = 4; }
+message AttendanceCredentialResponse { bool configured = 1; }
+message AttendanceResponse { AttendanceSession session = 1; }
+message ListAttendanceResponse { repeated AttendanceSession sessions = 1; int64 total_count = 2; int32 page = 3; int32 per_page = 4; }
+message AttendanceSession { string id = 1; string employee_id = 2; string schedule_id = 3; string check_in_at = 4; string check_out_at = 5; string check_in_method = 6; string check_out_method = 7; string correction_note = 8; }

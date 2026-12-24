@@ -13,7 +13,7 @@ export type Resource =
   | 'categories' | 'products' | 'inventory'
   | 'customers' | 'sales' | 'payments' 
   | 'cashier' | 'reports' | 'activity_logs' | 'tables' | 'accounting' | 'kds'
-  | 'suppliers' | 'purchasing';
+  | 'suppliers' | 'purchasing' | 'employees' | 'schedules' | 'attendance' | 'payroll' | 'evaluations';
 
 // Permission actions
 export type Action = 
@@ -21,7 +21,8 @@ export type Action =
   | 'assign' | 'adjust' | 'cancel' | 'refund'
   | 'open_shift' | 'close_shift' | 'view_shift'
   | 'cash_movement' | 'review_shift'
-  | 'post' | 'close' | 'request' | 'approve' | 'order' | 'receive' | 'invoice' | 'pay';
+  | 'post' | 'close' | 'request' | 'approve' | 'order' | 'receive' | 'invoice' | 'pay'
+  | 'manage' | 'correct' | 'acknowledge';
 
 // Full permission string
 export type Permission = `${Resource}.${Action}`;
@@ -46,6 +47,11 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     'suppliers.read', 'suppliers.create', 'suppliers.update',
     'purchasing.read', 'purchasing.request', 'purchasing.approve', 'purchasing.order',
     'purchasing.receive', 'purchasing.invoice', 'purchasing.pay',
+    'employees.create', 'employees.read', 'employees.update', 'employees.delete',
+    'schedules.create', 'schedules.read', 'schedules.update', 'schedules.request', 'schedules.approve',
+    'attendance.read', 'attendance.manage', 'attendance.correct',
+    'payroll.read', 'payroll.manage', 'payroll.approve', 'payroll.pay',
+    'evaluations.read', 'evaluations.create', 'evaluations.acknowledge',
   ],
   admin: [
     // Store administration
@@ -65,6 +71,11 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     'suppliers.read', 'suppliers.create', 'suppliers.update',
     'purchasing.read', 'purchasing.request', 'purchasing.approve', 'purchasing.order',
     'purchasing.receive', 'purchasing.invoice', 'purchasing.pay',
+    'employees.create', 'employees.read', 'employees.update', 'employees.delete',
+    'schedules.create', 'schedules.read', 'schedules.update', 'schedules.request', 'schedules.approve',
+    'attendance.read', 'attendance.manage', 'attendance.correct',
+    'payroll.read', 'payroll.manage', 'payroll.approve', 'payroll.pay',
+    'evaluations.read', 'evaluations.create', 'evaluations.acknowledge',
   ],
   manager: [
     // Products, inventory, sales, reports
@@ -80,6 +91,8 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     'suppliers.read', 'suppliers.create', 'suppliers.update',
     'purchasing.read', 'purchasing.request', 'purchasing.approve', 'purchasing.order',
     'purchasing.receive', 'purchasing.invoice', 'purchasing.pay',
+    'employees.read', 'schedules.create', 'schedules.read', 'schedules.update', 'schedules.request', 'schedules.approve',
+    'attendance.read', 'attendance.correct', 'evaluations.read', 'evaluations.create',
   ],
   cashier: [
     // Sales, customers, current shift only
@@ -88,6 +101,7 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     'payments.create', 'payments.read',
     'cashier.open_shift', 'cashier.close_shift', 'cashier.view_shift', 'cashier.cash_movement',
     'products.read',
+    'schedules.request', 'evaluations.acknowledge',
   ],
 };
 

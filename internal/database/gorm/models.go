@@ -27,6 +27,7 @@ type Store struct {
 	Name       string    `gorm:"type:varchar(100);uniqueIndex;not null" json:"name"`
 	Address    string    `gorm:"type:text" json:"address"`
 	Phone      string    `gorm:"type:varchar(20)" json:"phone"`
+	TimeZone   string    `gorm:"type:varchar(64);not null;default:Asia/Jakarta" json:"time_zone"`
 	IsActive   bool      `json:"is_active"`
 	IsVerified bool      `json:"is_verified"`
 	CreatedAt  time.Time `gorm:"autoCreateTime" json:"created_at"`
@@ -619,6 +620,195 @@ type ActivityLog struct {
 	User  User  `gorm:"foreignKey:UserID" json:"user,omitempty"`
 	Store Store `gorm:"foreignKey:StoreID" json:"store,omitempty"`
 }
+
+type Employee struct {
+	ID            uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID       uuid.UUID  `gorm:"type:uuid;not null;index" json:"store_id"`
+	UserID        *uuid.UUID `gorm:"type:uuid;index" json:"user_id,omitempty"`
+	EmployeeNo    string     `gorm:"type:varchar(50);not null" json:"employee_no"`
+	FullName      string     `gorm:"type:varchar(150);not null" json:"full_name"`
+	PositionTitle string     `gorm:"type:varchar(100);not null" json:"position_title"`
+	Status        string     `gorm:"type:varchar(20);not null;default:ACTIVE" json:"status"`
+	Phone         string     `gorm:"type:varchar(30);not null;default:''" json:"phone"`
+	Email         string     `gorm:"type:varchar(150);not null;default:''" json:"email"`
+	StartedAt     *time.Time `gorm:"type:date" json:"started_at,omitempty"`
+	EndedAt       *time.Time `gorm:"type:date" json:"ended_at,omitempty"`
+	CreatedAt     time.Time  `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt     time.Time  `gorm:"autoUpdateTime" json:"updated_at"`
+}
+
+func (Employee) TableName() string { return "employees" }
+
+type EmployeeDocument struct {
+	ID           uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID      uuid.UUID  `gorm:"type:uuid;not null;index" json:"store_id"`
+	EmployeeID   uuid.UUID  `gorm:"type:uuid;not null;index" json:"employee_id"`
+	DocumentType string     `gorm:"type:varchar(50);not null" json:"document_type"`
+	FileName     string     `gorm:"type:varchar(255);not null" json:"file_name"`
+	ObjectKey    string     `gorm:"type:text;not null" json:"-"`
+	ContentType  string     `gorm:"type:varchar(100);not null" json:"content_type"`
+	SizeBytes    int64      `gorm:"not null" json:"size_bytes"`
+	ExpiresAt    *time.Time `gorm:"type:date" json:"expires_at,omitempty"`
+	CreatedBy    uuid.UUID  `gorm:"type:uuid;not null" json:"created_by"`
+	CreatedAt    time.Time  `gorm:"autoCreateTime" json:"created_at"`
+}
+
+func (EmployeeDocument) TableName() string { return "employee_documents" }
+
+type EmployeeSchedule struct {
+	ID           uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID      uuid.UUID `gorm:"type:uuid;not null;index" json:"store_id"`
+	EmployeeID   uuid.UUID `gorm:"type:uuid;not null;index" json:"employee_id"`
+	Kind         string    `gorm:"type:varchar(20);not null;default:WORK" json:"kind"`
+	Title        string    `gorm:"type:varchar(100);not null;default:''" json:"title"`
+	StartsAt     time.Time `gorm:"type:timestamptz;not null" json:"starts_at"`
+	EndsAt       time.Time `gorm:"type:timestamptz;not null" json:"ends_at"`
+	BreakMinutes int32     `gorm:"not null;default:0" json:"break_minutes"`
+	Status       string    `gorm:"type:varchar(20);not null;default:PUBLISHED" json:"status"`
+	CreatedBy    uuid.UUID `gorm:"type:uuid;not null" json:"created_by"`
+	CreatedAt    time.Time `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt    time.Time `gorm:"autoUpdateTime" json:"updated_at"`
+}
+
+func (EmployeeSchedule) TableName() string { return "employee_schedules" }
+
+type EmployeeTimeOffRequest struct {
+	ID         uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID    uuid.UUID  `gorm:"type:uuid;not null;index" json:"store_id"`
+	EmployeeID uuid.UUID  `gorm:"type:uuid;not null;index" json:"employee_id"`
+	StartsAt   time.Time  `gorm:"type:timestamptz;not null" json:"starts_at"`
+	EndsAt     time.Time  `gorm:"type:timestamptz;not null" json:"ends_at"`
+	Reason     string     `gorm:"type:text;not null" json:"reason"`
+	Status     string     `gorm:"type:varchar(20);not null;default:PENDING" json:"status"`
+	ReviewedBy *uuid.UUID `gorm:"type:uuid" json:"reviewed_by,omitempty"`
+	ReviewNote string     `gorm:"type:text;not null;default:''" json:"review_note"`
+	ReviewedAt *time.Time `gorm:"type:timestamptz" json:"reviewed_at,omitempty"`
+	CreatedAt  time.Time  `gorm:"autoCreateTime" json:"created_at"`
+}
+
+func (EmployeeTimeOffRequest) TableName() string { return "employee_time_off_requests" }
+
+type EmployeeShiftSwap struct {
+	ID               uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID          uuid.UUID  `gorm:"type:uuid;not null;index" json:"store_id"`
+	ScheduleID       uuid.UUID  `gorm:"type:uuid;not null;index" json:"schedule_id"`
+	TargetScheduleID uuid.UUID  `gorm:"type:uuid;not null" json:"target_schedule_id"`
+	RequestedBy      uuid.UUID  `gorm:"type:uuid;not null" json:"requested_by"`
+	Status           string     `gorm:"type:varchar(20);not null;default:PENDING" json:"status"`
+	ReviewedBy       *uuid.UUID `gorm:"type:uuid" json:"reviewed_by,omitempty"`
+	ReviewNote       string     `gorm:"type:text;not null;default:''" json:"review_note"`
+	ReviewedAt       *time.Time `gorm:"type:timestamptz" json:"reviewed_at,omitempty"`
+	CreatedAt        time.Time  `gorm:"autoCreateTime" json:"created_at"`
+}
+
+func (EmployeeShiftSwap) TableName() string { return "employee_shift_swaps" }
+
+type EmployeeAttendanceCredential struct {
+	ID             uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID        uuid.UUID  `gorm:"type:uuid;not null;index" json:"store_id"`
+	EmployeeID     uuid.UUID  `gorm:"type:uuid;not null;uniqueIndex" json:"employee_id"`
+	PINHash        string     `gorm:"type:varchar(255);not null" json:"-"`
+	FailedAttempts int32      `gorm:"not null;default:0" json:"-"`
+	LockedUntil    *time.Time `gorm:"type:timestamptz" json:"-"`
+	UpdatedAt      time.Time  `gorm:"autoUpdateTime" json:"updated_at"`
+}
+
+func (EmployeeAttendanceCredential) TableName() string { return "employee_attendance_credentials" }
+
+type EmployeeAttendanceSession struct {
+	ID             uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID        uuid.UUID  `gorm:"type:uuid;not null;index" json:"store_id"`
+	EmployeeID     uuid.UUID  `gorm:"type:uuid;not null;index" json:"employee_id"`
+	ScheduleID     *uuid.UUID `gorm:"type:uuid;index" json:"schedule_id,omitempty"`
+	CheckInAt      time.Time  `gorm:"type:timestamptz;not null" json:"check_in_at"`
+	CheckOutAt     *time.Time `gorm:"type:timestamptz" json:"check_out_at,omitempty"`
+	CheckInMethod  string     `gorm:"type:varchar(20);not null" json:"check_in_method"`
+	CheckOutMethod string     `gorm:"type:varchar(20)" json:"check_out_method,omitempty"`
+	CorrectionNote string     `gorm:"type:text;not null;default:''" json:"correction_note"`
+	CorrectedBy    *uuid.UUID `gorm:"type:uuid" json:"corrected_by,omitempty"`
+	CreatedAt      time.Time  `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt      time.Time  `gorm:"autoUpdateTime" json:"updated_at"`
+}
+
+func (EmployeeAttendanceSession) TableName() string { return "employee_attendance_sessions" }
+
+type EmployeeAttendanceCorrection struct {
+	ID            uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID       uuid.UUID  `gorm:"type:uuid;not null;index" json:"store_id"`
+	SessionID     uuid.UUID  `gorm:"type:uuid;not null;index" json:"session_id"`
+	OldCheckInAt  time.Time  `gorm:"type:timestamptz;not null" json:"old_check_in_at"`
+	OldCheckOutAt *time.Time `gorm:"type:timestamptz" json:"old_check_out_at,omitempty"`
+	NewCheckInAt  time.Time  `gorm:"type:timestamptz;not null" json:"new_check_in_at"`
+	NewCheckOutAt *time.Time `gorm:"type:timestamptz" json:"new_check_out_at,omitempty"`
+	Reason        string     `gorm:"type:text;not null" json:"reason"`
+	ApprovedBy    uuid.UUID  `gorm:"type:uuid;not null" json:"approved_by"`
+	CreatedAt     time.Time  `gorm:"autoCreateTime" json:"created_at"`
+}
+
+func (EmployeeAttendanceCorrection) TableName() string { return "employee_attendance_corrections" }
+
+type EmployeeCompensation struct {
+	ID            uuid.UUID       `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID       uuid.UUID       `gorm:"type:uuid;not null;index" json:"store_id"`
+	EmployeeID    uuid.UUID       `gorm:"type:uuid;not null;index" json:"employee_id"`
+	BaseSalary    decimal.Decimal `gorm:"type:numeric(15,2);not null" json:"base_salary"`
+	Allowances    decimal.Decimal `gorm:"type:numeric(15,2);not null;default:0" json:"allowances"`
+	EffectiveFrom time.Time       `gorm:"type:date;not null" json:"effective_from"`
+	CreatedBy     uuid.UUID       `gorm:"type:uuid;not null" json:"created_by"`
+	CreatedAt     time.Time       `gorm:"autoCreateTime" json:"created_at"`
+}
+
+func (EmployeeCompensation) TableName() string { return "employee_compensation" }
+
+type EmployeePayrollRun struct {
+	ID             uuid.UUID       `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID        uuid.UUID       `gorm:"type:uuid;not null;index" json:"store_id"`
+	PeriodStart    time.Time       `gorm:"type:date;not null" json:"period_start"`
+	PeriodEnd      time.Time       `gorm:"type:date;not null" json:"period_end"`
+	Status         string          `gorm:"type:varchar(20);not null;default:DRAFT" json:"status"`
+	GrossTotal     decimal.Decimal `gorm:"type:numeric(15,2);not null;default:0" json:"gross_total"`
+	DeductionTotal decimal.Decimal `gorm:"type:numeric(15,2);not null;default:0" json:"deduction_total"`
+	NetTotal       decimal.Decimal `gorm:"type:numeric(15,2);not null;default:0" json:"net_total"`
+	CreatedBy      uuid.UUID       `gorm:"type:uuid;not null" json:"created_by"`
+	ApprovedBy     *uuid.UUID      `gorm:"type:uuid" json:"approved_by,omitempty"`
+	ApprovedAt     *time.Time      `gorm:"type:timestamptz" json:"approved_at,omitempty"`
+	PaidAt         *time.Time      `gorm:"type:timestamptz" json:"paid_at,omitempty"`
+	CreatedAt      time.Time       `gorm:"autoCreateTime" json:"created_at"`
+}
+
+func (EmployeePayrollRun) TableName() string { return "employee_payroll_runs" }
+
+type EmployeePayrollItem struct {
+	ID          uuid.UUID       `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID     uuid.UUID       `gorm:"type:uuid;not null;index" json:"store_id"`
+	RunID       uuid.UUID       `gorm:"type:uuid;not null;index" json:"run_id"`
+	EmployeeID  uuid.UUID       `gorm:"type:uuid;not null;index" json:"employee_id"`
+	ItemType    string          `gorm:"type:varchar(20);not null" json:"item_type"`
+	Description string          `gorm:"type:varchar(200);not null" json:"description"`
+	Amount      decimal.Decimal `gorm:"type:numeric(15,2);not null" json:"amount"`
+}
+
+func (EmployeePayrollItem) TableName() string { return "employee_payroll_items" }
+
+type EmployeePerformanceReview struct {
+	ID                     uuid.UUID       `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID                uuid.UUID       `gorm:"type:uuid;not null;index" json:"store_id"`
+	EmployeeID             uuid.UUID       `gorm:"type:uuid;not null;index" json:"employee_id"`
+	ReviewerID             uuid.UUID       `gorm:"type:uuid;not null" json:"reviewer_id"`
+	PeriodStart            time.Time       `gorm:"type:date;not null" json:"period_start"`
+	PeriodEnd              time.Time       `gorm:"type:date;not null" json:"period_end"`
+	AttendanceScore        decimal.Decimal `gorm:"type:numeric(4,2);not null" json:"attendance_score"`
+	PunctualityScore       decimal.Decimal `gorm:"type:numeric(4,2);not null" json:"punctuality_score"`
+	PerformanceScore       decimal.Decimal `gorm:"type:numeric(4,2);not null" json:"performance_score"`
+	ScheduledShifts        int32           `gorm:"not null;default:0" json:"scheduled_shifts"`
+	AttendedShifts         int32           `gorm:"not null;default:0" json:"attended_shifts"`
+	LateShifts             int32           `gorm:"not null;default:0" json:"late_shifts"`
+	Comments               string          `gorm:"type:text;not null;default:''" json:"comments"`
+	EmployeeAcknowledgedAt *time.Time      `gorm:"type:timestamptz" json:"employee_acknowledged_at,omitempty"`
+	CreatedAt              time.Time       `gorm:"autoCreateTime" json:"created_at"`
+}
+
+func (EmployeePerformanceReview) TableName() string { return "employee_performance_reviews" }
 
 // TableName returns the table name for ActivityLog
 func (ActivityLog) TableName() string {
