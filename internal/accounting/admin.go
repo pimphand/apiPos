@@ -190,8 +190,8 @@ func (s *AdminService) BackfillOpeningBalance(ctx context.Context, storeID uuid.
 	// Inventory opening = SUM(products.stock * cost_price) at seed time.
 	var invValue decimal.Decimal
 	err := s.repos.DB().WithContext(ctx).Raw(
-		"SELECT COALESCE(SUM(stock::numeric * cost_price::numeric), 0) FROM products WHERE store_id = ?",
-		storeID).Scan(&invValue).Error
+		"SELECT COALESCE(SUM(CASE WHEN sku_values.product_id IS NULL THEN p.stock::numeric * p.cost_price::numeric ELSE sku_values.stock_value END), 0) FROM products p LEFT JOIN (SELECT product_id, SUM(CASE WHEN stock_tracking_mode = 'RECIPE' THEN 0 ELSE stock::numeric * cost_price::numeric END) AS stock_value FROM product_skus WHERE store_id = ? GROUP BY product_id) sku_values ON sku_values.product_id = p.id WHERE p.store_id = ?",
+		storeID, storeID).Scan(&invValue).Error
 	if err != nil {
 		return nil, err
 	}

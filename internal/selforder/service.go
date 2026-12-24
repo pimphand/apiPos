@@ -18,6 +18,7 @@ import (
 	gormdb "apiPos/internal/database/gorm"
 	"apiPos/internal/realtime"
 	"apiPos/internal/repository"
+	salesvc "apiPos/internal/sale"
 )
 
 // Statuses copied from the sale package (kept local to avoid a cycle).
@@ -57,9 +58,9 @@ func NewService(repos *repository.Repositories) *Service {
 
 // TableInfo is the resolved table + store for the public flow.
 type TableInfo struct {
-	Table        *gormdb.Table
-	Store        *gormdb.Store
-	Setting      *gormdb.StoreSetting
+	Table         *gormdb.Table
+	Store         *gormdb.Store
+	Setting       *gormdb.StoreSetting
 	QRISAvailable bool
 }
 
@@ -238,6 +239,7 @@ func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, item
 		var subtotal float64
 		var saleItems []gormdb.SaleItem
 		var inventoryTransactions []gormdb.InventoryTransaction
+		var recipeSaleItems []salesvc.SaleItemInput
 		for _, item := range items {
 			var unitPrice float64
 			productID, perr := uuid.Parse(item.ProductID)
@@ -263,6 +265,7 @@ func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, item
 
 			var beforeStock, afterStock int32
 			var skuIDRef *uuid.UUID
+			var unitCost *float64
 			if skuID != uuid.Nil {
 				var sku gormdb.ProductSKU
 				if err := tx.Raw("SELECT * FROM product_skus WHERE id = ? AND (store_id = ? OR store_id IS NULL) FOR UPDATE", skuID, storeID).Scan(&sku).Error; err != nil {
@@ -277,21 +280,26 @@ func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, item
 				if !sku.IsActive {
 					return apperror.Wrap(apperror.ErrFailedPrecondition, "Product tidak tersedia", nil)
 				}
-				if sku.Stock < item.Quantity {
+				if sku.StockTrackingMode != "RECIPE" && sku.Stock < item.Quantity {
 					return apperror.Wrap(apperror.ErrInsufficientStock, fmt.Sprintf("Stok tidak cukup untuk %s", sku.SKU), nil)
 				}
 				beforeStock = sku.Stock
 				afterStock = sku.Stock - item.Quantity
-				if err := tx.Model(&gormdb.ProductSKU{}).Where("id = ?", skuID).Update("stock", gorm.Expr("stock - ?", item.Quantity)).Error; err != nil {
-					return apperror.Wrap(apperror.ErrInternal, "Failed to update stock", err)
-				}
-				// Keep products.stock = SUM(product_skus.stock).
-				var agg int64
-				if err := tx.Model(&gormdb.ProductSKU{}).Where("product_id = ?", productID).Select("COALESCE(SUM(stock), 0)").Scan(&agg).Error; err != nil {
-					return apperror.Wrap(apperror.ErrInternal, "Failed to recompute stock", err)
-				}
-				if err := tx.Model(&gormdb.Product{}).Where("id = ?", productID).Update("stock", agg).Error; err != nil {
-					return apperror.Wrap(apperror.ErrInternal, "Failed to update product stock", err)
+				if sku.StockTrackingMode == "RECIPE" {
+					recipeSaleItems = append(recipeSaleItems, salesvc.SaleItemInput{ProductID: productID.String(), SKUID: skuID.String(), Quantity: item.Quantity})
+				} else {
+					if err := tx.Model(&gormdb.ProductSKU{}).Where("store_id = ? AND id = ?", storeID, skuID).Update("stock", gorm.Expr("stock - ?", item.Quantity)).Error; err != nil {
+						return apperror.Wrap(apperror.ErrInternal, "Failed to update stock", err)
+					}
+					if err := repository.RecomputeProductStocksForSKUs(tx, []uuid.UUID{skuID}, productID); err != nil {
+						return apperror.Wrap(apperror.ErrInternal, "Failed to update product stock", err)
+					}
+					inventoryTransactions = append(inventoryTransactions, gormdb.InventoryTransaction{
+						ProductID: productID, ProductSKUID: &skuID, StoreID: storeID, Type: "SALE",
+						Quantity: item.Quantity, ReferenceType: "SELF_ORDER", BeforeStock: beforeStock, AfterStock: afterStock,
+					})
+					cost := sku.CostPrice
+					unitCost = &cost
 				}
 				id := skuID
 				skuIDRef = &id
@@ -307,6 +315,8 @@ func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, item
 					return apperror.Wrap(apperror.ErrInternal, "Failed to update stock", err)
 				}
 				unitPrice = product.SellingPrice
+				cost := product.CostPrice
+				unitCost = &cost
 				subtotal += product.SellingPrice * float64(item.Quantity)
 			}
 
@@ -318,21 +328,18 @@ func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, item
 				KDSStation:   product.KDSStation,
 				Quantity:     item.Quantity,
 				UnitPrice:    unitPrice,
+				UnitCost:     unitCost,
 				Discount:     0,
 				Subtotal:     unitPrice * float64(item.Quantity),
 			}
 			saleItems = append(saleItems, *saleItem)
 
-			invTxn := &gormdb.InventoryTransaction{
-				ProductID:     productID,
-				StoreID:       storeID,
-				Type:          "SALE",
-				Quantity:      item.Quantity,
-				ReferenceType: "SELF_ORDER",
-				BeforeStock:   beforeStock,
-				AfterStock:    afterStock,
+			if skuIDRef == nil {
+				inventoryTransactions = append(inventoryTransactions, gormdb.InventoryTransaction{
+					ProductID: productID, StoreID: storeID, Type: "SALE", Quantity: item.Quantity,
+					ReferenceType: "SELF_ORDER", BeforeStock: beforeStock, AfterStock: afterStock,
+				})
 			}
-			inventoryTransactions = append(inventoryTransactions, *invTxn)
 		}
 
 		tax, grandTotal := computeOrderTotals(subtotal, taxRate)
@@ -365,9 +372,18 @@ func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, item
 		if err := create.Create(sale).Error; err != nil {
 			return apperror.Wrap(apperror.ErrInternal, "Failed to create order", err)
 		}
+		_, recipeCosts, err := salesvc.ConsumeRecipeMaterials(tx, storeID, uuid.Nil, sale.ID, recipeSaleItems)
+		if err != nil {
+			return err
+		}
 
 		for i := range saleItems {
 			saleItems[i].SaleID = sale.ID
+			if saleItems[i].ProductSKUID != nil {
+				if unitCost, ok := recipeCosts[*saleItems[i].ProductSKUID]; ok {
+					saleItems[i].UnitCost = &unitCost
+				}
+			}
 			if err := tx.Create(&saleItems[i]).Error; err != nil {
 				return apperror.Wrap(apperror.ErrInternal, "Failed to create order items", err)
 			}

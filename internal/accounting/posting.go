@@ -220,7 +220,11 @@ func (p *PostingService) PostSale(ctx context.Context, tx *gorm.DB, sale *gormdb
 		if err := tx.WithContext(ctx).Where("id = ?", it.ProductID).First(&product).Error; err != nil {
 			return nil, apperror.Wrap(apperror.ErrInternal, "failed to load product for COGS", err)
 		}
-		cogs = cogs.Add(decimal.NewFromFloat(product.CostPrice).Mul(decimal.NewFromInt(int64(it.Quantity))))
+		unitCost := product.CostPrice
+		if it.UnitCost != nil {
+			unitCost = *it.UnitCost
+		}
+		cogs = cogs.Add(decimal.NewFromFloat(unitCost).Mul(decimal.NewFromInt(int64(it.Quantity))))
 	}
 	cogs = cogs.Round(2)
 
@@ -359,7 +363,15 @@ func (p *PostingService) PostPurchase(ctx context.Context, tx *gorm.DB, invTx *g
 	if err := tx.WithContext(ctx).Where("id = ?", invTx.ProductID).First(&product).Error; err != nil {
 		return nil, apperror.Wrap(apperror.ErrInternal, "failed to load product", err)
 	}
-	amount := decimal.NewFromFloat(product.CostPrice).Mul(decimal.NewFromInt(int64(invTx.Quantity))).Round(2)
+	unitCost := product.CostPrice
+	if invTx.ProductSKUID != nil {
+		var sku gormdb.ProductSKU
+		if err := tx.WithContext(ctx).Where("store_id = ? AND id = ?", invTx.StoreID, *invTx.ProductSKUID).First(&sku).Error; err != nil {
+			return nil, apperror.Wrap(apperror.ErrInternal, "failed to load SKU for purchase posting", err)
+		}
+		unitCost = sku.CostPrice
+	}
+	amount := decimal.NewFromFloat(unitCost).Mul(decimal.NewFromInt(int64(invTx.Quantity))).Round(2)
 	if amount.IsZero() {
 		return nil, nil
 	}
@@ -384,11 +396,19 @@ func (p *PostingService) PostAdjustment(ctx context.Context, tx *gorm.DB, invTx 
 	if err := tx.WithContext(ctx).Where("id = ?", invTx.ProductID).First(&product).Error; err != nil {
 		return nil, apperror.Wrap(apperror.ErrInternal, "failed to load product", err)
 	}
+	unitCost := product.CostPrice
+	if invTx.ProductSKUID != nil {
+		var sku gormdb.ProductSKU
+		if err := tx.WithContext(ctx).Where("store_id = ? AND id = ?", invTx.StoreID, *invTx.ProductSKUID).First(&sku).Error; err != nil {
+			return nil, apperror.Wrap(apperror.ErrInternal, "failed to load SKU for adjustment posting", err)
+		}
+		unitCost = sku.CostPrice
+	}
 	qty := invTx.Quantity
 	if qty < 0 {
 		qty = -qty
 	}
-	amount := decimal.NewFromFloat(product.CostPrice).Mul(decimal.NewFromInt(int64(qty))).Round(2)
+	amount := decimal.NewFromFloat(unitCost).Mul(decimal.NewFromInt(int64(qty))).Round(2)
 	if amount.IsZero() {
 		return nil, nil
 	}

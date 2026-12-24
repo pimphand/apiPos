@@ -38,6 +38,10 @@ func TestRecipeSaleConsumesIngredientsAtomically(t *testing.T) {
 	var ingredientProduct gormdb.Product
 	require.NoError(t, db.First(&ingredientProduct, "id = ?", coffee.ProductID).Error)
 	assert.EqualValues(t, 400, ingredientProduct.Stock)
+	var soldItem gormdb.SaleItem
+	require.NoError(t, db.Where("sale_id = ?", detail.Sale.ID).First(&soldItem).Error)
+	require.NotNil(t, soldItem.UnitCost)
+	assert.InDelta(t, 15900, *soldItem.UnitCost, 0.000001, "recipe HPP must be snapshotted from ingredient unit costs")
 
 	var movements []gormdb.InventoryTransaction
 	require.NoError(t, db.Where("reference_type = ?", "SALE").Find(&movements).Error)
@@ -269,8 +273,8 @@ func seedRecipeSale(t *testing.T, db *gorm.DB, coffeeStock, sugarStock int32) (g
 	sugarProduct := gormdb.Product{ID: uuid.New(), StoreID: store.ID, CategoryID: category.ID, Name: "Palm Sugar", IsActive: true}
 	require.NoError(t, db.Create(&[]gormdb.Product{menu, coffeeProduct, sugarProduct}).Error)
 	output := gormdb.ProductSKU{ID: uuid.New(), StoreID: store.ID, ProductID: menu.ID, SKU: "MENU-1", Unit: "pcs", StockTrackingMode: "RECIPE", IsActive: true}
-	coffee := gormdb.ProductSKU{ID: uuid.New(), StoreID: store.ID, ProductID: coffeeProduct.ID, SKU: "COFFEE-1", Unit: "g", Stock: coffeeStock, IsActive: true, IsIngredient: true}
-	sugar := gormdb.ProductSKU{ID: uuid.New(), StoreID: store.ID, ProductID: sugarProduct.ID, SKU: "SUGAR-1", Unit: "g", Stock: sugarStock, IsActive: true, IsIngredient: true}
+	coffee := gormdb.ProductSKU{ID: uuid.New(), StoreID: store.ID, ProductID: coffeeProduct.ID, SKU: "COFFEE-1", Unit: "g", Stock: coffeeStock, CostPrice: 150, IsActive: true, IsIngredient: true}
+	sugar := gormdb.ProductSKU{ID: uuid.New(), StoreID: store.ID, ProductID: sugarProduct.ID, SKU: "SUGAR-1", Unit: "g", Stock: sugarStock, CostPrice: 18, IsActive: true, IsIngredient: true}
 	require.NoError(t, db.Create(&[]gormdb.ProductSKU{output, coffee, sugar}).Error)
 	require.NoError(t, db.Create(&[]gormdb.ProductSKURecipeItem{
 		{ID: uuid.New(), StoreID: store.ID, OutputSKUID: output.ID, IngredientSKUID: coffee.ID, Quantity: 100},

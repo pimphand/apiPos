@@ -124,6 +124,19 @@ export interface SupplierPayment {
   unallocated_amount: number;
 }
 
+export type PurchasingAttachmentOwner = 'GOODS_RECEIPT' | 'SUPPLIER_INVOICE';
+
+export interface PurchasingAttachment {
+  id: string;
+  owner_type: PurchasingAttachmentOwner;
+  owner_id: string;
+  file_name: string;
+  content_type: string;
+  size_bytes: number;
+  url: string;
+  created_at: string;
+}
+
 export interface PurchasingSummary {
   ordered_amount: number;
   ordered_units: number;
@@ -279,7 +292,35 @@ function supplierPayment(raw: Record<string, unknown>): SupplierPayment {
   };
 }
 
+function purchasingAttachment(raw: Record<string, unknown>): PurchasingAttachment {
+  return {
+    id: str(raw, 'id'),
+    owner_type: str(raw, 'owner_type') as PurchasingAttachmentOwner,
+    owner_id: str(raw, 'owner_id'),
+    file_name: str(raw, 'file_name'),
+    content_type: str(raw, 'content_type'),
+    size_bytes: num(raw, 'size_bytes'),
+    url: str(raw, 'url'),
+    created_at: str(raw, 'created_at'),
+  };
+}
+
 export const purchasingService = {
+  async listAttachments(owner_type: PurchasingAttachmentOwner, owner_id: string): Promise<PurchasingAttachment[]> {
+    const response = await http.get<Record<string, unknown>>('/v1/purchasing-attachments', { params: { owner_type, owner_id } });
+    return rows(response.data, 'attachments').map(purchasingAttachment);
+  },
+  async uploadAttachment(owner_type: PurchasingAttachmentOwner, owner_id: string, file: File): Promise<PurchasingAttachment> {
+    const form = new FormData();
+    form.append('owner_type', owner_type);
+    form.append('owner_id', owner_id);
+    form.append('file', file);
+    const response = await http.post<Record<string, unknown>>('/v1/purchasing-attachments', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 120000,
+    });
+    return purchasingAttachment(entity(response.data, 'attachment'));
+  },
   async listSuppliers(params: { search?: string; is_active?: string; page?: number; per_page?: number }): Promise<PageResult<Supplier>> {
     const response = await http.get<Record<string, unknown>>('/v1/suppliers', { params });
     return listResult(response.data, 'suppliers', supplier);

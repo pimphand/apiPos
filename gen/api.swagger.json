@@ -2355,6 +2355,80 @@
         ]
       }
     },
+    "/api/v1/inventory/stocktakes": {
+      "get": {
+        "operationId": "InventoryService_ListStocktakeItems",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListStocktakeItemsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "perPage",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "InventoryService"
+        ]
+      },
+      "post": {
+        "operationId": "InventoryService_RecordStocktake",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1StocktakeResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1RecordStocktakeRequest"
+            }
+          }
+        ],
+        "tags": [
+          "InventoryService"
+        ]
+      }
+    },
     "/api/v1/inventory/transactions": {
       "get": {
         "summary": "ListTransactions lists inventory transactions with filters",
@@ -10019,6 +10093,30 @@
         }
       }
     },
+    "v1ListStocktakeItemsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1StocktakeItem"
+          }
+        },
+        "totalCount": {
+          "type": "string",
+          "format": "int64"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "perPage": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
     "v1ListStoresResponse": {
       "type": "object",
       "properties": {
@@ -11284,6 +11382,27 @@
         }
       }
     },
+    "v1RecordStocktakeRequest": {
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string"
+        },
+        "productId": {
+          "type": "string"
+        },
+        "productSkuId": {
+          "type": "string"
+        },
+        "countedStock": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
     "v1RefreshTokenRequest": {
       "type": "object",
       "properties": {
@@ -11884,6 +12003,61 @@
             "type": "object",
             "$ref": "#/definitions/v1SKUStock"
           }
+        }
+      }
+    },
+    "v1StocktakeItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "stocktakeId": {
+          "type": "string"
+        },
+        "productId": {
+          "type": "string"
+        },
+        "productName": {
+          "type": "string"
+        },
+        "productSkuId": {
+          "type": "string"
+        },
+        "skuCode": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "expectedStock": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "countedStock": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "variance": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "note": {
+          "type": "string"
+        },
+        "countedBy": {
+          "type": "string"
+        },
+        "countedAt": {
+          "type": "string"
+        }
+      }
+    },
+    "v1StocktakeResponse": {
+      "type": "object",
+      "properties": {
+        "item": {
+          "$ref": "#/definitions/v1StocktakeItem"
         }
       }
     },

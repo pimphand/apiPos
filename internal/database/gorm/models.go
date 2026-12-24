@@ -145,7 +145,7 @@ type ProductSKU struct {
 	Unit              string         `gorm:"type:varchar(50);default:'pcs'" json:"unit"`
 	StockTrackingMode string         `gorm:"type:varchar(20);not null;default:'DIRECT'" json:"stock_tracking_mode"`
 	IsIngredient      bool           `gorm:"not null;default:false" json:"is_ingredient"`
-	CostPrice         float64        `gorm:"type:numeric(15,2);default:0" json:"cost_price"`
+	CostPrice         float64        `gorm:"type:numeric(15,6);default:0" json:"cost_price"`
 	SellingPrice      float64        `gorm:"type:numeric(15,2);default:0" json:"selling_price"`
 	Stock             int32          `gorm:"default:0" json:"stock"`
 	MinimumStock      int32          `gorm:"default:0" json:"minimum_stock"`
@@ -240,6 +240,7 @@ type SaleItem struct {
 	KDSStation   string     `gorm:"type:varchar(16);not null;default:KITCHEN" json:"kds_station"`
 	Quantity     int32      `gorm:"not null" json:"quantity"`
 	UnitPrice    float64    `gorm:"type:numeric(15,2);not null" json:"unit_price"`
+	UnitCost     *float64   `gorm:"type:numeric(15,6)" json:"unit_cost,omitempty"`
 	Discount     float64    `gorm:"type:numeric(15,2);default:0" json:"discount"`
 	Subtotal     float64    `gorm:"type:numeric(15,2);not null" json:"subtotal"`
 	CreatedAt    time.Time  `gorm:"autoCreateTime" json:"created_at"`
@@ -376,6 +377,37 @@ type InventoryTransaction struct {
 func (InventoryTransaction) TableName() string {
 	return "inventory_transactions"
 }
+
+// InventoryStocktake records one posted physical count session.
+type InventoryStocktake struct {
+	ID        uuid.UUID                `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID   uuid.UUID                `gorm:"type:uuid;not null;index:idx_inventory_stocktakes_store_date" json:"store_id"`
+	CountedBy uuid.UUID                `gorm:"type:uuid;not null" json:"counted_by"`
+	Note      string                   `gorm:"type:text" json:"note"`
+	CountedAt time.Time                `gorm:"type:timestamptz;not null;index:idx_inventory_stocktakes_store_date" json:"counted_at"`
+	CreatedAt time.Time                `gorm:"autoCreateTime" json:"created_at"`
+	Items     []InventoryStocktakeItem `gorm:"foreignKey:StocktakeID" json:"items,omitempty"`
+}
+
+func (InventoryStocktake) TableName() string { return "inventory_stocktakes" }
+
+// InventoryStocktakeItem records the system balance and the physical count.
+type InventoryStocktakeItem struct {
+	ID            uuid.UUID          `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID       uuid.UUID          `gorm:"type:uuid;not null;index:idx_inventory_stocktake_items_store_id" json:"store_id"`
+	StocktakeID   uuid.UUID          `gorm:"type:uuid;not null;index:idx_inventory_stocktake_items_session" json:"stocktake_id"`
+	ProductID     uuid.UUID          `gorm:"type:uuid;not null" json:"product_id"`
+	ProductSKUID  uuid.UUID          `gorm:"type:uuid;not null" json:"product_sku_id"`
+	ExpectedStock int32              `gorm:"not null" json:"expected_stock"`
+	CountedStock  int32              `gorm:"not null" json:"counted_stock"`
+	Variance      int32              `gorm:"not null" json:"variance"`
+	CreatedAt     time.Time          `gorm:"autoCreateTime" json:"created_at"`
+	Stocktake     InventoryStocktake `gorm:"foreignKey:StocktakeID" json:"stocktake,omitempty"`
+	Product       Product            `gorm:"foreignKey:ProductID" json:"product,omitempty"`
+	ProductSKU    ProductSKU         `gorm:"foreignKey:ProductSKUID" json:"product_sku,omitempty"`
+}
+
+func (InventoryStocktakeItem) TableName() string { return "inventory_stocktake_items" }
 
 // ProductSKURecipeItem describes material consumption for one sellable SKU.
 type ProductSKURecipeItem struct {
@@ -868,6 +900,22 @@ type SupplierPayment struct {
 }
 
 func (SupplierPayment) TableName() string { return "supplier_payments" }
+
+// PurchasingAttachment stores tenant-scoped metadata for an R2 object.
+type PurchasingAttachment struct {
+	ID          uuid.UUID `gorm:"type:uuid;primaryKey" json:"id"`
+	StoreID     uuid.UUID `gorm:"type:uuid;not null;index:idx_purchasing_attachments_owner,priority:1" json:"store_id"`
+	OwnerType   string    `gorm:"type:varchar(24);not null;index:idx_purchasing_attachments_owner,priority:2" json:"owner_type"`
+	OwnerID     uuid.UUID `gorm:"type:uuid;not null;index:idx_purchasing_attachments_owner,priority:3" json:"owner_id"`
+	ObjectKey   string    `gorm:"type:varchar(500);not null;uniqueIndex" json:"-"`
+	FileName    string    `gorm:"type:varchar(255);not null" json:"file_name"`
+	ContentType string    `gorm:"type:varchar(100);not null;default:image/webp" json:"content_type"`
+	SizeBytes   int64     `gorm:"not null" json:"size_bytes"`
+	CreatedBy   uuid.UUID `gorm:"type:uuid;not null" json:"created_by"`
+	CreatedAt   time.Time `gorm:"autoCreateTime" json:"created_at"`
+}
+
+func (PurchasingAttachment) TableName() string { return "purchasing_attachments" }
 
 type SupplierPaymentAllocation struct {
 	ID                uuid.UUID       `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`

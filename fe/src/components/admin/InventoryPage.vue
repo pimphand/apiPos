@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch, onMounted, onUnmounted } from 'vue';
 import axios from 'axios';
-import { inventoryService, type LowStockProduct } from '@/services/inventory';
+import { inventoryService, type LowStockProduct, type StocktakeItem } from '@/services/inventory';
 import { productService } from '@/services/product';
 import { useUiStore } from '@/stores/ui';
 import { useLocaleStore } from '@/stores/locale';
@@ -42,6 +42,11 @@ const adjustOpen = ref(false);
 const saving = ref(false);
 const products = ref<Product[]>([]);
 const productsLoading = ref(false);
+const stocktakeOpen = ref(false);
+const stocktakes = ref<StocktakeItem[]>([]);
+const stocktakesLoading = ref(false);
+const stocktakeSaving = ref(false);
+const stocktakeForm = reactive({ product_sku_id: '', counted_stock: 0, note: '' });
 
 const adjustForm = reactive({
   product_id: '',
@@ -71,6 +76,11 @@ const adjustSelection = computed({
   },
 });
 const selectedUnit = computed(() => skuOptions.value.find((option) => option.sku.id === adjustForm.product_sku_id)?.sku.unit ?? '');
+const stocktakeSelection = computed({
+  get: () => stocktakeForm.product_sku_id ? `sku:${stocktakeForm.product_sku_id}` : '',
+  set: (value: string) => { stocktakeForm.product_sku_id = value.startsWith('sku:') ? value.slice(4) : ''; },
+});
+const selectedStocktakeSKU = computed(() => skuOptions.value.find((option) => option.sku.id === stocktakeForm.product_sku_id));
 
 const typeLabels: Record<string, string> = {
   PURCHASE: 'admin.inventory.typePurchase',
@@ -158,6 +168,18 @@ function applyFilter() {
   load();
 }
 
+async function loadStocktakes() {
+  stocktakesLoading.value = true;
+  try {
+    const result = await inventoryService.listStocktakes({ page: 1, per_page: 10 });
+    stocktakes.value = result.items;
+  } catch (err) {
+    ui.addToast('error', apiMessage(err));
+  } finally {
+    stocktakesLoading.value = false;
+  }
+}
+
 async function loadLowStock() {
   lowStockController?.abort();
   const controller = new AbortController();
@@ -191,6 +213,10 @@ async function openAdjust() {
   adjustForm.reason = 'ADJUSTMENT';
   adjustForm.description = '';
   adjustOpen.value = true;
+  await loadProducts();
+}
+
+async function loadProducts() {
   if (products.value.length === 0) {
     productsLoading.value = true;
     try {
@@ -201,6 +227,40 @@ async function openAdjust() {
     } finally {
       productsLoading.value = false;
     }
+  }
+}
+
+async function openStocktake() {
+  stocktakeForm.product_sku_id = '';
+  stocktakeForm.counted_stock = 0;
+  stocktakeForm.note = '';
+  stocktakeOpen.value = true;
+  await loadProducts();
+}
+
+async function saveStocktake() {
+  const selected = selectedStocktakeSKU.value;
+  const storeId = authStore.user?.store_id ?? '';
+  if (!selected || !storeId || !Number.isInteger(stocktakeForm.counted_stock) || stocktakeForm.counted_stock < 0) {
+    ui.addToast('error', t('admin.inventory.stocktakeInvalid'));
+    return;
+  }
+  stocktakeSaving.value = true;
+  try {
+    await inventoryService.recordStocktake({
+      store_id: storeId,
+      product_id: selected.product.id,
+      product_sku_id: selected.sku.id,
+      counted_stock: stocktakeForm.counted_stock,
+      note: stocktakeForm.note || undefined,
+    });
+    ui.addToast('success', t('admin.inventory.stocktakeSaved'));
+    stocktakeOpen.value = false;
+    await Promise.all([loadStocktakes(), load(), loadLowStock()]);
+  } catch (err) {
+    ui.addToast('error', apiMessage(err));
+  } finally {
+    stocktakeSaving.value = false;
   }
 }
 
@@ -245,6 +305,7 @@ watch(isReady, (r) => {
     canAdjust.value = can(authStore.currentUser, 'inventory.adjust');
     loadLowStock();
     load();
+    loadStocktakes();
   }
 }, { immediate: true });
 
@@ -291,7 +352,10 @@ onUnmounted(() => {
         <h2 class="text-2xl font-bold">{{ t('admin.inventory.title') }}</h2>
         <p class="text-muted-foreground mt-1">{{ t('admin.inventory.description') }}</p>
       </div>
-      <Button v-if="canAdjust" @click="openAdjust">{{ t('admin.inventory.adjustStock') }}</Button>
+      <div v-if="canAdjust" class="flex gap-2">
+        <Button variant="outline" @click="openStocktake">{{ t('admin.inventory.stocktake') }}</Button>
+        <Button @click="openAdjust">{{ t('admin.inventory.adjustStock') }}</Button>
+      </div>
     </div>
 
     <Card>
@@ -325,6 +389,32 @@ onUnmounted(() => {
             </div>
           </div>
         </div>
+      </CardContent>
+    </Card>
+
+    <Card>
+      <CardHeader><CardTitle class="text-base">{{ t('admin.inventory.stocktakeHistory') }}</CardTitle></CardHeader>
+      <CardContent class="p-0">
+        <Table>
+          <TableHeader><TableRow>
+            <TableHead>{{ t('admin.inventory.date') }}</TableHead><TableHead>{{ t('admin.inventory.product') }}</TableHead>
+            <TableHead class="text-right">{{ t('admin.inventory.before') }}</TableHead><TableHead class="text-right">{{ t('admin.inventory.counted') }}</TableHead>
+            <TableHead class="text-right">{{ t('admin.inventory.variance') }}</TableHead><TableHead>{{ t('admin.inventory.by') }}</TableHead><TableHead>{{ t('admin.inventory.description') }}</TableHead>
+          </TableRow></TableHeader>
+          <TableBody>
+            <TableRow v-if="stocktakesLoading"><TableCell :colspan="7" class="py-6 text-center text-muted-foreground">{{ t('admin.shared.loading') }}</TableCell></TableRow>
+            <TableRow v-else-if="stocktakes.length === 0"><TableCell :colspan="7" class="py-6 text-center text-muted-foreground">{{ t('admin.inventory.noStocktakes') }}</TableCell></TableRow>
+            <TableRow v-for="item in stocktakes" :key="item.id">
+              <TableCell class="whitespace-nowrap">{{ formatDate(item.counted_at) }}</TableCell>
+              <TableCell class="font-medium">{{ item.product_name }} · {{ item.sku_code }}</TableCell>
+              <TableCell class="text-right tabular-nums">{{ item.expected_stock }} {{ item.unit }}</TableCell>
+              <TableCell class="text-right tabular-nums">{{ item.counted_stock }} {{ item.unit }}</TableCell>
+              <TableCell class="text-right tabular-nums" :class="item.variance < 0 ? 'text-rose-600' : item.variance > 0 ? 'text-emerald-600' : ''">{{ item.variance > 0 ? '+' : '' }}{{ item.variance }} {{ item.unit }}</TableCell>
+              <TableCell>{{ item.counted_by.slice(0, 8) }}</TableCell>
+              <TableCell class="max-w-56 truncate">{{ item.note || '—' }}</TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
       </CardContent>
     </Card>
 
@@ -447,6 +537,38 @@ onUnmounted(() => {
         <DialogFooter>
           <Button variant="outline" @click="adjustOpen = false">{{ t('admin.shared.cancel') }}</Button>
           <Button :disabled="saving" @click="saveAdjust">{{ saving ? t('admin.shared.saving') : t('admin.inventory.adjustTitle') }}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog v-model:open="stocktakeOpen">
+      <DialogContent class="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{{ t('admin.inventory.stocktake') }}</DialogTitle>
+          <DialogDescription>{{ t('admin.inventory.stocktakeDescription') }}</DialogDescription>
+        </DialogHeader>
+        <div class="grid gap-4">
+          <div class="space-y-2">
+            <Label>{{ t('admin.inventory.adjustStockItem') }}</Label>
+            <Select v-model="stocktakeSelection">
+              <SelectTrigger class="w-full"><SelectValue :placeholder="t('admin.inventory.selectProduct')" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem v-for="option in skuOptions" :key="option.sku.id" :value="`sku:${option.sku.id}`">
+                  {{ option.product.name }} · {{ option.sku.sku }} ({{ option.sku.stock }} {{ option.sku.unit }})
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div v-if="selectedStocktakeSKU" class="text-sm text-muted-foreground">{{ t('admin.inventory.systemStock') }}: {{ selectedStocktakeSKU.sku.stock }} {{ selectedStocktakeSKU.sku.unit }}</div>
+          <div class="space-y-2">
+            <Label>{{ t('admin.inventory.counted') }}<span v-if="selectedStocktakeSKU"> ({{ selectedStocktakeSKU.sku.unit }})</span></Label>
+            <Input v-model.number="stocktakeForm.counted_stock" type="number" min="0" step="1" />
+          </div>
+          <div class="space-y-2"><Label>{{ t('admin.shared.description') }}</Label><Input v-model="stocktakeForm.note" :placeholder="t('admin.inventory.descriptionPlaceholder')" /></div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" @click="stocktakeOpen = false">{{ t('admin.shared.cancel') }}</Button>
+          <Button :disabled="stocktakeSaving" @click="saveStocktake">{{ stocktakeSaving ? t('admin.shared.saving') : t('admin.inventory.stocktake') }}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

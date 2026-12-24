@@ -79,6 +79,15 @@ cp .env.example .env
 # Edit .env with your configuration
 ```
 
+Purchasing evidence photos require a Cloudflare R2 bucket. Set `R2_ENDPOINT`,
+`R2_BUCKET`, `R2_ACCESS_KEY_ID`, and `R2_SECRET_ACCESS_KEY` in `.env`; the S3
+endpoint is `https://<account-id>.r2.cloudflarestorage.com`. `R2_PUBLIC_URL`
+controls photo links and defaults to the supplied R2 public URL. Enable public
+access for that bucket in Cloudflare. Photos are stored as WebP at 80% quality.
+Without `R2_PUBLIC_URL`, the API returns short-lived signed URLs instead.
+Cloudflare limits `r2.dev` to development traffic; use a custom domain for
+production workloads.
+
 ### Running with Docker
 
 Start all services (FE + API + PostgreSQL + Adminer):

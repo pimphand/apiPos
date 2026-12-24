@@ -21,6 +21,7 @@ type Config struct {
 	HTTP                            HTTPConfig
 	DB                              DatabaseConfig
 	JWT                             JWTConfig
+	R2                              R2Config
 	PaymentCredentialsEncryptionKey string
 	PublicAppURL                    string
 	Format                          FormatConfig
@@ -56,6 +57,24 @@ type JWTConfig struct {
 	Secret     string
 	AccessTTL  time.Duration
 	RefreshTTL time.Duration
+}
+
+// R2Config configures the S3-compatible Cloudflare R2 bucket used for
+// purchasing evidence photos.
+type R2Config struct {
+	Endpoint        string
+	Bucket          string
+	AccessKeyID     string
+	SecretAccessKey string
+	PublicURL       string
+}
+
+func (c R2Config) Enabled() bool {
+	return c.Endpoint != "" && c.Bucket != "" && c.AccessKeyID != "" && c.SecretAccessKey != ""
+}
+
+func (c R2Config) Configured() bool {
+	return c.Endpoint != "" || c.Bucket != "" || c.AccessKeyID != "" || c.SecretAccessKey != ""
 }
 
 // FormatConfig holds the layouts used when the API renders dates and
@@ -120,6 +139,21 @@ func (c *Config) Validate() error {
 			return fmt.Errorf("PUBLIC_APP_URL must be an absolute HTTP(S) site URL without query or fragment")
 		}
 	}
+	if c.R2.Configured() && !c.R2.Enabled() {
+		return fmt.Errorf("R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID, and R2_SECRET_ACCESS_KEY must be configured together")
+	}
+	if c.R2.Enabled() {
+		endpoint, err := url.Parse(c.R2.Endpoint)
+		if err != nil || endpoint.Scheme != "https" || endpoint.Host == "" || endpoint.RawQuery != "" || endpoint.Fragment != "" {
+			return fmt.Errorf("R2_ENDPOINT must be an absolute HTTPS URL without query or fragment")
+		}
+	}
+	if c.R2.PublicURL != "" {
+		publicURL, err := url.Parse(c.R2.PublicURL)
+		if err != nil || publicURL.Scheme != "https" || publicURL.Host == "" || publicURL.User != nil || (publicURL.Path != "" && publicURL.Path != "/") || publicURL.RawQuery != "" || publicURL.Fragment != "" {
+			return fmt.Errorf("R2_PUBLIC_URL must be an absolute HTTPS bucket URL without query, fragment, or path")
+		}
+	}
 
 	return nil
 }
@@ -150,6 +184,13 @@ func Load() *Config {
 			Secret:     getEnv("JWT_SECRET", "change-me"),
 			AccessTTL:  getEnvAsDuration("JWT_ACCESS_TTL", 15*time.Minute),
 			RefreshTTL: getEnvAsDuration("JWT_REFRESH_TTL", 720*time.Hour),
+		},
+		R2: R2Config{
+			Endpoint:        getEnv("R2_ENDPOINT", ""),
+			Bucket:          getEnv("R2_BUCKET", ""),
+			AccessKeyID:     getEnv("R2_ACCESS_KEY_ID", ""),
+			SecretAccessKey: getEnv("R2_SECRET_ACCESS_KEY", ""),
+			PublicURL:       getEnv("R2_PUBLIC_URL", ""),
 		},
 		PaymentCredentialsEncryptionKey: getEnv("PAYMENT_CREDENTIALS_ENCRYPTION_KEY", ""),
 		PublicAppURL:                    getEnv("PUBLIC_APP_URL", ""),

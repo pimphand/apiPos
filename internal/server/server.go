@@ -54,6 +54,7 @@ import (
 	"apiPos/internal/handler"
 	"apiPos/internal/inventory"
 	"apiPos/internal/kds"
+	"apiPos/internal/objectstore"
 	"apiPos/internal/payment"
 	paymentgateway "apiPos/internal/payment/gateway"
 	"apiPos/internal/permission"
@@ -103,6 +104,7 @@ type Server struct {
 	selfOrderService      *selforder.Service
 	tableService          *table.Service
 	purchasingService     *purchasing.Service
+	purchasingPhotoStore  *objectstore.R2
 	realtimeHub           *realtime.Hub
 }
 
@@ -133,6 +135,10 @@ func New(cfg *config.Config, db *gormdb.DB) *Server {
 	selfOrderService := selforder.NewService(repos)
 	tableService := table.NewService(repos)
 	purchasingService := purchasing.NewService(repos.DB(), accountingPosting)
+	var purchasingPhotoStore *objectstore.R2
+	if cfg.R2.Enabled() {
+		purchasingPhotoStore = objectstore.NewR2(cfg.R2.Endpoint, cfg.R2.Bucket, cfg.R2.AccessKeyID, cfg.R2.SecretAccessKey, cfg.R2.PublicURL)
+	}
 
 	return &Server{
 		config:                cfg,
@@ -162,6 +168,7 @@ func New(cfg *config.Config, db *gormdb.DB) *Server {
 		selfOrderService:      selfOrderService,
 		tableService:          tableService,
 		purchasingService:     purchasingService,
+		purchasingPhotoStore:  purchasingPhotoStore,
 		realtimeHub:           realtime.Default(),
 	}
 }
@@ -375,6 +382,7 @@ func (s *Server) startHTTP() error {
 	}
 
 	importHandler := handler.NewProductImportHandler(s.productService, s.categoryService, s.repositories, s.authService, handler.NewActivityLogger(s.activityLogService))
+	attachmentHandler := handler.NewPurchasingAttachmentHandler(s.purchasingService, s.repositories, s.authService, handler.NewActivityLogger(s.activityLogService), s.purchasingPhotoStore)
 
 	httpMux := http.NewServeMux()
 	httpMux.HandleFunc("/", s.handleSwaggerUI)
@@ -384,6 +392,7 @@ func (s *Server) startHTTP() error {
 	httpMux.Handle("GET /ws", realtimeGateway)
 	httpMux.HandleFunc("POST /api/v1/realtime/ticket", realtimeGateway.IssueTicket)
 	httpMux.Handle("/api/v1/products/import", enableCORS(http.HandlerFunc(importHandler.ServeHTTP)))
+	httpMux.Handle("/api/v1/purchasing-attachments", enableCORS(http.HandlerFunc(attachmentHandler.ServeHTTP)))
 	httpMux.Handle("/api/v1/products/import-sample", enableCORS(http.HandlerFunc(importHandler.ServeSampleCSV)))
 	httpMux.Handle("/api/v1/ingredients/import", enableCORS(http.HandlerFunc(importHandler.ServeIngredientsHTTP)))
 	httpMux.Handle("/api/v1/ingredients/import-sample", enableCORS(http.HandlerFunc(importHandler.ServeIngredientsSampleCSV)))
@@ -646,12 +655,14 @@ func endpointPermissions() map[string]string {
 		"/category.v1.CategoryService/DeactivateCategory": "categories.update",
 
 		// ── Inventory ─────────────────────────────────────────────
-		"/inventory.v1.InventoryService/CreateTransaction": "inventory.adjust",
-		"/inventory.v1.InventoryService/GetTransaction":    "inventory.read",
-		"/inventory.v1.InventoryService/ListTransactions":  "inventory.read",
-		"/inventory.v1.InventoryService/AdjustStock":       "inventory.adjust",
-		"/inventory.v1.InventoryService/GetStockSummary":   "inventory.read",
-		"/inventory.v1.InventoryService/GetLowStockAlert":  "inventory.read",
+		"/inventory.v1.InventoryService/CreateTransaction":  "inventory.adjust",
+		"/inventory.v1.InventoryService/GetTransaction":     "inventory.read",
+		"/inventory.v1.InventoryService/ListTransactions":   "inventory.read",
+		"/inventory.v1.InventoryService/AdjustStock":        "inventory.adjust",
+		"/inventory.v1.InventoryService/GetStockSummary":    "inventory.read",
+		"/inventory.v1.InventoryService/GetLowStockAlert":   "inventory.read",
+		"/inventory.v1.InventoryService/RecordStocktake":    "inventory.adjust",
+		"/inventory.v1.InventoryService/ListStocktakeItems": "inventory.read",
 
 		// ── Sale ──────────────────────────────────────────────────
 		"/sale.v1.SaleService/CreateSale":               "sales.create",

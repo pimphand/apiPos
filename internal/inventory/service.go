@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"apiPos/internal/accounting"
 	"apiPos/internal/apperror"
@@ -106,6 +109,20 @@ type LowStockProduct struct {
 // LowStockResult holds low stock results
 type LowStockResult struct {
 	Products   []LowStockProduct
+	Pagination PaginationResult
+}
+
+type RecordStocktakeRequest struct {
+	ProductID    string
+	ProductSKUID string
+	StoreID      string
+	CountedStock int32
+	Note         string
+	CountedBy    string
+}
+
+type StocktakeListResult struct {
+	Items      []gormdb.InventoryStocktakeItem
 	Pagination PaginationResult
 }
 
@@ -510,6 +527,118 @@ func (s *Service) GetLowStockAlert(ctx context.Context, storeID string, page, pe
 	}
 
 	return result, nil
+}
+
+// RecordStocktake posts a physical count, applies its variance, and records
+// the adjustment atomically against the SKU's locked current balance.
+func (s *Service) RecordStocktake(ctx context.Context, req RecordStocktakeRequest) (*gormdb.InventoryStocktakeItem, error) {
+	if !isValidUUID(req.ProductID) || !isValidUUID(req.ProductSKUID) || !isValidUUID(req.StoreID) || !isValidUUID(req.CountedBy) || req.CountedStock < 0 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Valid product, SKU, store, user, and non-negative count are required", nil)
+	}
+	productID, _ := uuid.Parse(req.ProductID)
+	skuID, _ := uuid.Parse(req.ProductSKUID)
+	storeID, _ := uuid.Parse(req.StoreID)
+	countedBy, _ := uuid.Parse(req.CountedBy)
+	db, err := s.db()
+	if err != nil {
+		return nil, err
+	}
+	var item gormdb.InventoryStocktakeItem
+	err = db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var sku gormdb.ProductSKU
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("store_id = ? AND id = ? AND product_id = ?", storeID, skuID, productID).First(&sku).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return apperror.Wrap(apperror.ErrNotFound, "Product SKU not found in this store", err)
+			}
+			return apperror.Wrap(apperror.ErrInternal, "Failed to load SKU for stocktake", err)
+		}
+		if sku.StockTrackingMode == "RECIPE" {
+			return apperror.Wrap(apperror.ErrFailedPrecondition, "Recipe stock is calculated from its ingredients", nil)
+		}
+		var product gormdb.Product
+		if err := tx.Where("store_id = ? AND id = ?", storeID, productID).First(&product).Error; err != nil {
+			return apperror.Wrap(apperror.ErrNotFound, "Product not found in this store", err)
+		}
+		now := time.Now()
+		session := gormdb.InventoryStocktake{StoreID: storeID, CountedBy: countedBy, Note: strings.TrimSpace(req.Note), CountedAt: now}
+		if err := tx.Create(&session).Error; err != nil {
+			return apperror.Wrap(apperror.ErrInternal, "Failed to create stocktake", err)
+		}
+		item = gormdb.InventoryStocktakeItem{
+			StoreID: storeID, StocktakeID: session.ID, ProductID: productID, ProductSKUID: skuID,
+			ExpectedStock: sku.Stock, CountedStock: req.CountedStock, Variance: req.CountedStock - sku.Stock,
+		}
+		if err := tx.Create(&item).Error; err != nil {
+			return apperror.Wrap(apperror.ErrInternal, "Failed to record stocktake count", err)
+		}
+		item.Stocktake = session
+		item.Product = product
+		item.ProductSKU = sku
+		if item.Variance == 0 {
+			return nil
+		}
+		if err := tx.Model(&gormdb.ProductSKU{}).Where("store_id = ? AND id = ?", storeID, skuID).Update("stock", req.CountedStock).Error; err != nil {
+			return apperror.Wrap(apperror.ErrInternal, "Failed to apply stocktake count", err)
+		}
+		if err := repository.RecomputeProductStocksForSKUs(tx, []uuid.UUID{skuID}, productID); err != nil {
+			return apperror.Wrap(apperror.ErrInternal, "Failed to update product stock", err)
+		}
+		quantity := item.Variance
+		if quantity < 0 {
+			quantity = -quantity
+		}
+		movement := gormdb.InventoryTransaction{
+			ProductID: productID, ProductSKUID: &skuID, StoreID: storeID, Type: TypeAdjustment,
+			Quantity: quantity, ReferenceType: "STOCKTAKE", ReferenceID: session.ID,
+			BeforeStock: sku.Stock, AfterStock: req.CountedStock, CreatedBy: countedBy,
+		}
+		if err := tx.Create(&movement).Error; err != nil {
+			return apperror.Wrap(apperror.ErrInternal, "Failed to record stocktake adjustment", err)
+		}
+		if _, err := s.posting.PostAdjustment(ctx, tx, &movement); err != nil {
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	realtime.PublishFromContext(ctx, realtime.Event{Event: realtime.EventInventoryAdjusted, Resource: "inventory_stocktakes", ResourceID: item.StocktakeID.String()})
+	return &item, nil
+}
+
+func (s *Service) ListStocktakeItems(ctx context.Context, storeID string, page, perPage int32) (*StocktakeListResult, error) {
+	if !isValidUUID(storeID) {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid store ID", nil)
+	}
+	if page <= 0 {
+		page = 1
+	}
+	if perPage <= 0 {
+		perPage = 20
+	}
+	if perPage > 100 {
+		perPage = 100
+	}
+	db, err := s.db()
+	if err != nil {
+		return nil, err
+	}
+	query := db.WithContext(ctx).Model(&gormdb.InventoryStocktakeItem{}).Where("store_id = ?", storeID)
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to count stocktakes", err)
+	}
+	var items []gormdb.InventoryStocktakeItem
+	err = query.
+		Preload("Stocktake", "store_id = ?", storeID).
+		Preload("Product", "store_id = ?", storeID).
+		Preload("ProductSKU", "store_id = ?", storeID).
+		Order("created_at DESC, id DESC").Offset(int((page - 1) * perPage)).Limit(int(perPage)).Find(&items).Error
+	if err != nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to list stocktakes", err)
+	}
+	return &StocktakeListResult{Items: items, Pagination: PaginationResult{TotalCount: total, Page: page, PerPage: perPage}}, nil
 }
 
 // isValidUUID validates UUID format

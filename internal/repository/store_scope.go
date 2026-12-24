@@ -24,6 +24,8 @@ var tenantTables = map[string]bool{
 	"store_payment_methods":        true,
 	"payment_attempts":             true,
 	"inventory_transactions":       true,
+	"inventory_stocktakes":         true,
+	"inventory_stocktake_items":    true,
 	"cashier_shifts":               true,
 	"activity_logs":                true,
 	"tables":                       true,
@@ -43,6 +45,7 @@ var tenantTables = map[string]bool{
 	"supplier_invoice_items":       true,
 	"supplier_payments":            true,
 	"supplier_payment_allocations": true,
+	"purchasing_attachments":       true,
 }
 
 // defaultStoreID is used as a fallback tenant scope when a non-superadmin

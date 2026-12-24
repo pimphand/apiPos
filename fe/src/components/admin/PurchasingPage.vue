@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue';
 import { apiMessage } from '@/lib/apiError';
 import { formatCurrency } from '@/lib/utils';
 import { can } from '@/lib/rbac';
@@ -20,6 +20,8 @@ import {
   type SupplierPrice,
   type PurchasingSummary,
   type SupplierPurchaseReport,
+  type PurchasingAttachment,
+  type PurchasingAttachmentOwner,
 } from '@/services/purchasing';
 import type { Product, ProductSKU } from '@/types';
 import DashboardShell from '@/components/layout/DashboardShell.vue';
@@ -78,6 +80,7 @@ const canOrder = computed(() => hasPermission('purchasing.order'));
 const canReceive = computed(() => hasPermission('purchasing.receive'));
 const canInvoice = computed(() => hasPermission('purchasing.invoice'));
 const canPay = computed(() => hasPermission('purchasing.pay'));
+const canUploadEvidence = computed(() => attachmentOwnerType.value === 'GOODS_RECEIPT' ? canReceive.value : canInvoice.value);
 
 const loading = ref(false);
 const lookupsLoading = ref(false);
@@ -552,6 +555,18 @@ const allocationDialogOpen = ref(false);
 const allocationPayment = ref<SupplierPayment | null>(null);
 const allocationInvoices = ref<DueInvoice[]>([]);
 const allocationAmounts = reactive<Record<string, number>>({});
+
+const attachmentDialogOpen = ref(false);
+const attachmentLoading = ref(false);
+const attachmentUploading = ref(false);
+const attachmentOwnerType = ref<PurchasingAttachmentOwner>('GOODS_RECEIPT');
+const attachmentOwnerID = ref('');
+const attachmentTitle = ref('');
+const attachments = ref<PurchasingAttachment[]>([]);
+const cameraOpen = ref(false);
+const cameraVideo = ref<HTMLVideoElement | null>(null);
+const cameraStream = ref<MediaStream | null>(null);
+let cameraRequest = 0;
 async function openAllocation(payment: SupplierPayment) {
   allocationPayment.value = payment;
   for (const id of Object.keys(allocationAmounts)) delete allocationAmounts[id];
@@ -606,6 +621,129 @@ async function saveAllocation() {
   const result = await mutate(() => purchasingService.allocatePayment(allocationPayment.value!.id, allocations), t('admin.purchasing.allocationSaved'));
   if (result) allocationDialogOpen.value = false;
 }
+
+async function openEvidence(ownerType: PurchasingAttachmentOwner, ownerID: string, title: string) {
+  attachmentOwnerType.value = ownerType;
+  attachmentOwnerID.value = ownerID;
+  attachmentTitle.value = title;
+  attachments.value = [];
+  attachmentDialogOpen.value = true;
+  attachmentLoading.value = true;
+  try {
+    const result = await purchasingService.listAttachments(ownerType, ownerID);
+    if (attachmentOwnerType.value === ownerType && attachmentOwnerID.value === ownerID) attachments.value = result;
+  } catch (error) {
+    ui.addToast('error', apiMessage(error));
+  } finally {
+    if (attachmentOwnerType.value === ownerType && attachmentOwnerID.value === ownerID) attachmentLoading.value = false;
+  }
+}
+
+function stopCamera() {
+  cameraRequest++;
+  cameraStream.value?.getTracks().forEach(track => track.stop());
+  cameraStream.value = null;
+  cameraOpen.value = false;
+}
+
+async function startCamera() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    ui.addToast('error', t('admin.purchasing.cameraUnavailable'));
+    return;
+  }
+  const request = ++cameraRequest;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    if (request !== cameraRequest || !attachmentDialogOpen.value) {
+      stream.getTracks().forEach(track => track.stop());
+      return;
+    }
+    cameraStream.value = stream;
+    cameraOpen.value = true;
+    await nextTick();
+    if (request !== cameraRequest || !attachmentDialogOpen.value) {
+      stream.getTracks().forEach(track => track.stop());
+      return;
+    }
+    if (cameraVideo.value && cameraStream.value) {
+      cameraVideo.value.srcObject = cameraStream.value;
+      await cameraVideo.value.play();
+    }
+  } catch {
+    if (request !== cameraRequest) return;
+    stopCamera();
+    ui.addToast('error', t('admin.purchasing.cameraPermissionDenied'));
+  }
+}
+
+async function toWebP(source: Blob, fileName: string, alreadyWebP = false): Promise<File> {
+  const baseName = fileName.replace(/\.[^.]+$/, '').trim() || 'bukti';
+  if (alreadyWebP) return new File([source], `${baseName}.webp`, { type: 'image/webp', lastModified: Date.now() });
+  const bitmap = await createImageBitmap(source);
+  const canvas = document.createElement('canvas');
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  const context = canvas.getContext('2d');
+  if (!context) {
+    bitmap.close();
+    throw new Error(t('admin.purchasing.photoConversionFailed'));
+  }
+  context.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  const webp = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(blob => blob?.type === 'image/webp' ? resolve(blob) : reject(new Error(t('admin.purchasing.photoConversionFailed'))), 'image/webp', 0.8);
+  });
+  return new File([webp], `${baseName}.webp`, { type: 'image/webp', lastModified: Date.now() });
+}
+
+async function uploadEvidence(source: Blob, fileName: string, alreadyWebP = false) {
+  if (!canUploadEvidence.value) return;
+  const ownerType = attachmentOwnerType.value;
+  const ownerID = attachmentOwnerID.value;
+  attachmentUploading.value = true;
+  try {
+    const file = await toWebP(source, fileName, alreadyWebP);
+    if (file.size > 10 * 1024 * 1024) throw new Error(t('admin.purchasing.photoTooLarge'));
+    const attachment = await purchasingService.uploadAttachment(ownerType, ownerID, file);
+    if (attachmentOwnerType.value === ownerType && attachmentOwnerID.value === ownerID) attachments.value.unshift(attachment);
+    ui.addToast('success', t('admin.purchasing.photoUploaded'));
+  } catch (error) {
+    ui.addToast('error', error instanceof Error ? error.message : apiMessage(error));
+  } finally {
+    attachmentUploading.value = false;
+  }
+}
+
+function onPhotoSelected(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (file) void uploadEvidence(file, file.name);
+  input.value = '';
+}
+
+async function capturePhoto() {
+  const video = cameraVideo.value;
+  if (!video || !video.videoWidth || !video.videoHeight) return;
+  const canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  const context = canvas.getContext('2d');
+  if (!context) {
+    ui.addToast('error', t('admin.purchasing.photoConversionFailed'));
+    return;
+  }
+  context.drawImage(video, 0, 0);
+  const photo = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/webp', 0.8));
+  if (!photo || photo.type !== 'image/webp') {
+    ui.addToast('error', t('admin.purchasing.photoConversionFailed'));
+    return;
+  }
+  stopCamera();
+  await uploadEvidence(photo, 'bukti-penerimaan.webp', true);
+}
+
+watch(attachmentDialogOpen, isOpen => { if (!isOpen) stopCamera(); });
+onUnmounted(stopCamera);
 </script>
 
 <template>
@@ -759,7 +897,7 @@ async function saveAllocation() {
             <TableBody>
               <TableRow v-if="loading"><TableCell :colspan="6" class="py-8 text-center text-muted-foreground">{{ t('admin.shared.loading') }}</TableCell></TableRow>
               <TableRow v-else-if="receipts.length === 0"><TableCell :colspan="6" class="py-8 text-center text-muted-foreground">{{ t('admin.purchasing.noReceipts') }}</TableCell></TableRow>
-              <TableRow v-for="receipt in receipts" :key="receipt.id"><TableCell class="font-medium">{{ receipt.receipt_number }}</TableCell><TableCell>{{ orderName(receipt.purchase_order_id) }}</TableCell><TableCell>{{ receivedQty(receipt) }}</TableCell><TableCell><Badge :class="statusClass(receipt.status)">{{ statusText(receipt.status) }}</Badge></TableCell><TableCell>{{ dateLabel(receipt.received_at) }}</TableCell><TableCell class="text-right"><div class="flex justify-end gap-2"><Button v-if="receipt.status === 'DRAFT' && canReceive" size="sm" variant="outline" @click="openReceipt(receipt.purchase_order_id, receipt)">{{ t('admin.shared.edit') }}</Button><Button v-if="receipt.status === 'DRAFT' && canReceive" size="sm" :disabled="pending" @click="mutate(() => purchasingService.postReceipt(receipt.id), t('admin.purchasing.receiptPosted'))">{{ t('admin.purchasing.post') }}</Button><Button v-if="receipt.status === 'POSTED' && canInvoice" size="sm" variant="outline" @click="openInvoice(receipt)">{{ t('admin.purchasing.createInvoice') }}</Button></div></TableCell></TableRow>
+              <TableRow v-for="receipt in receipts" :key="receipt.id"><TableCell class="font-medium">{{ receipt.receipt_number }}</TableCell><TableCell>{{ orderName(receipt.purchase_order_id) }}</TableCell><TableCell>{{ receivedQty(receipt) }}</TableCell><TableCell><Badge :class="statusClass(receipt.status)">{{ statusText(receipt.status) }}</Badge></TableCell><TableCell>{{ dateLabel(receipt.received_at) }}</TableCell><TableCell class="text-right"><div class="flex justify-end gap-2"><Button size="sm" variant="outline" @click="openEvidence('GOODS_RECEIPT', receipt.id, receipt.receipt_number)">{{ t('admin.purchasing.evidencePhotos') }}</Button><Button v-if="receipt.status === 'DRAFT' && canReceive" size="sm" variant="outline" @click="openReceipt(receipt.purchase_order_id, receipt)">{{ t('admin.shared.edit') }}</Button><Button v-if="receipt.status === 'DRAFT' && canReceive" size="sm" :disabled="pending" @click="mutate(() => purchasingService.postReceipt(receipt.id), t('admin.purchasing.receiptPosted'))">{{ t('admin.purchasing.post') }}</Button><Button v-if="receipt.status === 'POSTED' && canInvoice" size="sm" variant="outline" @click="openInvoice(receipt)">{{ t('admin.purchasing.createInvoice') }}</Button></div></TableCell></TableRow>
             </TableBody>
           </Table>
         </div><div class="flex justify-center py-4"><PaginationBar :page="page.receipts" :per-page="perPage" :total="totals.receipts" @update:page="setPage('receipts', $event)" /></div></CardContent></Card>
@@ -771,7 +909,7 @@ async function saveAllocation() {
             <TableBody>
               <TableRow v-if="loading"><TableCell :colspan="7" class="py-8 text-center text-muted-foreground">{{ t('admin.shared.loading') }}</TableCell></TableRow>
               <TableRow v-else-if="invoices.length === 0"><TableCell :colspan="7" class="py-8 text-center text-muted-foreground">{{ t('admin.purchasing.noInvoices') }}</TableCell></TableRow>
-              <TableRow v-for="invoice in invoices" :key="invoice.id"><TableCell class="font-medium">{{ invoice.invoice_number }}</TableCell><TableCell>{{ supplierName(invoice.supplier_id) }}</TableCell><TableCell>{{ dateLabel(invoice.invoice_date) }}</TableCell><TableCell>{{ dateLabel(invoice.due_date) }}</TableCell><TableCell><Badge :class="statusClass(invoice.payment_status || invoice.status)">{{ statusText(invoice.payment_status || invoice.status) }}</Badge></TableCell><TableCell class="text-right font-medium tabular-nums">{{ formatCurrency(invoice.total_amount) }}</TableCell><TableCell class="text-right"><div class="flex justify-end gap-2"><Button v-if="invoice.status === 'DRAFT' && canInvoice" size="sm" variant="outline" @click="editInvoice(invoice)">{{ t('admin.shared.edit') }}</Button><Button v-if="invoice.status === 'DRAFT' && canInvoice" size="sm" :disabled="pending" @click="mutate(() => purchasingService.postInvoice(invoice.id), t('admin.purchasing.invoicePosted'))">{{ t('admin.purchasing.post') }}</Button></div></TableCell></TableRow>
+              <TableRow v-for="invoice in invoices" :key="invoice.id"><TableCell class="font-medium">{{ invoice.invoice_number }}</TableCell><TableCell>{{ supplierName(invoice.supplier_id) }}</TableCell><TableCell>{{ dateLabel(invoice.invoice_date) }}</TableCell><TableCell>{{ dateLabel(invoice.due_date) }}</TableCell><TableCell><Badge :class="statusClass(invoice.payment_status || invoice.status)">{{ statusText(invoice.payment_status || invoice.status) }}</Badge></TableCell><TableCell class="text-right font-medium tabular-nums">{{ formatCurrency(invoice.total_amount) }}</TableCell><TableCell class="text-right"><div class="flex justify-end gap-2"><Button size="sm" variant="outline" @click="openEvidence('SUPPLIER_INVOICE', invoice.id, invoice.invoice_number)">{{ t('admin.purchasing.evidencePhotos') }}</Button><Button v-if="invoice.status === 'DRAFT' && canInvoice" size="sm" variant="outline" @click="editInvoice(invoice)">{{ t('admin.shared.edit') }}</Button><Button v-if="invoice.status === 'DRAFT' && canInvoice" size="sm" :disabled="pending" @click="mutate(() => purchasingService.postInvoice(invoice.id), t('admin.purchasing.invoicePosted'))">{{ t('admin.purchasing.post') }}</Button></div></TableCell></TableRow>
             </TableBody>
           </Table>
         </div><div class="flex justify-center py-4"><PaginationBar :page="page.invoices" :per-page="perPage" :total="totals.invoices" @update:page="setPage('invoices', $event)" /></div></CardContent></Card>
@@ -809,7 +947,7 @@ async function saveAllocation() {
           <div v-if="hasPermission('suppliers.update')" class="grid gap-3 rounded-lg border p-3 sm:grid-cols-2 lg:grid-cols-5">
             <div class="space-y-2 sm:col-span-2 lg:col-span-2"><Label>{{ t('admin.purchasing.productSku') }}</Label><Select :model-value="priceForm.product_sku_id" @update:model-value="selectPriceSku"><SelectTrigger class="w-full"><SelectValue :placeholder="t('admin.purchasing.selectSku')" /></SelectTrigger><SelectContent><SelectItem v-for="option in skuOptions" :key="option.sku.id" :value="option.sku.id">{{ option.product.name }} · {{ option.sku.sku }} ({{ option.sku.unit }})</SelectItem></SelectContent></Select></div>
             <div class="space-y-2"><Label>{{ t('admin.purchasing.purchaseUnit') }}</Label><Input v-model="priceForm.purchase_unit" /></div>
-            <div class="space-y-2"><Label>{{ t('admin.purchasing.conversion') }}</Label><Input v-model.number="priceForm.stock_units_per_purchase_unit" type="number" min="1" step="1" /></div>
+            <div class="space-y-2"><Label>{{ t('admin.purchasing.conversion') }}</Label><Input v-model.number="priceForm.stock_units_per_purchase_unit" type="number" min="1" step="1" /><p class="text-xs text-muted-foreground">{{ t('admin.purchasing.conversionHint') }}</p></div>
             <div class="space-y-2"><Label>{{ t('admin.purchasing.unitPrice') }}</Label><Input v-model.number="priceForm.unit_price" type="number" min="0" step="1" /></div>
             <div class="space-y-2 sm:col-span-2 lg:col-span-4"><Label>{{ t('admin.purchasing.supplierItemCode') }}</Label><Input v-model="priceForm.supplier_item_code" /></div>
             <div class="flex items-end"><Button class="w-full" :disabled="pending || lookupsLoading" @click="savePrice">{{ t('admin.purchasing.savePrice') }}</Button></div>
@@ -846,6 +984,32 @@ async function saveAllocation() {
       <Dialog v-model:open="invoiceDialogOpen"><DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-3xl"><DialogHeader><DialogTitle>{{ t(invoiceDraftId ? 'admin.purchasing.editInvoice' : 'admin.purchasing.newInvoice') }}</DialogTitle><DialogDescription>{{ invoiceDraftId ? t('admin.purchasing.editInvoiceDescription') : t('admin.purchasing.invoiceFormDescription', { number: invoiceReceipt?.receipt_number || '' }) }}</DialogDescription></DialogHeader><div class="grid gap-4 sm:grid-cols-2"><div class="space-y-2"><Label>{{ t('admin.purchasing.supplier') }}</Label><Input :model-value="supplierName(invoiceDraft.supplier_id)" disabled /></div><div class="space-y-2"><Label>{{ t('admin.purchasing.invoiceNumber') }}</Label><Input v-model="invoiceDraft.invoice_number" /></div><div class="space-y-2"><Label>{{ t('admin.purchasing.invoiceDate') }}</Label><Input v-model="invoiceDraft.invoice_date" type="date" /></div><div class="space-y-2"><Label>{{ t('admin.purchasing.dueDate') }}</Label><Input v-model="invoiceDraft.due_date" type="date" /></div><div class="space-y-2"><Label>{{ t('admin.purchasing.taxAmount') }}</Label><Input v-model.number="invoiceDraft.tax_amount" type="number" min="0" step="1" /></div></div><div class="mt-4 overflow-x-auto rounded-lg border"><Table><TableHeader><TableRow><TableHead>{{ t('admin.purchasing.productSku') }}</TableHead><TableHead>{{ t('admin.purchasing.quantity') }}</TableHead><TableHead>{{ t('admin.purchasing.unitPrice') }}</TableHead><TableHead class="text-right">{{ t('admin.purchasing.subtotal') }}</TableHead></TableRow></TableHeader><TableBody><TableRow v-for="item in invoiceDraftItems" :key="item.goods_receipt_item_id"><TableCell class="min-w-48">{{ item.label }}</TableCell><TableCell><Input v-model.number="item.invoice_qty" type="number" min="1" :max="item.max_qty" step="1" class="w-24" /></TableCell><TableCell><Input v-model.number="item.unit_price" type="number" min="0" step="1" class="w-32" /></TableCell><TableCell class="text-right tabular-nums">{{ formatCurrency(item.invoice_qty * item.unit_price) }}</TableCell></TableRow><TableRow><TableCell :colspan="3" class="text-right font-medium">{{ t('admin.purchasing.subtotal') }}</TableCell><TableCell class="text-right font-semibold">{{ formatCurrency(invoiceSubtotal) }}</TableCell></TableRow></TableBody></Table></div><DialogFooter><Button variant="outline" @click="invoiceDialogOpen = false">{{ t('admin.shared.cancel') }}</Button><Button :disabled="pending" @click="saveInvoice">{{ pending ? t('admin.shared.saving') : t('admin.purchasing.saveDraft') }}</Button></DialogFooter></DialogContent></Dialog>
 
       <Dialog v-model:open="paymentDialogOpen"><DialogContent class="sm:max-w-xl"><DialogHeader><DialogTitle>{{ t('admin.purchasing.newPayment') }}</DialogTitle><DialogDescription>{{ t('admin.purchasing.paymentFormDescription') }}</DialogDescription></DialogHeader><div class="grid gap-4 sm:grid-cols-2"><div class="space-y-2 sm:col-span-2"><Label>{{ t('admin.purchasing.supplier') }}</Label><Select v-model="paymentDraft.supplier_id"><SelectTrigger class="w-full"><SelectValue :placeholder="t('admin.purchasing.selectSupplier')" /></SelectTrigger><SelectContent><SelectItem v-for="supplier in activeSupplierOptions" :key="supplier.id" :value="supplier.id">{{ supplier.name }} ({{ supplier.code }})</SelectItem></SelectContent></Select></div><div class="space-y-2"><Label>{{ t('admin.purchasing.method') }}</Label><Select v-model="paymentDraft.payment_method"><SelectTrigger class="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="CASH">{{ t('admin.purchasing.cash') }}</SelectItem><SelectItem value="BANK_TRANSFER">{{ t('admin.purchasing.bankTransfer') }}</SelectItem><SelectItem value="CARD">{{ t('admin.purchasing.card') }}</SelectItem><SelectItem value="EWALLET">{{ t('admin.purchasing.ewallet') }}</SelectItem><SelectItem value="OTHER">{{ t('admin.purchasing.other') }}</SelectItem></SelectContent></Select></div><div class="space-y-2"><Label>{{ t('admin.purchasing.amount') }}</Label><Input v-model.number="paymentDraft.amount" type="number" min="1" step="1" /></div><div class="space-y-2"><Label>{{ t('admin.purchasing.paidAt') }}</Label><Input v-model="paymentDraft.paid_at" type="date" /></div><div class="space-y-2"><Label>{{ t('admin.purchasing.reference') }}</Label><Input v-model="paymentDraft.reference" /></div><div class="space-y-2 sm:col-span-2"><Label>{{ t('admin.purchasing.note') }}</Label><Input v-model="paymentDraft.note" /></div></div><DialogFooter><Button variant="outline" @click="paymentDialogOpen = false">{{ t('admin.shared.cancel') }}</Button><Button :disabled="pending" @click="savePayment">{{ pending ? t('admin.shared.saving') : t('admin.purchasing.savePayment') }}</Button></DialogFooter></DialogContent></Dialog>
+
+      <Dialog v-model:open="attachmentDialogOpen">
+        <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+          <DialogHeader><DialogTitle>{{ t('admin.purchasing.evidenceFor', { document: attachmentTitle }) }}</DialogTitle><DialogDescription>{{ t('admin.purchasing.evidenceDescription') }}</DialogDescription></DialogHeader>
+          <div v-if="canUploadEvidence" class="flex flex-wrap gap-2">
+            <label class="inline-flex min-h-10 cursor-pointer items-center justify-center rounded-md border bg-background px-4 text-sm font-medium hover:bg-muted" :class="attachmentUploading ? 'pointer-events-none opacity-50' : ''">
+              {{ attachmentUploading ? t('admin.shared.saving') : t('admin.purchasing.uploadPhoto') }}
+              <input class="sr-only" type="file" accept="image/*" :disabled="attachmentUploading" @change="onPhotoSelected">
+            </label>
+            <Button variant="outline" :disabled="attachmentUploading || cameraOpen" @click="startCamera">{{ t('admin.purchasing.takePhoto') }}</Button>
+          </div>
+          <div v-if="cameraOpen" class="space-y-3 rounded-lg border p-3">
+            <video ref="cameraVideo" class="max-h-[55vh] w-full rounded-md bg-black object-contain" autoplay playsinline muted />
+            <div class="flex justify-end gap-2"><Button variant="outline" @click="stopCamera">{{ t('admin.shared.cancel') }}</Button><Button :disabled="attachmentUploading" @click="capturePhoto">{{ t('admin.purchasing.capturePhoto') }}</Button></div>
+          </div>
+          <div v-if="attachmentLoading" class="py-8 text-center text-sm text-muted-foreground">{{ t('admin.shared.loading') }}</div>
+          <p v-else-if="attachments.length === 0" class="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">{{ t('admin.purchasing.noEvidencePhotos') }}</p>
+          <div v-else class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <a v-for="attachment in attachments" :key="attachment.id" class="group overflow-hidden rounded-lg border" :href="attachment.url" target="_blank" rel="noopener noreferrer">
+              <img :src="attachment.url" :alt="attachment.file_name" class="aspect-square w-full bg-muted object-cover transition-transform group-hover:scale-[1.02]">
+              <span class="block truncate px-2 py-2 text-xs text-muted-foreground">{{ attachment.file_name }}</span>
+            </a>
+          </div>
+          <DialogFooter><Button variant="outline" @click="attachmentDialogOpen = false">{{ t('admin.shared.close') }}</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog v-model:open="allocationDialogOpen"><DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>{{ t('admin.purchasing.allocatePayment') }}</DialogTitle><DialogDescription>{{ t('admin.purchasing.allocationDescription', { amount: formatCurrency(allocationPayment?.unallocated_amount || 0) }) }}</DialogDescription></DialogHeader><div class="overflow-x-auto rounded-lg border"><Table><TableHeader><TableRow><TableHead>{{ t('admin.purchasing.invoice') }}</TableHead><TableHead>{{ t('admin.purchasing.dueDate') }}</TableHead><TableHead class="text-right">{{ t('admin.purchasing.balance') }}</TableHead><TableHead class="text-right">{{ t('admin.purchasing.allocateAmount') }}</TableHead></TableRow></TableHeader><TableBody><TableRow v-if="allocationInvoices.length === 0"><TableCell :colspan="4" class="py-8 text-center text-muted-foreground">{{ t('admin.purchasing.noDueInvoices') }}</TableCell></TableRow><TableRow v-for="invoice in allocationInvoices" :key="invoice.invoice_id"><TableCell class="font-medium">{{ invoice.invoice_number }}</TableCell><TableCell>{{ dateLabel(invoice.due_date) }}</TableCell><TableCell class="text-right tabular-nums">{{ formatCurrency(invoice.balance) }}</TableCell><TableCell><Input v-model.number="allocationAmounts[invoice.invoice_id]" type="number" min="0" :max="invoice.balance" step="1" class="ml-auto w-32" /></TableCell></TableRow></TableBody></Table></div><div class="flex justify-end gap-2 text-sm"><span class="text-muted-foreground">{{ t('admin.purchasing.allocatedTotal') }}</span><span class="font-semibold">{{ formatCurrency(allocationTotal) }}</span></div><DialogFooter><Button variant="outline" @click="allocationDialogOpen = false">{{ t('admin.shared.cancel') }}</Button><Button :disabled="pending || allocationInvoices.length === 0" @click="saveAllocation">{{ t('admin.purchasing.saveAllocation') }}</Button></DialogFooter></DialogContent></Dialog>
     </div>

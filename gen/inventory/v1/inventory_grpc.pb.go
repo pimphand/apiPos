@@ -19,12 +19,14 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	InventoryService_CreateTransaction_FullMethodName = "/inventory.v1.InventoryService/CreateTransaction"
-	InventoryService_GetTransaction_FullMethodName    = "/inventory.v1.InventoryService/GetTransaction"
-	InventoryService_ListTransactions_FullMethodName  = "/inventory.v1.InventoryService/ListTransactions"
-	InventoryService_AdjustStock_FullMethodName       = "/inventory.v1.InventoryService/AdjustStock"
-	InventoryService_GetStockSummary_FullMethodName   = "/inventory.v1.InventoryService/GetStockSummary"
-	InventoryService_GetLowStockAlert_FullMethodName  = "/inventory.v1.InventoryService/GetLowStockAlert"
+	InventoryService_CreateTransaction_FullMethodName  = "/inventory.v1.InventoryService/CreateTransaction"
+	InventoryService_GetTransaction_FullMethodName     = "/inventory.v1.InventoryService/GetTransaction"
+	InventoryService_ListTransactions_FullMethodName   = "/inventory.v1.InventoryService/ListTransactions"
+	InventoryService_AdjustStock_FullMethodName        = "/inventory.v1.InventoryService/AdjustStock"
+	InventoryService_GetStockSummary_FullMethodName    = "/inventory.v1.InventoryService/GetStockSummary"
+	InventoryService_GetLowStockAlert_FullMethodName   = "/inventory.v1.InventoryService/GetLowStockAlert"
+	InventoryService_RecordStocktake_FullMethodName    = "/inventory.v1.InventoryService/RecordStocktake"
+	InventoryService_ListStocktakeItems_FullMethodName = "/inventory.v1.InventoryService/ListStocktakeItems"
 )
 
 // InventoryServiceClient is the client API for InventoryService service.
@@ -43,6 +45,8 @@ type InventoryServiceClient interface {
 	GetStockSummary(ctx context.Context, in *GetStockSummaryRequest, opts ...grpc.CallOption) (*StockSummaryResponse, error)
 	// GetLowStockAlert gets products with stock below minimum
 	GetLowStockAlert(ctx context.Context, in *LowStockAlertRequest, opts ...grpc.CallOption) (*LowStockAlertResponse, error)
+	RecordStocktake(ctx context.Context, in *RecordStocktakeRequest, opts ...grpc.CallOption) (*StocktakeResponse, error)
+	ListStocktakeItems(ctx context.Context, in *ListStocktakeItemsRequest, opts ...grpc.CallOption) (*ListStocktakeItemsResponse, error)
 }
 
 type inventoryServiceClient struct {
@@ -113,6 +117,26 @@ func (c *inventoryServiceClient) GetLowStockAlert(ctx context.Context, in *LowSt
 	return out, nil
 }
 
+func (c *inventoryServiceClient) RecordStocktake(ctx context.Context, in *RecordStocktakeRequest, opts ...grpc.CallOption) (*StocktakeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StocktakeResponse)
+	err := c.cc.Invoke(ctx, InventoryService_RecordStocktake_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *inventoryServiceClient) ListStocktakeItems(ctx context.Context, in *ListStocktakeItemsRequest, opts ...grpc.CallOption) (*ListStocktakeItemsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListStocktakeItemsResponse)
+	err := c.cc.Invoke(ctx, InventoryService_ListStocktakeItems_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // InventoryServiceServer is the server API for InventoryService service.
 // All implementations must embed UnimplementedInventoryServiceServer
 // for forward compatibility.
@@ -129,6 +153,8 @@ type InventoryServiceServer interface {
 	GetStockSummary(context.Context, *GetStockSummaryRequest) (*StockSummaryResponse, error)
 	// GetLowStockAlert gets products with stock below minimum
 	GetLowStockAlert(context.Context, *LowStockAlertRequest) (*LowStockAlertResponse, error)
+	RecordStocktake(context.Context, *RecordStocktakeRequest) (*StocktakeResponse, error)
+	ListStocktakeItems(context.Context, *ListStocktakeItemsRequest) (*ListStocktakeItemsResponse, error)
 	mustEmbedUnimplementedInventoryServiceServer()
 }
 
@@ -156,6 +182,12 @@ func (UnimplementedInventoryServiceServer) GetStockSummary(context.Context, *Get
 }
 func (UnimplementedInventoryServiceServer) GetLowStockAlert(context.Context, *LowStockAlertRequest) (*LowStockAlertResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetLowStockAlert not implemented")
+}
+func (UnimplementedInventoryServiceServer) RecordStocktake(context.Context, *RecordStocktakeRequest) (*StocktakeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RecordStocktake not implemented")
+}
+func (UnimplementedInventoryServiceServer) ListStocktakeItems(context.Context, *ListStocktakeItemsRequest) (*ListStocktakeItemsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListStocktakeItems not implemented")
 }
 func (UnimplementedInventoryServiceServer) mustEmbedUnimplementedInventoryServiceServer() {}
 func (UnimplementedInventoryServiceServer) testEmbeddedByValue()                          {}
@@ -286,6 +318,42 @@ func _InventoryService_GetLowStockAlert_Handler(srv interface{}, ctx context.Con
 	return interceptor(ctx, in, info, handler)
 }
 
+func _InventoryService_RecordStocktake_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RecordStocktakeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(InventoryServiceServer).RecordStocktake(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: InventoryService_RecordStocktake_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(InventoryServiceServer).RecordStocktake(ctx, req.(*RecordStocktakeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _InventoryService_ListStocktakeItems_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListStocktakeItemsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(InventoryServiceServer).ListStocktakeItems(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: InventoryService_ListStocktakeItems_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(InventoryServiceServer).ListStocktakeItems(ctx, req.(*ListStocktakeItemsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // InventoryService_ServiceDesc is the grpc.ServiceDesc for InventoryService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -316,6 +384,14 @@ var InventoryService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetLowStockAlert",
 			Handler:    _InventoryService_GetLowStockAlert_Handler,
+		},
+		{
+			MethodName: "RecordStocktake",
+			Handler:    _InventoryService_RecordStocktake_Handler,
+		},
+		{
+			MethodName: "ListStocktakeItems",
+			Handler:    _InventoryService_ListStocktakeItems_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

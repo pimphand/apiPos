@@ -2380,6 +2380,41 @@
         }
       }
     },
+    "/api/v1/inventory/stocktakes": {
+      "post": {
+        "tags": ["Inventory"],
+        "summary": "Record Stocktake",
+        "description": "Record a physical SKU count, apply its variance atomically, and save the count history.",
+        "operationId": "inventory_record_stocktake",
+        "security": [{"BearerAuth": []}],
+        "parameters": [{
+          "name": "body",
+          "in": "body",
+          "required": true,
+          "schema": {"$ref": "#/definitions/RecordStocktakeRequest"}
+        }],
+        "responses": {
+          "200": {"description": "Recorded stocktake", "schema": {"$ref": "#/definitions/StocktakeResponse"}},
+          "400": {"$ref": "#/definitions/ErrorResponse"},
+          "404": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      },
+      "get": {
+        "tags": ["Inventory"],
+        "summary": "List Stocktake History",
+        "description": "List physical counts and their system variances for the current store.",
+        "operationId": "inventory_list_stocktakes",
+        "security": [{"BearerAuth": []}],
+        "parameters": [
+          {"name": "page", "in": "query", "type": "integer", "default": 1},
+          {"name": "per_page", "in": "query", "type": "integer", "default": 20}
+        ],
+        "responses": {
+          "200": {"description": "Stocktake history", "schema": {"$ref": "#/definitions/ListStocktakeItemsResponse"}},
+          "400": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      }
+    },
     "/api/v1/customers": {
       "post": {
         "tags": [
@@ -5177,6 +5212,59 @@
         }
       }
     },
+    "/api/v1/purchasing-attachments": {
+      "get": {
+        "tags": ["Purchasing"],
+        "summary": "List purchasing evidence photos",
+        "description": "Returns photos attached to a goods receipt or supplier invoice. The URL uses R2_PUBLIC_URL when set, otherwise it is a short-lived signed URL.",
+        "operationId": "purchasing_list_attachments",
+        "security": [{"BearerAuth": []}],
+        "parameters": [
+          {
+            "name": "owner_type",
+            "in": "query",
+            "required": true,
+            "type": "string",
+            "enum": ["GOODS_RECEIPT", "SUPPLIER_INVOICE"],
+            "example": "GOODS_RECEIPT"
+          },
+          {
+            "name": "owner_id",
+            "in": "query",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "responses": {
+          "200": {"description": "Evidence photos", "schema": {"$ref": "#/definitions/PurchasingAttachmentListResponse"}},
+          "400": {"$ref": "#/definitions/ErrorResponse"},
+          "401": {"$ref": "#/definitions/ErrorResponse"},
+          "403": {"$ref": "#/definitions/ErrorResponse"},
+          "503": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      },
+      "post": {
+        "tags": ["Purchasing"],
+        "summary": "Upload a purchasing evidence photo",
+        "description": "Upload an image/webp photo converted by the browser at 80% quality. Maximum file size is 10 MB. Requires purchasing.receive for goods receipts or purchasing.invoice for supplier invoices.",
+        "operationId": "purchasing_upload_attachment",
+        "security": [{"BearerAuth": []}],
+        "consumes": ["multipart/form-data"],
+        "parameters": [
+          {"name": "owner_type", "in": "formData", "required": true, "type": "string", "enum": ["GOODS_RECEIPT", "SUPPLIER_INVOICE"]},
+          {"name": "owner_id", "in": "formData", "required": true, "type": "string", "format": "uuid"},
+          {"name": "file", "in": "formData", "required": true, "type": "file", "description": "WebP image, max 10 MB"}
+        ],
+        "responses": {
+          "201": {"description": "Evidence photo saved", "schema": {"$ref": "#/definitions/PurchasingAttachmentResponse"}},
+          "400": {"$ref": "#/definitions/ErrorResponse"},
+          "401": {"$ref": "#/definitions/ErrorResponse"},
+          "403": {"$ref": "#/definitions/ErrorResponse"},
+          "503": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      }
+    },
     "/api/v1/goods-receipts": {
       "get": {
         "operationId": "PurchasingService_ListGoodsReceipts",
@@ -7271,6 +7359,31 @@
         }
       }
     },
+    "PurchasingAttachment": {
+      "type": "object",
+      "required": ["id", "owner_type", "owner_id", "file_name", "content_type", "size_bytes", "url", "created_at"],
+      "properties": {
+        "id": {"type": "string", "format": "uuid", "example": "c33f9a9f-d0e4-4ce4-a455-3aa70eec8736"},
+        "owner_type": {"type": "string", "enum": ["GOODS_RECEIPT", "SUPPLIER_INVOICE"], "example": "GOODS_RECEIPT"},
+        "owner_id": {"type": "string", "format": "uuid"},
+        "file_name": {"type": "string", "example": "foto-barang-datang.webp"},
+        "content_type": {"type": "string", "example": "image/webp"},
+        "size_bytes": {"type": "integer", "format": "int64", "example": 248030},
+        "url": {"type": "string", "format": "uri", "description": "Short-lived signed URL to the private R2 object"},
+        "created_at": {"type": "string", "format": "date-time"}
+      }
+    },
+    "PurchasingAttachmentResponse": {
+      "type": "object",
+      "properties": {"attachment": {"$ref": "#/definitions/PurchasingAttachment"}}
+    },
+    "PurchasingAttachmentListResponse": {
+      "type": "object",
+      "properties": {
+        "attachments": {"type": "array", "items": {"$ref": "#/definitions/PurchasingAttachment"}},
+        "total_count": {"type": "integer", "format": "int64", "example": 2}
+      }
+    },
     "ErrorResponse": {
       "type": "object",
       "properties": {
@@ -8952,6 +9065,47 @@
           "format": "int32",
           "description": "How much stock is below minimum"
         }
+      }
+    },
+    "RecordStocktakeRequest": {
+      "type": "object",
+      "required": ["product_id", "product_sku_id", "counted_stock"],
+      "properties": {
+        "product_id": {"type": "string", "example": "a4a65f68-8e8e-4cc3-956f-212c0b4d36fb"},
+        "product_sku_id": {"type": "string", "example": "bb8a8571-f21d-41d3-89cc-1dc5d34747f2"},
+        "counted_stock": {"type": "integer", "format": "int32", "minimum": 0, "example": 950},
+        "note": {"type": "string", "example": "Hitung penutupan hari"}
+      }
+    },
+    "StocktakeResponse": {
+      "type": "object",
+      "properties": {"item": {"$ref": "#/definitions/StocktakeItem"}}
+    },
+    "ListStocktakeItemsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {"type": "array", "items": {"$ref": "#/definitions/StocktakeItem"}},
+        "total_count": {"type": "integer", "format": "int64"},
+        "page": {"type": "integer", "format": "int32"},
+        "per_page": {"type": "integer", "format": "int32"}
+      }
+    },
+    "StocktakeItem": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string"},
+        "stocktake_id": {"type": "string"},
+        "product_id": {"type": "string"},
+        "product_name": {"type": "string"},
+        "product_sku_id": {"type": "string"},
+        "sku_code": {"type": "string"},
+        "unit": {"type": "string", "example": "g"},
+        "expected_stock": {"type": "integer", "format": "int32"},
+        "counted_stock": {"type": "integer", "format": "int32"},
+        "variance": {"type": "integer", "format": "int32"},
+        "note": {"type": "string"},
+        "counted_by": {"type": "string"},
+        "counted_at": {"type": "string", "format": "date-time"}
       }
     },
     "CreateCustomerRequest": {

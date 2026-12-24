@@ -153,8 +153,9 @@ func (r *ReportRepo) GetInventorySummaryReport(ctx context.Context, storeID stri
 
 	query := r.WithContext(ctx).
 		Model(&gormdb.Product{}).
-		Select("categories.name as category_name, COUNT(products.id) as product_count, SUM(products.stock) as total_stock, SUM(products.stock * products.cost_price) as total_value").
+		Select("categories.name as category_name, COUNT(DISTINCT products.id) as product_count, SUM(products.stock) as total_stock, SUM(CASE WHEN sku_values.product_id IS NULL THEN products.stock * products.cost_price ELSE sku_values.stock_value END) as total_value").
 		Joins("JOIN categories ON categories.id = products.category_id").
+		Joins("LEFT JOIN (SELECT product_id, SUM(CASE WHEN stock_tracking_mode = 'RECIPE' THEN 0 ELSE stock * cost_price END) AS stock_value FROM product_skus GROUP BY product_id) AS sku_values ON sku_values.product_id = products.id").
 		Where("products.is_active = ?", true)
 	if storeID != "" {
 		query = query.Where("products.store_id = ?", storeID)

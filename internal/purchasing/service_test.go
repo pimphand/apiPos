@@ -43,3 +43,32 @@ func TestMoneyRejectsNonFiniteValuesAndRoundsToCents(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "12.35", value.StringFixed(2))
 }
+
+func TestValidPurchaseConversion(t *testing.T) {
+	tests := []struct {
+		name   string
+		unit   string
+		base   string
+		factor int32
+		valid  bool
+	}{
+		{name: "same base unit", unit: "gram", base: "g", factor: 1, valid: true},
+		{name: "kilograms to grams", unit: "kg", base: "g", factor: 1000, valid: true},
+		{name: "liters to milliliters", unit: "liter", base: "ml", factor: 1000, valid: true},
+		{name: "dozen to pieces", unit: "dozen", base: "pcs", factor: 12, valid: true},
+		{name: "explicit quantity unit", unit: "12 pcs", base: "pcs", factor: 12, valid: true},
+		{name: "wrong explicit quantity unit", unit: "12 pcs", base: "pcs", factor: 10, valid: false},
+		{name: "custom package factor", unit: "bag", base: "g", factor: 500, valid: true},
+		{name: "custom package with explicit count", unit: "box of 12 pcs", base: "pcs", factor: 12, valid: true},
+		{name: "custom package with mismatched explicit count", unit: "box of 12 pcs", base: "pcs", factor: 100, valid: false},
+		{name: "wrong standard factor", unit: "kg", base: "g", factor: 100, valid: false},
+		{name: "mass to volume", unit: "g", base: "ml", factor: 1, valid: false},
+		{name: "unsupported fractional factor", unit: "mg", base: "g", factor: 1, valid: false},
+		{name: "zero custom factor", unit: "bag", base: "g", factor: 0, valid: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.valid, validPurchaseConversion(tt.unit, tt.base, tt.factor))
+		})
+	}
+}

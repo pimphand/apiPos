@@ -196,6 +196,50 @@ func (h *InventoryHandler) GetLowStockAlert(ctx context.Context, req *inventoryv
 	}, nil
 }
 
+func (h *InventoryHandler) RecordStocktake(ctx context.Context, req *inventoryv1.RecordStocktakeRequest) (*inventoryv1.StocktakeResponse, error) {
+	storeID, err := scopeStore(ctx, req.StoreId)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	item, err := h.service.RecordStocktake(ctx, inventory.RecordStocktakeRequest{
+		StoreID: storeID, ProductID: req.ProductId, ProductSKUID: req.ProductSkuId,
+		CountedStock: req.CountedStock, Note: req.Note, CountedBy: getUserIDFromContext(ctx),
+	})
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	h.logs.Log(ctx, "CREATE", "inventory_stocktakes", item.StocktakeID.String(), `{"product_sku_id":"`+item.ProductSKUID.String()+`","variance":`+itoa(int(item.Variance))+`}`)
+	return &inventoryv1.StocktakeResponse{Item: toProtoStocktakeItem(item)}, nil
+}
+
+func (h *InventoryHandler) ListStocktakeItems(ctx context.Context, req *inventoryv1.ListStocktakeItemsRequest) (*inventoryv1.ListStocktakeItemsResponse, error) {
+	storeID, err := scopeStore(ctx, req.StoreId)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	result, err := h.service.ListStocktakeItems(ctx, storeID, req.Page, req.PerPage)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	items := make([]*inventoryv1.StocktakeItem, 0, len(result.Items))
+	for i := range result.Items {
+		items = append(items, toProtoStocktakeItem(&result.Items[i]))
+	}
+	return &inventoryv1.ListStocktakeItemsResponse{
+		Items: items, TotalCount: result.Pagination.TotalCount, Page: result.Pagination.Page, PerPage: result.Pagination.PerPage,
+	}, nil
+}
+
+func toProtoStocktakeItem(item *gormdb.InventoryStocktakeItem) *inventoryv1.StocktakeItem {
+	return &inventoryv1.StocktakeItem{
+		Id: item.ID.String(), StocktakeId: item.StocktakeID.String(), ProductId: item.ProductID.String(),
+		ProductName: item.Product.Name, ProductSkuId: item.ProductSKUID.String(), SkuCode: item.ProductSKU.SKU,
+		Unit: item.ProductSKU.Unit, ExpectedStock: item.ExpectedStock, CountedStock: item.CountedStock,
+		Variance: item.Variance, Note: item.Stocktake.Note, CountedBy: item.Stocktake.CountedBy.String(),
+		CountedAt: item.Stocktake.CountedAt.Format("2006-01-02T15:04:05Z07:00"),
+	}
+}
+
 // toProtoTransaction converts a GORM InventoryTransaction to proto
 func toProtoTransaction(txn *gormdb.InventoryTransaction, svc *inventory.Service) *inventoryv1.InventoryTransaction {
 	protoTxn := &inventoryv1.InventoryTransaction{

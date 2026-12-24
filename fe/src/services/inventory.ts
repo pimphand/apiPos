@@ -44,6 +44,40 @@ export interface StockSummary {
   }>;
 }
 
+export interface StocktakeItem {
+  id: string;
+  stocktake_id: string;
+  product_id: string;
+  product_name: string;
+  product_sku_id: string;
+  sku_code: string;
+  unit: string;
+  expected_stock: number;
+  counted_stock: number;
+  variance: number;
+  note: string;
+  counted_by: string;
+  counted_at: string;
+}
+
+function normalizeStocktakeItem(raw: Record<string, unknown>): StocktakeItem {
+  return {
+    id: str(raw.id),
+    stocktake_id: str(raw.stocktake_id ?? raw.stocktakeId),
+    product_id: str(raw.product_id ?? raw.productId),
+    product_name: str(raw.product_name ?? raw.productName),
+    product_sku_id: str(raw.product_sku_id ?? raw.productSkuId),
+    sku_code: str(raw.sku_code ?? raw.skuCode),
+    unit: str(raw.unit),
+    expected_stock: num(raw.expected_stock ?? raw.expectedStock),
+    counted_stock: num(raw.counted_stock ?? raw.countedStock),
+    variance: num(raw.variance),
+    note: str(raw.note),
+    counted_by: str(raw.counted_by ?? raw.countedBy),
+    counted_at: str(raw.counted_at ?? raw.countedAt),
+  };
+}
+
 function normalizeTransaction(raw: Record<string, unknown>): InventoryTransaction {
   return {
     id: str(raw.id ?? raw.id),
@@ -202,5 +236,25 @@ export const inventoryService = {
       `/v1/inventory/stock/${productId}`
     );
     return normalizeStockSummary(response.data);
+  },
+
+  async recordStocktake(data: {
+    store_id: string;
+    product_id: string;
+    product_sku_id: string;
+    counted_stock: number;
+    note?: string;
+  }): Promise<StocktakeItem> {
+    const response = await http.post<Record<string, unknown>>('/v1/inventory/stocktakes', data);
+    return normalizeStocktakeItem((response.data.item ?? response.data) as Record<string, unknown>);
+  },
+
+  async listStocktakes(params?: { page?: number; per_page?: number }, signal?: AbortSignal): Promise<{ items: StocktakeItem[]; total_count: number }> {
+    const response = await http.get<Record<string, unknown>>('/v1/inventory/stocktakes', { params, signal });
+    const items = (response.data.items ?? []) as Record<string, unknown>[];
+    return {
+      items: items.map(normalizeStocktakeItem),
+      total_count: num(response.data.total_count ?? response.data.totalCount),
+    };
   },
 };

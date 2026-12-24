@@ -50,6 +50,60 @@ service InventoryService {
       get: "/api/v1/inventory/low-stock"
     };
   }
+
+  rpc RecordStocktake(RecordStocktakeRequest) returns (StocktakeResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/inventory/stocktakes"
+      body: "*"
+    };
+  }
+
+  rpc ListStocktakeItems(ListStocktakeItemsRequest) returns (ListStocktakeItemsResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/inventory/stocktakes"
+    };
+  }
+}
+
+message RecordStocktakeRequest {
+  string store_id = 1;
+  string product_id = 2;
+  string product_sku_id = 3;
+  int32 counted_stock = 4;
+  string note = 5;
+}
+
+message StocktakeResponse {
+  StocktakeItem item = 1;
+}
+
+message ListStocktakeItemsRequest {
+  string store_id = 1;
+  int32 page = 2;
+  int32 per_page = 3;
+}
+
+message ListStocktakeItemsResponse {
+  repeated StocktakeItem items = 1;
+  int64 total_count = 2;
+  int32 page = 3;
+  int32 per_page = 4;
+}
+
+message StocktakeItem {
+  string id = 1;
+  string stocktake_id = 2;
+  string product_id = 3;
+  string product_name = 4;
+  string product_sku_id = 5;
+  string sku_code = 6;
+  string unit = 7;
+  int32 expected_stock = 8;
+  int32 counted_stock = 9;
+  int32 variance = 10;
+  string note = 11;
+  string counted_by = 12;
+  string counted_at = 13;
 }
 
 message CreateTransactionRequest {

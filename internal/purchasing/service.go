@@ -216,6 +216,12 @@ func (s *Service) UpsertSupplierPrice(ctx context.Context, storeID, supplierID, 
 	if err := s.db.WithContext(ctx).Where("store_id = ? AND id = ? AND is_active = true", storeID, skuID).First(&sku).Error; err != nil {
 		return nil, lookupFailure("active product SKU not found", err)
 	}
+	if sku.StockTrackingMode == "RECIPE" {
+		return nil, failed("recipe-managed SKUs cannot be purchased as direct stock")
+	}
+	if !validPurchaseConversion(unit, sku.Unit, factor) {
+		return nil, invalid("purchase unit conversion must match the SKU base unit and its valid factor")
+	}
 	var row gormdb.SupplierPrice
 	err = s.db.WithContext(ctx).Where("store_id = ? AND supplier_id = ? AND product_sku_id = ?", storeID, supplierID, skuID).First(&row).Error
 	if err == gorm.ErrRecordNotFound {
@@ -303,6 +309,9 @@ func validateRequestItems(ctx context.Context, tx *gorm.DB, storeID uuid.UUID, i
 		var sku gormdb.ProductSKU
 		if err := tx.WithContext(ctx).Where("store_id = ? AND id = ? AND is_active = true", storeID, id).First(&sku).Error; err != nil {
 			return lookupFailure("active product SKU not found", err)
+		}
+		if sku.StockTrackingMode == "RECIPE" {
+			return failed("recipe-managed SKUs cannot be purchased as direct stock")
 		}
 	}
 	return nil
@@ -747,12 +756,23 @@ func (s *Service) PostGoodsReceipt(ctx context.Context, storeID, id uuid.UUID) (
 			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("store_id = ? AND id = ?", storeID, poItem.ProductSKUID).First(&sku).Error; err != nil {
 				return lookupFailure("product SKU not found", err)
 			}
+			if sku.StockTrackingMode == "RECIPE" {
+				return failed("recipe-managed SKUs cannot receive direct stock")
+			}
+			if !validPurchaseConversion(poItem.PurchaseUnit, sku.Unit, poItem.StockUnitsPerPurchaseUnit) {
+				return failed("purchase unit conversion does not match the SKU base unit")
+			}
 			delta64 := int64(receiptItem.AcceptedQty) * int64(poItem.StockUnitsPerPurchaseUnit)
 			if delta64 > math.MaxInt32 || int64(sku.Stock)+delta64 > math.MaxInt32 {
 				return invalid("received stock exceeds supported quantity")
 			}
 			before, after := sku.Stock, sku.Stock+int32(delta64)
 			updates := map[string]any{"stock": after}
+			if delta64 > 0 {
+				oldValue := decimal.NewFromInt(int64(sku.Stock)).Mul(decimal.NewFromFloat(sku.CostPrice))
+				purchaseValue := poItem.UnitPrice.Mul(decimal.NewFromInt(int64(receiptItem.AcceptedQty)))
+				updates["cost_price"] = oldValue.Add(purchaseValue).Div(decimal.NewFromInt(int64(after))).Round(6).InexactFloat64()
+			}
 			if receiptItem.BatchNumber != "" {
 				updates["batch_number"] = receiptItem.BatchNumber
 			}

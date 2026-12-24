@@ -22,6 +22,394 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type RecordStocktakeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	StoreId       string                 `protobuf:"bytes,1,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
+	ProductId     string                 `protobuf:"bytes,2,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	ProductSkuId  string                 `protobuf:"bytes,3,opt,name=product_sku_id,json=productSkuId,proto3" json:"product_sku_id,omitempty"`
+	CountedStock  int32                  `protobuf:"varint,4,opt,name=counted_stock,json=countedStock,proto3" json:"counted_stock,omitempty"`
+	Note          string                 `protobuf:"bytes,5,opt,name=note,proto3" json:"note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecordStocktakeRequest) Reset() {
+	*x = RecordStocktakeRequest{}
+	mi := &file_inventory_v1_inventory_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordStocktakeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordStocktakeRequest) ProtoMessage() {}
+
+func (x *RecordStocktakeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_inventory_v1_inventory_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordStocktakeRequest.ProtoReflect.Descriptor instead.
+func (*RecordStocktakeRequest) Descriptor() ([]byte, []int) {
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *RecordStocktakeRequest) GetStoreId() string {
+	if x != nil {
+		return x.StoreId
+	}
+	return ""
+}
+
+func (x *RecordStocktakeRequest) GetProductId() string {
+	if x != nil {
+		return x.ProductId
+	}
+	return ""
+}
+
+func (x *RecordStocktakeRequest) GetProductSkuId() string {
+	if x != nil {
+		return x.ProductSkuId
+	}
+	return ""
+}
+
+func (x *RecordStocktakeRequest) GetCountedStock() int32 {
+	if x != nil {
+		return x.CountedStock
+	}
+	return 0
+}
+
+func (x *RecordStocktakeRequest) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+type StocktakeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Item          *StocktakeItem         `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StocktakeResponse) Reset() {
+	*x = StocktakeResponse{}
+	mi := &file_inventory_v1_inventory_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StocktakeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StocktakeResponse) ProtoMessage() {}
+
+func (x *StocktakeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_inventory_v1_inventory_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StocktakeResponse.ProtoReflect.Descriptor instead.
+func (*StocktakeResponse) Descriptor() ([]byte, []int) {
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *StocktakeResponse) GetItem() *StocktakeItem {
+	if x != nil {
+		return x.Item
+	}
+	return nil
+}
+
+type ListStocktakeItemsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	StoreId       string                 `protobuf:"bytes,1,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
+	Page          int32                  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
+	PerPage       int32                  `protobuf:"varint,3,opt,name=per_page,json=perPage,proto3" json:"per_page,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListStocktakeItemsRequest) Reset() {
+	*x = ListStocktakeItemsRequest{}
+	mi := &file_inventory_v1_inventory_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListStocktakeItemsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListStocktakeItemsRequest) ProtoMessage() {}
+
+func (x *ListStocktakeItemsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_inventory_v1_inventory_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListStocktakeItemsRequest.ProtoReflect.Descriptor instead.
+func (*ListStocktakeItemsRequest) Descriptor() ([]byte, []int) {
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ListStocktakeItemsRequest) GetStoreId() string {
+	if x != nil {
+		return x.StoreId
+	}
+	return ""
+}
+
+func (x *ListStocktakeItemsRequest) GetPage() int32 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *ListStocktakeItemsRequest) GetPerPage() int32 {
+	if x != nil {
+		return x.PerPage
+	}
+	return 0
+}
+
+type ListStocktakeItemsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*StocktakeItem       `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	TotalCount    int64                  `protobuf:"varint,2,opt,name=total_count,json=totalCount,proto3" json:"total_count,omitempty"`
+	Page          int32                  `protobuf:"varint,3,opt,name=page,proto3" json:"page,omitempty"`
+	PerPage       int32                  `protobuf:"varint,4,opt,name=per_page,json=perPage,proto3" json:"per_page,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListStocktakeItemsResponse) Reset() {
+	*x = ListStocktakeItemsResponse{}
+	mi := &file_inventory_v1_inventory_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListStocktakeItemsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListStocktakeItemsResponse) ProtoMessage() {}
+
+func (x *ListStocktakeItemsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_inventory_v1_inventory_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListStocktakeItemsResponse.ProtoReflect.Descriptor instead.
+func (*ListStocktakeItemsResponse) Descriptor() ([]byte, []int) {
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ListStocktakeItemsResponse) GetItems() []*StocktakeItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ListStocktakeItemsResponse) GetTotalCount() int64 {
+	if x != nil {
+		return x.TotalCount
+	}
+	return 0
+}
+
+func (x *ListStocktakeItemsResponse) GetPage() int32 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *ListStocktakeItemsResponse) GetPerPage() int32 {
+	if x != nil {
+		return x.PerPage
+	}
+	return 0
+}
+
+type StocktakeItem struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	StocktakeId   string                 `protobuf:"bytes,2,opt,name=stocktake_id,json=stocktakeId,proto3" json:"stocktake_id,omitempty"`
+	ProductId     string                 `protobuf:"bytes,3,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	ProductName   string                 `protobuf:"bytes,4,opt,name=product_name,json=productName,proto3" json:"product_name,omitempty"`
+	ProductSkuId  string                 `protobuf:"bytes,5,opt,name=product_sku_id,json=productSkuId,proto3" json:"product_sku_id,omitempty"`
+	SkuCode       string                 `protobuf:"bytes,6,opt,name=sku_code,json=skuCode,proto3" json:"sku_code,omitempty"`
+	Unit          string                 `protobuf:"bytes,7,opt,name=unit,proto3" json:"unit,omitempty"`
+	ExpectedStock int32                  `protobuf:"varint,8,opt,name=expected_stock,json=expectedStock,proto3" json:"expected_stock,omitempty"`
+	CountedStock  int32                  `protobuf:"varint,9,opt,name=counted_stock,json=countedStock,proto3" json:"counted_stock,omitempty"`
+	Variance      int32                  `protobuf:"varint,10,opt,name=variance,proto3" json:"variance,omitempty"`
+	Note          string                 `protobuf:"bytes,11,opt,name=note,proto3" json:"note,omitempty"`
+	CountedBy     string                 `protobuf:"bytes,12,opt,name=counted_by,json=countedBy,proto3" json:"counted_by,omitempty"`
+	CountedAt     string                 `protobuf:"bytes,13,opt,name=counted_at,json=countedAt,proto3" json:"counted_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StocktakeItem) Reset() {
+	*x = StocktakeItem{}
+	mi := &file_inventory_v1_inventory_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StocktakeItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StocktakeItem) ProtoMessage() {}
+
+func (x *StocktakeItem) ProtoReflect() protoreflect.Message {
+	mi := &file_inventory_v1_inventory_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StocktakeItem.ProtoReflect.Descriptor instead.
+func (*StocktakeItem) Descriptor() ([]byte, []int) {
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *StocktakeItem) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *StocktakeItem) GetStocktakeId() string {
+	if x != nil {
+		return x.StocktakeId
+	}
+	return ""
+}
+
+func (x *StocktakeItem) GetProductId() string {
+	if x != nil {
+		return x.ProductId
+	}
+	return ""
+}
+
+func (x *StocktakeItem) GetProductName() string {
+	if x != nil {
+		return x.ProductName
+	}
+	return ""
+}
+
+func (x *StocktakeItem) GetProductSkuId() string {
+	if x != nil {
+		return x.ProductSkuId
+	}
+	return ""
+}
+
+func (x *StocktakeItem) GetSkuCode() string {
+	if x != nil {
+		return x.SkuCode
+	}
+	return ""
+}
+
+func (x *StocktakeItem) GetUnit() string {
+	if x != nil {
+		return x.Unit
+	}
+	return ""
+}
+
+func (x *StocktakeItem) GetExpectedStock() int32 {
+	if x != nil {
+		return x.ExpectedStock
+	}
+	return 0
+}
+
+func (x *StocktakeItem) GetCountedStock() int32 {
+	if x != nil {
+		return x.CountedStock
+	}
+	return 0
+}
+
+func (x *StocktakeItem) GetVariance() int32 {
+	if x != nil {
+		return x.Variance
+	}
+	return 0
+}
+
+func (x *StocktakeItem) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+func (x *StocktakeItem) GetCountedBy() string {
+	if x != nil {
+		return x.CountedBy
+	}
+	return ""
+}
+
+func (x *StocktakeItem) GetCountedAt() string {
+	if x != nil {
+		return x.CountedAt
+	}
+	return ""
+}
+
 type CreateTransactionRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	ProductId string                 `protobuf:"bytes,1,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
@@ -41,7 +429,7 @@ type CreateTransactionRequest struct {
 
 func (x *CreateTransactionRequest) Reset() {
 	*x = CreateTransactionRequest{}
-	mi := &file_inventory_v1_inventory_proto_msgTypes[0]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -53,7 +441,7 @@ func (x *CreateTransactionRequest) String() string {
 func (*CreateTransactionRequest) ProtoMessage() {}
 
 func (x *CreateTransactionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inventory_v1_inventory_proto_msgTypes[0]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -66,7 +454,7 @@ func (x *CreateTransactionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTransactionRequest.ProtoReflect.Descriptor instead.
 func (*CreateTransactionRequest) Descriptor() ([]byte, []int) {
-	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{0}
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CreateTransactionRequest) GetProductId() string {
@@ -141,7 +529,7 @@ type AdjustStockRequest struct {
 
 func (x *AdjustStockRequest) Reset() {
 	*x = AdjustStockRequest{}
-	mi := &file_inventory_v1_inventory_proto_msgTypes[1]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -153,7 +541,7 @@ func (x *AdjustStockRequest) String() string {
 func (*AdjustStockRequest) ProtoMessage() {}
 
 func (x *AdjustStockRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inventory_v1_inventory_proto_msgTypes[1]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -166,7 +554,7 @@ func (x *AdjustStockRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdjustStockRequest.ProtoReflect.Descriptor instead.
 func (*AdjustStockRequest) Descriptor() ([]byte, []int) {
-	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{1}
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *AdjustStockRequest) GetProductId() string {
@@ -227,7 +615,7 @@ type GetTransactionRequest struct {
 
 func (x *GetTransactionRequest) Reset() {
 	*x = GetTransactionRequest{}
-	mi := &file_inventory_v1_inventory_proto_msgTypes[2]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -239,7 +627,7 @@ func (x *GetTransactionRequest) String() string {
 func (*GetTransactionRequest) ProtoMessage() {}
 
 func (x *GetTransactionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inventory_v1_inventory_proto_msgTypes[2]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -252,7 +640,7 @@ func (x *GetTransactionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTransactionRequest.ProtoReflect.Descriptor instead.
 func (*GetTransactionRequest) Descriptor() ([]byte, []int) {
-	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{2}
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetTransactionRequest) GetId() string {
@@ -276,7 +664,7 @@ type ListTransactionsRequest struct {
 
 func (x *ListTransactionsRequest) Reset() {
 	*x = ListTransactionsRequest{}
-	mi := &file_inventory_v1_inventory_proto_msgTypes[3]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -288,7 +676,7 @@ func (x *ListTransactionsRequest) String() string {
 func (*ListTransactionsRequest) ProtoMessage() {}
 
 func (x *ListTransactionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inventory_v1_inventory_proto_msgTypes[3]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -301,7 +689,7 @@ func (x *ListTransactionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTransactionsRequest.ProtoReflect.Descriptor instead.
 func (*ListTransactionsRequest) Descriptor() ([]byte, []int) {
-	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{3}
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListTransactionsRequest) GetProductId() string {
@@ -351,7 +739,7 @@ type ListTransactionsResponse struct {
 
 func (x *ListTransactionsResponse) Reset() {
 	*x = ListTransactionsResponse{}
-	mi := &file_inventory_v1_inventory_proto_msgTypes[4]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -363,7 +751,7 @@ func (x *ListTransactionsResponse) String() string {
 func (*ListTransactionsResponse) ProtoMessage() {}
 
 func (x *ListTransactionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inventory_v1_inventory_proto_msgTypes[4]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -376,7 +764,7 @@ func (x *ListTransactionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTransactionsResponse.ProtoReflect.Descriptor instead.
 func (*ListTransactionsResponse) Descriptor() ([]byte, []int) {
-	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{4}
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListTransactionsResponse) GetTransactions() []*InventoryTransaction {
@@ -416,7 +804,7 @@ type GetStockSummaryRequest struct {
 
 func (x *GetStockSummaryRequest) Reset() {
 	*x = GetStockSummaryRequest{}
-	mi := &file_inventory_v1_inventory_proto_msgTypes[5]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -428,7 +816,7 @@ func (x *GetStockSummaryRequest) String() string {
 func (*GetStockSummaryRequest) ProtoMessage() {}
 
 func (x *GetStockSummaryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inventory_v1_inventory_proto_msgTypes[5]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -441,7 +829,7 @@ func (x *GetStockSummaryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStockSummaryRequest.ProtoReflect.Descriptor instead.
 func (*GetStockSummaryRequest) Descriptor() ([]byte, []int) {
-	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{5}
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetStockSummaryRequest) GetProductId() string {
@@ -463,7 +851,7 @@ type StockSummaryResponse struct {
 
 func (x *StockSummaryResponse) Reset() {
 	*x = StockSummaryResponse{}
-	mi := &file_inventory_v1_inventory_proto_msgTypes[6]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -475,7 +863,7 @@ func (x *StockSummaryResponse) String() string {
 func (*StockSummaryResponse) ProtoMessage() {}
 
 func (x *StockSummaryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inventory_v1_inventory_proto_msgTypes[6]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -488,7 +876,7 @@ func (x *StockSummaryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StockSummaryResponse.ProtoReflect.Descriptor instead.
 func (*StockSummaryResponse) Descriptor() ([]byte, []int) {
-	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{6}
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *StockSummaryResponse) GetProductId() string {
@@ -534,7 +922,7 @@ type SKUStock struct {
 
 func (x *SKUStock) Reset() {
 	*x = SKUStock{}
-	mi := &file_inventory_v1_inventory_proto_msgTypes[7]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -546,7 +934,7 @@ func (x *SKUStock) String() string {
 func (*SKUStock) ProtoMessage() {}
 
 func (x *SKUStock) ProtoReflect() protoreflect.Message {
-	mi := &file_inventory_v1_inventory_proto_msgTypes[7]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -559,7 +947,7 @@ func (x *SKUStock) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SKUStock.ProtoReflect.Descriptor instead.
 func (*SKUStock) Descriptor() ([]byte, []int) {
-	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{7}
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SKUStock) GetSkuId() string {
@@ -622,7 +1010,7 @@ type LowStockAlertRequest struct {
 
 func (x *LowStockAlertRequest) Reset() {
 	*x = LowStockAlertRequest{}
-	mi := &file_inventory_v1_inventory_proto_msgTypes[8]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -634,7 +1022,7 @@ func (x *LowStockAlertRequest) String() string {
 func (*LowStockAlertRequest) ProtoMessage() {}
 
 func (x *LowStockAlertRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inventory_v1_inventory_proto_msgTypes[8]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -647,7 +1035,7 @@ func (x *LowStockAlertRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LowStockAlertRequest.ProtoReflect.Descriptor instead.
 func (*LowStockAlertRequest) Descriptor() ([]byte, []int) {
-	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{8}
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *LowStockAlertRequest) GetStoreId() string {
@@ -683,7 +1071,7 @@ type LowStockAlertResponse struct {
 
 func (x *LowStockAlertResponse) Reset() {
 	*x = LowStockAlertResponse{}
-	mi := &file_inventory_v1_inventory_proto_msgTypes[9]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -695,7 +1083,7 @@ func (x *LowStockAlertResponse) String() string {
 func (*LowStockAlertResponse) ProtoMessage() {}
 
 func (x *LowStockAlertResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inventory_v1_inventory_proto_msgTypes[9]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -708,7 +1096,7 @@ func (x *LowStockAlertResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LowStockAlertResponse.ProtoReflect.Descriptor instead.
 func (*LowStockAlertResponse) Descriptor() ([]byte, []int) {
-	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{9}
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *LowStockAlertResponse) GetProducts() []*LowStockProduct {
@@ -753,7 +1141,7 @@ type LowStockProduct struct {
 
 func (x *LowStockProduct) Reset() {
 	*x = LowStockProduct{}
-	mi := &file_inventory_v1_inventory_proto_msgTypes[10]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -765,7 +1153,7 @@ func (x *LowStockProduct) String() string {
 func (*LowStockProduct) ProtoMessage() {}
 
 func (x *LowStockProduct) ProtoReflect() protoreflect.Message {
-	mi := &file_inventory_v1_inventory_proto_msgTypes[10]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -778,7 +1166,7 @@ func (x *LowStockProduct) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LowStockProduct.ProtoReflect.Descriptor instead.
 func (*LowStockProduct) Descriptor() ([]byte, []int) {
-	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{10}
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *LowStockProduct) GetProductId() string {
@@ -832,7 +1220,7 @@ type TransactionResponse struct {
 
 func (x *TransactionResponse) Reset() {
 	*x = TransactionResponse{}
-	mi := &file_inventory_v1_inventory_proto_msgTypes[11]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -844,7 +1232,7 @@ func (x *TransactionResponse) String() string {
 func (*TransactionResponse) ProtoMessage() {}
 
 func (x *TransactionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inventory_v1_inventory_proto_msgTypes[11]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -857,7 +1245,7 @@ func (x *TransactionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransactionResponse.ProtoReflect.Descriptor instead.
 func (*TransactionResponse) Descriptor() ([]byte, []int) {
-	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{11}
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *TransactionResponse) GetTransaction() *InventoryTransaction {
@@ -891,7 +1279,7 @@ type InventoryTransaction struct {
 
 func (x *InventoryTransaction) Reset() {
 	*x = InventoryTransaction{}
-	mi := &file_inventory_v1_inventory_proto_msgTypes[12]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -903,7 +1291,7 @@ func (x *InventoryTransaction) String() string {
 func (*InventoryTransaction) ProtoMessage() {}
 
 func (x *InventoryTransaction) ProtoReflect() protoreflect.Message {
-	mi := &file_inventory_v1_inventory_proto_msgTypes[12]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -916,7 +1304,7 @@ func (x *InventoryTransaction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventoryTransaction.ProtoReflect.Descriptor instead.
 func (*InventoryTransaction) Descriptor() ([]byte, []int) {
-	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{12}
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *InventoryTransaction) GetId() string {
@@ -1035,7 +1423,44 @@ var File_inventory_v1_inventory_proto protoreflect.FileDescriptor
 
 const file_inventory_v1_inventory_proto_rawDesc = "" +
 	"\n" +
-	"\x1cinventory/v1/inventory.proto\x12\finventory.v1\x1a\x1cgoogle/api/annotations.proto\"\x96\x02\n" +
+	"\x1cinventory/v1/inventory.proto\x12\finventory.v1\x1a\x1cgoogle/api/annotations.proto\"\xb1\x01\n" +
+	"\x16RecordStocktakeRequest\x12\x19\n" +
+	"\bstore_id\x18\x01 \x01(\tR\astoreId\x12\x1d\n" +
+	"\n" +
+	"product_id\x18\x02 \x01(\tR\tproductId\x12$\n" +
+	"\x0eproduct_sku_id\x18\x03 \x01(\tR\fproductSkuId\x12#\n" +
+	"\rcounted_stock\x18\x04 \x01(\x05R\fcountedStock\x12\x12\n" +
+	"\x04note\x18\x05 \x01(\tR\x04note\"D\n" +
+	"\x11StocktakeResponse\x12/\n" +
+	"\x04item\x18\x01 \x01(\v2\x1b.inventory.v1.StocktakeItemR\x04item\"e\n" +
+	"\x19ListStocktakeItemsRequest\x12\x19\n" +
+	"\bstore_id\x18\x01 \x01(\tR\astoreId\x12\x12\n" +
+	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x19\n" +
+	"\bper_page\x18\x03 \x01(\x05R\aperPage\"\x9f\x01\n" +
+	"\x1aListStocktakeItemsResponse\x121\n" +
+	"\x05items\x18\x01 \x03(\v2\x1b.inventory.v1.StocktakeItemR\x05items\x12\x1f\n" +
+	"\vtotal_count\x18\x02 \x01(\x03R\n" +
+	"totalCount\x12\x12\n" +
+	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x19\n" +
+	"\bper_page\x18\x04 \x01(\x05R\aperPage\"\x93\x03\n" +
+	"\rStocktakeItem\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
+	"\fstocktake_id\x18\x02 \x01(\tR\vstocktakeId\x12\x1d\n" +
+	"\n" +
+	"product_id\x18\x03 \x01(\tR\tproductId\x12!\n" +
+	"\fproduct_name\x18\x04 \x01(\tR\vproductName\x12$\n" +
+	"\x0eproduct_sku_id\x18\x05 \x01(\tR\fproductSkuId\x12\x19\n" +
+	"\bsku_code\x18\x06 \x01(\tR\askuCode\x12\x12\n" +
+	"\x04unit\x18\a \x01(\tR\x04unit\x12%\n" +
+	"\x0eexpected_stock\x18\b \x01(\x05R\rexpectedStock\x12#\n" +
+	"\rcounted_stock\x18\t \x01(\x05R\fcountedStock\x12\x1a\n" +
+	"\bvariance\x18\n" +
+	" \x01(\x05R\bvariance\x12\x12\n" +
+	"\x04note\x18\v \x01(\tR\x04note\x12\x1d\n" +
+	"\n" +
+	"counted_by\x18\f \x01(\tR\tcountedBy\x12\x1d\n" +
+	"\n" +
+	"counted_at\x18\r \x01(\tR\tcountedAt\"\x96\x02\n" +
 	"\x18CreateTransactionRequest\x12\x1d\n" +
 	"\n" +
 	"product_id\x18\x01 \x01(\tR\tproductId\x12\x19\n" +
@@ -1132,14 +1557,16 @@ const file_inventory_v1_inventory_proto_rawDesc = "" +
 	"\fcreator_name\x18\x0e \x01(\tR\vcreatorName\x12\x1d\n" +
 	"\n" +
 	"created_at\x18\x0f \x01(\tR\tcreatedAt\x12$\n" +
-	"\x0eproduct_sku_id\x18\x10 \x01(\tR\fproductSkuId2\xba\x06\n" +
+	"\x0eproduct_sku_id\x18\x10 \x01(\tR\fproductSkuId2\xce\b\n" +
 	"\x10InventoryService\x12\x89\x01\n" +
 	"\x11CreateTransaction\x12&.inventory.v1.CreateTransactionRequest\x1a!.inventory.v1.TransactionResponse\")\x82\xd3\xe4\x93\x02#:\x01*\"\x1e/api/v1/inventory/transactions\x12\x85\x01\n" +
 	"\x0eGetTransaction\x12#.inventory.v1.GetTransactionRequest\x1a!.inventory.v1.TransactionResponse\"+\x82\xd3\xe4\x93\x02%\x12#/api/v1/inventory/transactions/{id}\x12\x89\x01\n" +
 	"\x10ListTransactions\x12%.inventory.v1.ListTransactionsRequest\x1a&.inventory.v1.ListTransactionsResponse\"&\x82\xd3\xe4\x93\x02 \x12\x1e/api/v1/inventory/transactions\x12w\n" +
 	"\vAdjustStock\x12 .inventory.v1.AdjustStockRequest\x1a!.inventory.v1.TransactionResponse\"#\x82\xd3\xe4\x93\x02\x1d:\x01*\"\x18/api/v1/inventory/adjust\x12\x89\x01\n" +
 	"\x0fGetStockSummary\x12$.inventory.v1.GetStockSummaryRequest\x1a\".inventory.v1.StockSummaryResponse\",\x82\xd3\xe4\x93\x02&\x12$/api/v1/inventory/stock/{product_id}\x12\x80\x01\n" +
-	"\x10GetLowStockAlert\x12\".inventory.v1.LowStockAlertRequest\x1a#.inventory.v1.LowStockAlertResponse\"#\x82\xd3\xe4\x93\x02\x1d\x12\x1b/api/v1/inventory/low-stockB%Z#apiPos/gen/inventory/v1;inventoryv1b\x06proto3"
+	"\x10GetLowStockAlert\x12\".inventory.v1.LowStockAlertRequest\x1a#.inventory.v1.LowStockAlertResponse\"#\x82\xd3\xe4\x93\x02\x1d\x12\x1b/api/v1/inventory/low-stock\x12\x81\x01\n" +
+	"\x0fRecordStocktake\x12$.inventory.v1.RecordStocktakeRequest\x1a\x1f.inventory.v1.StocktakeResponse\"'\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/api/v1/inventory/stocktakes\x12\x8d\x01\n" +
+	"\x12ListStocktakeItems\x12'.inventory.v1.ListStocktakeItemsRequest\x1a(.inventory.v1.ListStocktakeItemsResponse\"$\x82\xd3\xe4\x93\x02\x1e\x12\x1c/api/v1/inventory/stocktakesB%Z#apiPos/gen/inventory/v1;inventoryv1b\x06proto3"
 
 var (
 	file_inventory_v1_inventory_proto_rawDescOnce sync.Once
@@ -1153,44 +1580,55 @@ func file_inventory_v1_inventory_proto_rawDescGZIP() []byte {
 	return file_inventory_v1_inventory_proto_rawDescData
 }
 
-var file_inventory_v1_inventory_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_inventory_v1_inventory_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_inventory_v1_inventory_proto_goTypes = []any{
-	(*CreateTransactionRequest)(nil), // 0: inventory.v1.CreateTransactionRequest
-	(*AdjustStockRequest)(nil),       // 1: inventory.v1.AdjustStockRequest
-	(*GetTransactionRequest)(nil),    // 2: inventory.v1.GetTransactionRequest
-	(*ListTransactionsRequest)(nil),  // 3: inventory.v1.ListTransactionsRequest
-	(*ListTransactionsResponse)(nil), // 4: inventory.v1.ListTransactionsResponse
-	(*GetStockSummaryRequest)(nil),   // 5: inventory.v1.GetStockSummaryRequest
-	(*StockSummaryResponse)(nil),     // 6: inventory.v1.StockSummaryResponse
-	(*SKUStock)(nil),                 // 7: inventory.v1.SKUStock
-	(*LowStockAlertRequest)(nil),     // 8: inventory.v1.LowStockAlertRequest
-	(*LowStockAlertResponse)(nil),    // 9: inventory.v1.LowStockAlertResponse
-	(*LowStockProduct)(nil),          // 10: inventory.v1.LowStockProduct
-	(*TransactionResponse)(nil),      // 11: inventory.v1.TransactionResponse
-	(*InventoryTransaction)(nil),     // 12: inventory.v1.InventoryTransaction
+	(*RecordStocktakeRequest)(nil),     // 0: inventory.v1.RecordStocktakeRequest
+	(*StocktakeResponse)(nil),          // 1: inventory.v1.StocktakeResponse
+	(*ListStocktakeItemsRequest)(nil),  // 2: inventory.v1.ListStocktakeItemsRequest
+	(*ListStocktakeItemsResponse)(nil), // 3: inventory.v1.ListStocktakeItemsResponse
+	(*StocktakeItem)(nil),              // 4: inventory.v1.StocktakeItem
+	(*CreateTransactionRequest)(nil),   // 5: inventory.v1.CreateTransactionRequest
+	(*AdjustStockRequest)(nil),         // 6: inventory.v1.AdjustStockRequest
+	(*GetTransactionRequest)(nil),      // 7: inventory.v1.GetTransactionRequest
+	(*ListTransactionsRequest)(nil),    // 8: inventory.v1.ListTransactionsRequest
+	(*ListTransactionsResponse)(nil),   // 9: inventory.v1.ListTransactionsResponse
+	(*GetStockSummaryRequest)(nil),     // 10: inventory.v1.GetStockSummaryRequest
+	(*StockSummaryResponse)(nil),       // 11: inventory.v1.StockSummaryResponse
+	(*SKUStock)(nil),                   // 12: inventory.v1.SKUStock
+	(*LowStockAlertRequest)(nil),       // 13: inventory.v1.LowStockAlertRequest
+	(*LowStockAlertResponse)(nil),      // 14: inventory.v1.LowStockAlertResponse
+	(*LowStockProduct)(nil),            // 15: inventory.v1.LowStockProduct
+	(*TransactionResponse)(nil),        // 16: inventory.v1.TransactionResponse
+	(*InventoryTransaction)(nil),       // 17: inventory.v1.InventoryTransaction
 }
 var file_inventory_v1_inventory_proto_depIdxs = []int32{
-	12, // 0: inventory.v1.ListTransactionsResponse.transactions:type_name -> inventory.v1.InventoryTransaction
-	7,  // 1: inventory.v1.StockSummaryResponse.skus:type_name -> inventory.v1.SKUStock
-	10, // 2: inventory.v1.LowStockAlertResponse.products:type_name -> inventory.v1.LowStockProduct
-	12, // 3: inventory.v1.TransactionResponse.transaction:type_name -> inventory.v1.InventoryTransaction
-	0,  // 4: inventory.v1.InventoryService.CreateTransaction:input_type -> inventory.v1.CreateTransactionRequest
-	2,  // 5: inventory.v1.InventoryService.GetTransaction:input_type -> inventory.v1.GetTransactionRequest
-	3,  // 6: inventory.v1.InventoryService.ListTransactions:input_type -> inventory.v1.ListTransactionsRequest
-	1,  // 7: inventory.v1.InventoryService.AdjustStock:input_type -> inventory.v1.AdjustStockRequest
-	5,  // 8: inventory.v1.InventoryService.GetStockSummary:input_type -> inventory.v1.GetStockSummaryRequest
-	8,  // 9: inventory.v1.InventoryService.GetLowStockAlert:input_type -> inventory.v1.LowStockAlertRequest
-	11, // 10: inventory.v1.InventoryService.CreateTransaction:output_type -> inventory.v1.TransactionResponse
-	11, // 11: inventory.v1.InventoryService.GetTransaction:output_type -> inventory.v1.TransactionResponse
-	4,  // 12: inventory.v1.InventoryService.ListTransactions:output_type -> inventory.v1.ListTransactionsResponse
-	11, // 13: inventory.v1.InventoryService.AdjustStock:output_type -> inventory.v1.TransactionResponse
-	6,  // 14: inventory.v1.InventoryService.GetStockSummary:output_type -> inventory.v1.StockSummaryResponse
-	9,  // 15: inventory.v1.InventoryService.GetLowStockAlert:output_type -> inventory.v1.LowStockAlertResponse
-	10, // [10:16] is the sub-list for method output_type
-	4,  // [4:10] is the sub-list for method input_type
-	4,  // [4:4] is the sub-list for extension type_name
-	4,  // [4:4] is the sub-list for extension extendee
-	0,  // [0:4] is the sub-list for field type_name
+	4,  // 0: inventory.v1.StocktakeResponse.item:type_name -> inventory.v1.StocktakeItem
+	4,  // 1: inventory.v1.ListStocktakeItemsResponse.items:type_name -> inventory.v1.StocktakeItem
+	17, // 2: inventory.v1.ListTransactionsResponse.transactions:type_name -> inventory.v1.InventoryTransaction
+	12, // 3: inventory.v1.StockSummaryResponse.skus:type_name -> inventory.v1.SKUStock
+	15, // 4: inventory.v1.LowStockAlertResponse.products:type_name -> inventory.v1.LowStockProduct
+	17, // 5: inventory.v1.TransactionResponse.transaction:type_name -> inventory.v1.InventoryTransaction
+	5,  // 6: inventory.v1.InventoryService.CreateTransaction:input_type -> inventory.v1.CreateTransactionRequest
+	7,  // 7: inventory.v1.InventoryService.GetTransaction:input_type -> inventory.v1.GetTransactionRequest
+	8,  // 8: inventory.v1.InventoryService.ListTransactions:input_type -> inventory.v1.ListTransactionsRequest
+	6,  // 9: inventory.v1.InventoryService.AdjustStock:input_type -> inventory.v1.AdjustStockRequest
+	10, // 10: inventory.v1.InventoryService.GetStockSummary:input_type -> inventory.v1.GetStockSummaryRequest
+	13, // 11: inventory.v1.InventoryService.GetLowStockAlert:input_type -> inventory.v1.LowStockAlertRequest
+	0,  // 12: inventory.v1.InventoryService.RecordStocktake:input_type -> inventory.v1.RecordStocktakeRequest
+	2,  // 13: inventory.v1.InventoryService.ListStocktakeItems:input_type -> inventory.v1.ListStocktakeItemsRequest
+	16, // 14: inventory.v1.InventoryService.CreateTransaction:output_type -> inventory.v1.TransactionResponse
+	16, // 15: inventory.v1.InventoryService.GetTransaction:output_type -> inventory.v1.TransactionResponse
+	9,  // 16: inventory.v1.InventoryService.ListTransactions:output_type -> inventory.v1.ListTransactionsResponse
+	16, // 17: inventory.v1.InventoryService.AdjustStock:output_type -> inventory.v1.TransactionResponse
+	11, // 18: inventory.v1.InventoryService.GetStockSummary:output_type -> inventory.v1.StockSummaryResponse
+	14, // 19: inventory.v1.InventoryService.GetLowStockAlert:output_type -> inventory.v1.LowStockAlertResponse
+	1,  // 20: inventory.v1.InventoryService.RecordStocktake:output_type -> inventory.v1.StocktakeResponse
+	3,  // 21: inventory.v1.InventoryService.ListStocktakeItems:output_type -> inventory.v1.ListStocktakeItemsResponse
+	14, // [14:22] is the sub-list for method output_type
+	6,  // [6:14] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_inventory_v1_inventory_proto_init() }
@@ -1204,7 +1642,7 @@ func file_inventory_v1_inventory_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_inventory_v1_inventory_proto_rawDesc), len(file_inventory_v1_inventory_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   13,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

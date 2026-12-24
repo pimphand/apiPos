@@ -38,11 +38,11 @@ func TestPurchasingFlowAndTenantIsolation(t *testing.T) {
 	supplierB, err := service.CreateSupplier(ctx, b.store.ID, purchasing.SupplierInput{Code: "SUP-B", Name: "Supplier B", IsActive: true})
 	require.NoError(t, err)
 
-	skuA := gormdb.ProductSKU{ID: uuid.New(), StoreID: a.store.ID, ProductID: a.product.ID, SKU: "SKU-PURCHASE-A", Unit: "pcs", Stock: 0, IsActive: true}
+	skuA := gormdb.ProductSKU{ID: uuid.New(), StoreID: a.store.ID, ProductID: a.product.ID, SKU: "SKU-PURCHASE-A", Unit: "pcs", Stock: 12, CostPrice: 8, IsActive: true}
 	skuB := gormdb.ProductSKU{ID: uuid.New(), StoreID: b.store.ID, ProductID: b.product.ID, SKU: "SKU-PURCHASE-B", Unit: "pcs", Stock: 0, IsActive: true}
 	require.NoError(t, db.Create(&skuA).Error)
 	require.NoError(t, db.Create(&skuB).Error)
-	require.NoError(t, db.Model(&gormdb.Product{}).Where("store_id = ? AND id = ?", a.store.ID, a.product.ID).Update("stock", 0).Error)
+	require.NoError(t, db.Model(&gormdb.Product{}).Where("store_id = ? AND id = ?", a.store.ID, a.product.ID).Update("stock", 12).Error)
 	_, err = service.UpsertSupplierPrice(ctx, a.store.ID, supplierA.ID, skuA.ID, "A-CASE", "case", 12, 120)
 	require.NoError(t, err)
 	_, err = service.GetSupplier(ctx, a.store.ID, supplierB.ID)
@@ -84,7 +84,7 @@ func TestPurchasingFlowAndTenantIsolation(t *testing.T) {
 	require.Error(t, err)
 	var currentSKU gormdb.ProductSKU
 	require.NoError(t, db.Where("store_id = ? AND id = ?", a.store.ID, skuA.ID).First(&currentSKU).Error)
-	assert.EqualValues(t, 12, currentSKU.Stock, "failed receipt must roll back the stock update")
+	assert.EqualValues(t, 24, currentSKU.Stock, "failed receipt must roll back the stock update")
 	var currentReceipt gormdb.GoodsReceipt
 	require.NoError(t, db.Where("store_id = ? AND id = ?", a.store.ID, second.ID).First(&currentReceipt).Error)
 	assert.Equal(t, purchasing.ReceiptDraft, currentReceipt.Status)
@@ -93,9 +93,10 @@ func TestPurchasingFlowAndTenantIsolation(t *testing.T) {
 	_, err = service.PostGoodsReceipt(ctx, a.store.ID, second.ID)
 	require.NoError(t, err)
 	require.NoError(t, db.Where("store_id = ? AND id = ?", a.store.ID, skuA.ID).First(&currentSKU).Error)
-	assert.EqualValues(t, 36, currentSKU.Stock, "accepted purchase units must be converted into SKU stock units")
+	assert.EqualValues(t, 48, currentSKU.Stock, "accepted purchase units must be converted into SKU stock units")
+	assert.InDelta(t, 9.5, currentSKU.CostPrice, 0.000001, "receipt posting must update weighted average unit cost")
 	require.NoError(t, db.Where("store_id = ? AND id = ?", a.store.ID, a.product.ID).First(&a.product).Error)
-	assert.EqualValues(t, 36, a.product.Stock, "parent product total must track SKU stock")
+	assert.EqualValues(t, 48, a.product.Stock, "parent product total must track SKU stock")
 
 	invoiceDate := time.Now().Format("2006-01-02")
 	dueDate := time.Now().AddDate(0, 0, 30).Format("2006-01-02")
