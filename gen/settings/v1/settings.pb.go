@@ -63,11 +63,14 @@ type StoreSettings struct {
 	// When false, table QR codes resolve to FAILED_PRECONDITION.
 	SelfOrderEnabled bool `protobuf:"varint,19,opt,name=self_order_enabled,json=selfOrderEnabled,proto3" json:"self_order_enabled,omitempty"`
 	// Enabled payment methods and current availability for this store.
-	PaymentMethods []*StorePaymentMethodStatus `protobuf:"bytes,20,rep,name=payment_methods,json=paymentMethods,proto3" json:"payment_methods,omitempty"`
-	UpdatedBy      string                      `protobuf:"bytes,15,opt,name=updated_by,json=updatedBy,proto3" json:"updated_by,omitempty"`
-	UpdatedAt      string                      `protobuf:"bytes,16,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	PaymentMethods       []*StorePaymentMethodStatus `protobuf:"bytes,20,rep,name=payment_methods,json=paymentMethods,proto3" json:"payment_methods,omitempty"`
+	UpdatedBy            string                      `protobuf:"bytes,15,opt,name=updated_by,json=updatedBy,proto3" json:"updated_by,omitempty"`
+	UpdatedAt            string                      `protobuf:"bytes,16,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	ServiceChargeRate    float64                     `protobuf:"fixed64,21,opt,name=service_charge_rate,json=serviceChargeRate,proto3" json:"service_charge_rate,omitempty"`
+	ServiceChargeTaxable bool                        `protobuf:"varint,22,opt,name=service_charge_taxable,json=serviceChargeTaxable,proto3" json:"service_charge_taxable,omitempty"`
+	MaxDiscountRate      float64                     `protobuf:"fixed64,23,opt,name=max_discount_rate,json=maxDiscountRate,proto3" json:"max_discount_rate,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *StoreSettings) Reset() {
@@ -240,6 +243,27 @@ func (x *StoreSettings) GetUpdatedAt() string {
 	return ""
 }
 
+func (x *StoreSettings) GetServiceChargeRate() float64 {
+	if x != nil {
+		return x.ServiceChargeRate
+	}
+	return 0
+}
+
+func (x *StoreSettings) GetServiceChargeTaxable() bool {
+	if x != nil {
+		return x.ServiceChargeTaxable
+	}
+	return false
+}
+
+func (x *StoreSettings) GetMaxDiscountRate() float64 {
+	if x != nil {
+		return x.MaxDiscountRate
+	}
+	return 0
+}
+
 type GetSettingsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -299,9 +323,12 @@ type UpdateSettingsRequest struct {
 	ShowKitchenPrint   bool   `protobuf:"varint,15,opt,name=show_kitchen_print,json=showKitchenPrint,proto3" json:"show_kitchen_print,omitempty"`
 	SelfOrderEnabled   bool   `protobuf:"varint,16,opt,name=self_order_enabled,json=selfOrderEnabled,proto3" json:"self_order_enabled,omitempty"`
 	// When omitted, payment method settings are left unchanged.
-	PaymentMethods []*StorePaymentMethodUpdate `protobuf:"bytes,17,rep,name=payment_methods,json=paymentMethods,proto3" json:"payment_methods,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	PaymentMethods       []*StorePaymentMethodUpdate `protobuf:"bytes,17,rep,name=payment_methods,json=paymentMethods,proto3" json:"payment_methods,omitempty"`
+	ServiceChargeRate    float64                     `protobuf:"fixed64,18,opt,name=service_charge_rate,json=serviceChargeRate,proto3" json:"service_charge_rate,omitempty"`
+	ServiceChargeTaxable bool                        `protobuf:"varint,19,opt,name=service_charge_taxable,json=serviceChargeTaxable,proto3" json:"service_charge_taxable,omitempty"`
+	MaxDiscountRate      float64                     `protobuf:"fixed64,20,opt,name=max_discount_rate,json=maxDiscountRate,proto3" json:"max_discount_rate,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *UpdateSettingsRequest) Reset() {
@@ -451,6 +478,27 @@ func (x *UpdateSettingsRequest) GetPaymentMethods() []*StorePaymentMethodUpdate 
 		return x.PaymentMethods
 	}
 	return nil
+}
+
+func (x *UpdateSettingsRequest) GetServiceChargeRate() float64 {
+	if x != nil {
+		return x.ServiceChargeRate
+	}
+	return 0
+}
+
+func (x *UpdateSettingsRequest) GetServiceChargeTaxable() bool {
+	if x != nil {
+		return x.ServiceChargeTaxable
+	}
+	return false
+}
+
+func (x *UpdateSettingsRequest) GetMaxDiscountRate() float64 {
+	if x != nil {
+		return x.MaxDiscountRate
+	}
+	return 0
 }
 
 type SettingsResponse struct {
@@ -1049,7 +1097,7 @@ var File_settings_v1_settings_proto protoreflect.FileDescriptor
 
 const file_settings_v1_settings_proto_rawDesc = "" +
 	"\n" +
-	"\x1asettings/v1/settings.proto\x12\vsettings.v1\x1a\x1cgoogle/api/annotations.proto\"\xa1\x06\n" +
+	"\x1asettings/v1/settings.proto\x12\vsettings.v1\x1a\x1cgoogle/api/annotations.proto\"\xb3\a\n" +
 	"\rStoreSettings\x12\x19\n" +
 	"\bstore_id\x18\x01 \x01(\tR\astoreId\x12\x19\n" +
 	"\btax_rate\x18\x02 \x01(\x01R\ataxRate\x12%\n" +
@@ -1074,8 +1122,11 @@ const file_settings_v1_settings_proto_rawDesc = "" +
 	"\n" +
 	"updated_by\x18\x0f \x01(\tR\tupdatedBy\x12\x1d\n" +
 	"\n" +
-	"updated_at\x18\x10 \x01(\tR\tupdatedAt\"\x14\n" +
-	"\x12GetSettingsRequest\"\xd0\x05\n" +
+	"updated_at\x18\x10 \x01(\tR\tupdatedAt\x12.\n" +
+	"\x13service_charge_rate\x18\x15 \x01(\x01R\x11serviceChargeRate\x124\n" +
+	"\x16service_charge_taxable\x18\x16 \x01(\bR\x14serviceChargeTaxable\x12*\n" +
+	"\x11max_discount_rate\x18\x17 \x01(\x01R\x0fmaxDiscountRate\"\x14\n" +
+	"\x12GetSettingsRequest\"\xe2\x06\n" +
 	"\x15UpdateSettingsRequest\x12\x19\n" +
 	"\btax_rate\x18\x01 \x01(\x01R\ataxRate\x12%\n" +
 	"\x0ereceipt_header\x18\x02 \x01(\tR\rreceiptHeader\x12%\n" +
@@ -1095,7 +1146,10 @@ const file_settings_v1_settings_proto_rawDesc = "" +
 	"showChange\x12,\n" +
 	"\x12show_kitchen_print\x18\x0f \x01(\bR\x10showKitchenPrint\x12,\n" +
 	"\x12self_order_enabled\x18\x10 \x01(\bR\x10selfOrderEnabled\x12N\n" +
-	"\x0fpayment_methods\x18\x11 \x03(\v2%.settings.v1.StorePaymentMethodUpdateR\x0epaymentMethods\"\x81\x01\n" +
+	"\x0fpayment_methods\x18\x11 \x03(\v2%.settings.v1.StorePaymentMethodUpdateR\x0epaymentMethods\x12.\n" +
+	"\x13service_charge_rate\x18\x12 \x01(\x01R\x11serviceChargeRate\x124\n" +
+	"\x16service_charge_taxable\x18\x13 \x01(\bR\x14serviceChargeTaxable\x12*\n" +
+	"\x11max_discount_rate\x18\x14 \x01(\x01R\x0fmaxDiscountRate\"\x81\x01\n" +
 	"\x10SettingsResponse\x126\n" +
 	"\bsettings\x18\x01 \x01(\v2\x1a.settings.v1.StoreSettingsR\bsettings\x125\n" +
 	"\n" +

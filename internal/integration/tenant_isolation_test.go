@@ -92,10 +92,10 @@ func TestTenantIsolation(t *testing.T) {
 		require.Len(t, list.Sales, 1)
 		assert.Equal(t, tenantA.sale.ID, list.Sales[0].ID)
 
-		err = svc.CancelSale(ctx, tenantB.sale.ID.String(), tenantB.user.ID.String(), tenantA.store.ID.String())
+		err = svc.CancelSale(ctx, tenantB.sale.ID.String(), tenantB.user.ID.String(), tenantA.store.ID.String(), "tenant isolation regression")
 		requireDenied(t, err)
 
-		err = svc.RefundSale(ctx, tenantB.sale.ID.String(), tenantB.user.ID.String(), tenantA.store.ID.String())
+		err = svc.RefundSale(ctx, tenantB.sale.ID.String(), tenantB.user.ID.String(), tenantA.store.ID.String(), "tenant isolation regression", "")
 		requireDenied(t, err)
 
 		// A client-supplied customer_id from another store must not be attached

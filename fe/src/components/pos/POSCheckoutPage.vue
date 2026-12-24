@@ -8,6 +8,7 @@ import { settingsService } from '@/services/settings';
 import { paymentService, type GatewayCheckout } from '@/services/payment';
 import { loadMidtransSnap, paymentReturnURL } from '@/lib/midtransSnap';
 import { categoryService } from '@/services/category';
+import { tableService } from '@/services/table';
 import { useCashierShift } from '@/composables/useCashierShift';
 import { useHeldOrders } from '@/composables/useHeldOrders';
 import { useUiStore } from '@/stores/ui';
@@ -39,6 +40,7 @@ import type {
   StoreSettings,
   StoreInfo,
   OrderChannel,
+  Table,
 } from '@/types';
 import { ORDER_CHANNEL_LABELS } from '@/types';
 import { RefreshCw, WifiOff } from '@lucide/vue';
@@ -155,6 +157,16 @@ async function handleCloseShift(
   return closeShift(shiftId, actualCash, closingCash);
 }
 
+async function handleCashMovement(input: { shiftId: string; type: 'IN' | 'OUT'; amount: number; reason: string; reference: string }) {
+  await cashierService.recordCashMovement({
+    shift_id: input.shiftId, type: input.type, amount: input.amount,
+    reason: input.reason, reference: input.reference || undefined,
+  });
+  ui.addToast('success', t('posShift.cashMovementSaved'));
+  await loadSummary(input.shiftId);
+  cacheSnapshot();
+}
+
 /** PosShiftDialogs → OUT/IN item ledger rows for the close dialog. */
 async function handleFetchShiftItems(
   shiftId: string
@@ -207,9 +219,21 @@ async function loadCategories() {
   }
 }
 
+async function loadTables() {
+  try {
+    const res = await tableService.list({ is_active: 'true', page: 1, per_page: 100 });
+    tables.value = res.tables ?? [];
+  } catch {
+    tables.value = [];
+  }
+}
+
 const cart = ref<CartItem[]>([]);
 const discount = ref(0);
+const discountType = ref<'AMOUNT' | 'PERCENT'>('AMOUNT');
 const taxRate = ref(11);
+const tables = ref<Table[]>([]);
+const selectedTableId = ref('');
 /** Free-text customer name typed by the cashier ('' = walk-in). */
 const customerName = ref('');
 const customers = ref<Customer[]>([]);
@@ -258,6 +282,7 @@ const PAY_METHOD_KEYS: Record<string, string> = {
   QRIS: 'qris',
   EWALLET: 'ewallet',
   MIDTRANS: 'midtrans',
+  SPLIT: 'split',
   OTHER: 'other',
 };
 
@@ -316,7 +341,7 @@ async function resumeGatewayPayment() {
     if (!await authStore.restoreSession()) throw new Error(t('paymentReturn.loginRequired'));
     const checkout = await paymentService.getGatewayCheckoutStatus(attemptID);
     if (checkout.status === 'PAID') completeGatewaySale();
-    else if (['FAILED', 'EXPIRED', 'CANCELLED'].includes(checkout.status)) {
+    else if (['FAILED', 'EXPIRED', 'CANCELLED', 'REFUNDED'].includes(checkout.status)) {
       ui.addToast('error', t('admin.pos.midtransFailed'));
     } else {
       ui.addToast('warning', t('admin.pos.midtransPending'));
@@ -344,8 +369,12 @@ async function startSelfOrderGatewayCheckout(saleID: string, onSuccess: () => vo
 }
 
 const subtotal = computed(() => pendingSaleForPayment.value?.sale.subtotal ?? cart.value.reduce((sum, item) => sum + item.unit_price * item.quantity, 0));
-const taxAmount = computed(() => pendingSaleForPayment.value?.sale.tax ?? Math.round(subtotal.value * (taxRate.value / 100)));
-const grandTotal = computed(() => pendingSaleForPayment.value?.sale.grand_total ?? subtotal.value + taxAmount.value - discount.value);
+const discountAmount = computed(() => pendingSaleForPayment.value?.sale.discount ?? (discountType.value === 'PERCENT' ? subtotal.value * discount.value / 100 : discount.value));
+const netSubtotal = computed(() => Math.max(0, subtotal.value - discountAmount.value));
+const serviceChargeRate = computed(() => pendingSaleForPayment.value?.sale.service_charge_rate ?? settings.value?.service_charge_rate ?? 0);
+const serviceChargeAmount = computed(() => pendingSaleForPayment.value?.sale.service_charge ?? netSubtotal.value * serviceChargeRate.value / 100);
+const taxAmount = computed(() => pendingSaleForPayment.value?.sale.tax ?? Math.round((netSubtotal.value + (settings.value?.service_charge_taxable ? serviceChargeAmount.value : 0)) * (defaultTaxRate.value / 100)));
+const grandTotal = computed(() => pendingSaleForPayment.value?.sale.grand_total ?? netSubtotal.value + serviceChargeAmount.value + taxAmount.value);
 const paymentDue = computed(() => Math.max(0, Math.round((grandTotal.value - (pendingSaleForPayment.value?.amount_paid ?? 0)) * 100) / 100));
 /** SKU → total quantity in the cart (live stock badges in PosProductBrowser). */
 const cartQuantities = computed(() => {
@@ -477,9 +506,11 @@ function removeItem(item: CartItem) {
 function clearCart() {
   cart.value = [];
   discount.value = 0;
+  discountType.value = 'AMOUNT';
   taxRate.value = defaultTaxRate.value;
   customerName.value = '';
   orderChannel.value = 'dinein';
+  selectedTableId.value = '';
 }
 
 function clearPendingSaleQuery() {
@@ -516,7 +547,10 @@ async function loadPendingSaleFromURL() {
       original_stock: item.quantity,
     }));
     discount.value = detail.sale.discount;
-    taxRate.value = detail.sale.subtotal > 0 ? (detail.sale.tax / detail.sale.subtotal) * 100 : 0;
+    discountType.value = detail.sale.discount_type === 'PERCENT' ? 'PERCENT' : 'AMOUNT';
+    taxRate.value = detail.sale.tax_rate ?? defaultTaxRate.value;
+    orderChannel.value = detail.sale.order_channel === 'TAKEAWAY' ? 'takeaway' : detail.sale.order_channel === 'DELIVERY' ? 'delivery' : detail.sale.order_channel === 'OTHER' ? 'other' : 'dinein';
+    selectedTableId.value = detail.sale.table_id ?? '';
     customerName.value = detail.sale.customer_name || '';
   } catch (error) {
     clearPendingSaleQuery();
@@ -574,7 +608,12 @@ async function holdCurrentCart(opts: { silent?: boolean } = {}): Promise<boolean
       label,
       items: holdableCartItems.value,
       discount: discount.value,
+      discount_type: discountType.value,
       tax_rate: taxRate.value,
+      service_charge_rate: settings.value?.service_charge_rate ?? 0,
+      service_charge_taxable: settings.value?.service_charge_taxable ?? true,
+      order_channel: orderChannel.value,
+      table_id: selectedTableId.value,
       customer_id: '',
       customer_name: holdName || undefined,
     });
@@ -710,7 +749,10 @@ async function performRestore(h: HeldOrder) {
     for (const n of notices) ui.addToast(n.type, n.text);
     pushItemsToCart(items);
     discount.value = order.discount || 0;
+    discountType.value = order.discount_type || 'AMOUNT';
     taxRate.value = order.tax_rate;
+    orderChannel.value = order.order_channel || 'dinein';
+    selectedTableId.value = order.table_id || '';
     // Holds saved before the name-input era only carry customer_id — resolve
     // its name (best-effort) so the field isn't silently blanked.
     customerName.value =
@@ -795,6 +837,9 @@ async function payPendingSale(payload: {
       })),
       subtotal: pending.sale.subtotal,
       discount: pending.sale.discount,
+      serviceCharge: pending.sale.service_charge ?? 0,
+      serviceChargeRate: pending.sale.service_charge_rate ?? 0,
+      taxRate: pending.sale.tax_rate ?? 0,
       tax: pending.sale.tax,
       total: pending.sale.grand_total,
       paid: pending.amount_paid + amount,
@@ -833,7 +878,8 @@ function buildSalePayload(
   typedName: string,
   paymentMethod: string,
   paidAmount: number,
-  notes: string
+  notes: string,
+  payments: { payment_method: string; amount: number }[] = []
 ): CreateSaleRequest {
   return {
     store_id: storeId,
@@ -847,9 +893,13 @@ function buildSalePayload(
       unit_price: i.unit_price,
     })),
     discount: discount.value,
+    discount_type: discountType.value,
     tax_rate: taxRate.value,
+    order_channel: orderChannel.value === 'dinein' ? 'DINE_IN' : orderChannel.value.toUpperCase() as CreateSaleRequest['order_channel'],
+    table_id: selectedTableId.value || undefined,
     payment_method: paymentMethod,
     amount_paid: paidAmount,
+    payments,
     notes: notes || undefined,
   };
 }
@@ -861,6 +911,9 @@ function showReceipt(opts: {
   lines: ReceiptLine[];
   subtotal: number;
   discount: number;
+  serviceCharge: number;
+  serviceChargeRate: number;
+  taxRate: number;
   tax: number;
   total: number;
   paid: number;
@@ -878,11 +931,13 @@ function showReceipt(opts: {
     created_at: opts.createdAt,
     cashier_name: authStore.userName,
     customer_name: opts.customerName,
-    tax_rate: taxRate.value,
+    tax_rate: opts.taxRate,
     payment_method_label: t(`admin.payments.${methodLabelKey}`),
     items: opts.lines,
     subtotal: opts.subtotal,
     discount: opts.discount,
+    service_charge: opts.serviceCharge,
+    service_charge_rate: opts.serviceChargeRate,
     tax: opts.tax,
     total: opts.total,
     paid: opts.paid,
@@ -959,6 +1014,9 @@ function queueOfflineSale(opts: {
     lines: opts.lines,
     subtotal: subtotal.value,
     discount: discount.value,
+    serviceCharge: serviceChargeAmount.value,
+    serviceChargeRate: serviceChargeRate.value,
+    taxRate: taxRate.value,
     tax: taxAmount.value,
     total: grandTotal.value,
     paid: opts.paidAmount,
@@ -986,6 +1044,7 @@ async function submitSale(payload: {
   customer_name: string;
   payment_method: string;
   amount_paid: number;
+  payments: { payment_method: string; amount: number }[];
   notes: string;
 }) {
   const offlineNow = !isOnline.value;
@@ -1056,7 +1115,8 @@ async function submitSale(payload: {
       typedName,
       onlineGateway ? '' : payload.payment_method,
       onlineGateway ? 0 : paidAmount,
-      payload.notes
+      payload.notes,
+      payload.payments
     );
 
     if (offlineNow) {
@@ -1093,6 +1153,9 @@ async function submitSale(payload: {
         lines: saleLines,
         subtotal: Number(detail.sale.subtotal) || subtotal.value,
         discount: detail.sale.discount !== undefined && Number(detail.sale.discount) ? Number(detail.sale.discount) : discount.value,
+        serviceCharge: detail.sale.service_charge ?? serviceChargeAmount.value,
+        serviceChargeRate: detail.sale.service_charge_rate ?? serviceChargeRate.value,
+        taxRate: detail.sale.tax_rate ?? taxRate.value,
         tax: detail.sale.tax !== undefined && Number(detail.sale.tax) ? Number(detail.sale.tax) : taxAmount.value,
         total: Number(detail.sale.grand_total) || grandTotal.value,
         paid: paidAmount,
@@ -1141,7 +1204,7 @@ watch(isReady, async (r) => {
     checkingShift.value = true;
     try {
       if (isOnline.value) {
-        await Promise.all([loadStoreSettings(), loadCategories()]);
+        await Promise.all([loadStoreSettings(), loadCategories(), loadTables()]);
         // Fresh carts adopt the store's default tax rate (settings).
         if (cart.value.length === 0) taxRate.value = defaultTaxRate.value;
         await refreshLive();
@@ -1409,8 +1472,18 @@ onUnmounted(() => {
                 </div>
                 <div class="flex items-center justify-between text-sm">
                   <span class="text-muted-foreground">{{ t('admin.pos.discount') }}</span>
-                  <Input v-if="!pendingSaleForPayment" v-model.number="discount" type="number" min="0" class="w-24 h-8 text-right text-sm tabular-nums" />
-                  <span v-else class="tabular-nums">-{{ formatCurrency(discount) }}</span>
+                  <div v-if="!pendingSaleForPayment" class="flex items-center gap-1">
+                    <Input v-model.number="discount" type="number" min="0" :max="discountType === 'PERCENT' ? settings?.max_discount_rate ?? 100 : undefined" class="w-24 h-8 text-right text-sm tabular-nums" />
+                    <select v-model="discountType" class="h-8 rounded-md border bg-background px-1 text-xs">
+                      <option value="AMOUNT">Rp</option>
+                      <option value="PERCENT">%</option>
+                    </select>
+                  </div>
+                  <span v-else class="tabular-nums">-{{ formatCurrency(discountAmount) }}</span>
+                </div>
+                <div v-if="serviceChargeAmount > 0" class="flex justify-between text-sm">
+                  <span class="text-muted-foreground">{{ t('admin.pos.serviceCharge') }}</span>
+                  <span class="tabular-nums">{{ formatCurrency(serviceChargeAmount) }}</span>
                 </div>
                 <div class="flex items-center justify-between text-sm" v-if="taxRate > 0 ">
                   <span class="text-muted-foreground">{{ t('admin.pos.taxRate') }} {{ taxRate > 0 ? "("+taxRate+")" : "" }}</span>
@@ -1421,11 +1494,11 @@ onUnmounted(() => {
 
               <!-- Grand total bar: channel selector, total, dan action terpisah -->
               <div class="flex flex-col gap-3 rounded-md border-t pt-3">
-                <PosOrderChannelSelector v-if="!pendingSaleForPayment" v-model:model-value="orderChannel" />
+                <PosOrderChannelSelector v-if="!pendingSaleForPayment" v-model:model-value="orderChannel" v-model:table-id="selectedTableId" :tables="tables" />
                 <div class="flex items-center justify-end gap-2">
                   <Button
                     class="h-10 min-w-0 flex-1 px-4 text-sm sm:h-8 sm:flex-none"
-                    :disabled="cart.length === 0 || paymentDue <= 0"
+                    :disabled="cart.length === 0 || paymentDue <= 0 || (!pendingSaleForPayment && orderChannel === 'dinein' && !selectedTableId)"
                     @click="openPayment"
                   >
                     {{ t('admin.pos.pay') }} {{ formatCurrency(pendingSaleForPayment ? paymentDue : grandTotal) }}
@@ -1450,6 +1523,7 @@ onUnmounted(() => {
       :close-shift-action="handleCloseShift"
       :load-summary-action="loadSummary"
       :fetch-shift-items-action="handleFetchShiftItems"
+      :cash-movement-action="handleCashMovement"
     />
 
     <!-- Payment dialog (PosPaymentDialog.vue) -->

@@ -14,9 +14,10 @@ interface CartLine {
   quantity: number;
 }
 
-const { cart, subtotal, tax, total, submitting, orderError } = defineProps<{
+const { cart, subtotal, serviceCharge, tax, total, submitting, orderError } = defineProps<{
   cart: CartLine[];
   subtotal: number;
+  serviceCharge: number;
   tax: number;
   total: number;
   submitting: boolean;
@@ -52,6 +53,7 @@ const t = useLocaleStore().t;
 
     <div class="space-y-1 border-t pt-2 text-sm">
       <div class="flex justify-between"><span class="text-muted-foreground">{{ t('selfOrder.subtotal') }}</span><span class="tabular-nums">{{ formatCurrency(subtotal) }}</span></div>
+      <div v-if="serviceCharge > 0" class="flex justify-between"><span class="text-muted-foreground">{{ t('selfOrder.serviceCharge') }}</span><span class="tabular-nums">{{ formatCurrency(serviceCharge) }}</span></div>
       <div class="flex justify-between"><span class="text-muted-foreground">{{ t('selfOrder.tax') }}</span><span class="tabular-nums">{{ formatCurrency(tax) }}</span></div>
       <div class="flex justify-between font-bold"><span>{{ t('selfOrder.total') }}</span><span class="tabular-nums">{{ formatCurrency(total) }}</span></div>
     </div>

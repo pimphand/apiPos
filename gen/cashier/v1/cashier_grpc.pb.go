@@ -19,13 +19,15 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	CashierService_OpenShift_FullMethodName       = "/cashier.v1.CashierService/OpenShift"
-	CashierService_CloseShift_FullMethodName      = "/cashier.v1.CashierService/CloseShift"
-	CashierService_GetCurrentShift_FullMethodName = "/cashier.v1.CashierService/GetCurrentShift"
-	CashierService_GetShift_FullMethodName        = "/cashier.v1.CashierService/GetShift"
-	CashierService_ListShifts_FullMethodName      = "/cashier.v1.CashierService/ListShifts"
-	CashierService_GetShiftSummary_FullMethodName = "/cashier.v1.CashierService/GetShiftSummary"
-	CashierService_ListShiftItems_FullMethodName  = "/cashier.v1.CashierService/ListShiftItems"
+	CashierService_OpenShift_FullMethodName          = "/cashier.v1.CashierService/OpenShift"
+	CashierService_CloseShift_FullMethodName         = "/cashier.v1.CashierService/CloseShift"
+	CashierService_GetCurrentShift_FullMethodName    = "/cashier.v1.CashierService/GetCurrentShift"
+	CashierService_GetShift_FullMethodName           = "/cashier.v1.CashierService/GetShift"
+	CashierService_ListShifts_FullMethodName         = "/cashier.v1.CashierService/ListShifts"
+	CashierService_GetShiftSummary_FullMethodName    = "/cashier.v1.CashierService/GetShiftSummary"
+	CashierService_ListShiftItems_FullMethodName     = "/cashier.v1.CashierService/ListShiftItems"
+	CashierService_RecordCashMovement_FullMethodName = "/cashier.v1.CashierService/RecordCashMovement"
+	CashierService_ReviewShift_FullMethodName        = "/cashier.v1.CashierService/ReviewShift"
 )
 
 // CashierServiceClient is the client API for CashierService service.
@@ -50,6 +52,8 @@ type CashierServiceClient interface {
 	GetShiftSummary(ctx context.Context, in *GetShiftSummaryRequest, opts ...grpc.CallOption) (*ShiftSummaryResponse, error)
 	// ListShiftItems lists the per-item OUT/IN ledger of a shift
 	ListShiftItems(ctx context.Context, in *ListShiftItemsRequest, opts ...grpc.CallOption) (*ListShiftItemsResponse, error)
+	RecordCashMovement(ctx context.Context, in *RecordCashMovementRequest, opts ...grpc.CallOption) (*RecordCashMovementResponse, error)
+	ReviewShift(ctx context.Context, in *ReviewShiftRequest, opts ...grpc.CallOption) (*ReviewShiftResponse, error)
 }
 
 type cashierServiceClient struct {
@@ -130,6 +134,26 @@ func (c *cashierServiceClient) ListShiftItems(ctx context.Context, in *ListShift
 	return out, nil
 }
 
+func (c *cashierServiceClient) RecordCashMovement(ctx context.Context, in *RecordCashMovementRequest, opts ...grpc.CallOption) (*RecordCashMovementResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecordCashMovementResponse)
+	err := c.cc.Invoke(ctx, CashierService_RecordCashMovement_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *cashierServiceClient) ReviewShift(ctx context.Context, in *ReviewShiftRequest, opts ...grpc.CallOption) (*ReviewShiftResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReviewShiftResponse)
+	err := c.cc.Invoke(ctx, CashierService_ReviewShift_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // CashierServiceServer is the server API for CashierService service.
 // All implementations must embed UnimplementedCashierServiceServer
 // for forward compatibility.
@@ -152,6 +176,8 @@ type CashierServiceServer interface {
 	GetShiftSummary(context.Context, *GetShiftSummaryRequest) (*ShiftSummaryResponse, error)
 	// ListShiftItems lists the per-item OUT/IN ledger of a shift
 	ListShiftItems(context.Context, *ListShiftItemsRequest) (*ListShiftItemsResponse, error)
+	RecordCashMovement(context.Context, *RecordCashMovementRequest) (*RecordCashMovementResponse, error)
+	ReviewShift(context.Context, *ReviewShiftRequest) (*ReviewShiftResponse, error)
 	mustEmbedUnimplementedCashierServiceServer()
 }
 
@@ -182,6 +208,12 @@ func (UnimplementedCashierServiceServer) GetShiftSummary(context.Context, *GetSh
 }
 func (UnimplementedCashierServiceServer) ListShiftItems(context.Context, *ListShiftItemsRequest) (*ListShiftItemsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListShiftItems not implemented")
+}
+func (UnimplementedCashierServiceServer) RecordCashMovement(context.Context, *RecordCashMovementRequest) (*RecordCashMovementResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RecordCashMovement not implemented")
+}
+func (UnimplementedCashierServiceServer) ReviewShift(context.Context, *ReviewShiftRequest) (*ReviewShiftResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReviewShift not implemented")
 }
 func (UnimplementedCashierServiceServer) mustEmbedUnimplementedCashierServiceServer() {}
 func (UnimplementedCashierServiceServer) testEmbeddedByValue()                        {}
@@ -330,6 +362,42 @@ func _CashierService_ListShiftItems_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _CashierService_RecordCashMovement_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RecordCashMovementRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CashierServiceServer).RecordCashMovement(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CashierService_RecordCashMovement_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CashierServiceServer).RecordCashMovement(ctx, req.(*RecordCashMovementRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CashierService_ReviewShift_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReviewShiftRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CashierServiceServer).ReviewShift(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CashierService_ReviewShift_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CashierServiceServer).ReviewShift(ctx, req.(*ReviewShiftRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // CashierService_ServiceDesc is the grpc.ServiceDesc for CashierService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -364,6 +432,14 @@ var CashierService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListShiftItems",
 			Handler:    _CashierService_ListShiftItems_Handler,
+		},
+		{
+			MethodName: "RecordCashMovement",
+			Handler:    _CashierService_RecordCashMovement_Handler,
+		},
+		{
+			MethodName: "ReviewShift",
+			Handler:    _CashierService_ReviewShift_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

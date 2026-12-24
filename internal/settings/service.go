@@ -37,9 +37,12 @@ type PaymentMethodStatus struct {
 
 // UpdateParams carries the full desired settings state (upsert semantics).
 type UpdateParams struct {
-	TaxRate       float64
-	ReceiptHeader string
-	ReceiptFooter string
+	TaxRate              float64
+	ServiceChargeRate    float64
+	ServiceChargeTaxable bool
+	MaxDiscountRate      float64
+	ReceiptHeader        string
+	ReceiptFooter        string
 	// ReceiptFooterAlign: "left", "center" or "right" (empty = center).
 	ReceiptFooterAlign string
 	ShowStoreName      bool
@@ -123,6 +126,12 @@ func (s *Service) UpdateSettings(ctx context.Context, params UpdateParams) (*Sav
 	if params.TaxRate < 0 || params.TaxRate > 100 {
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Tax rate must be between 0 and 100", nil)
 	}
+	if params.ServiceChargeRate < 0 || params.ServiceChargeRate > 100 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Service charge rate must be between 0 and 100", nil)
+	}
+	if params.MaxDiscountRate < 0 || params.MaxDiscountRate > 100 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Maximum discount rate must be between 0 and 100", nil)
+	}
 	if !validFooterAligns[params.ReceiptFooterAlign] {
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Footer align must be left, center or right", nil)
 	}
@@ -174,18 +183,21 @@ func (s *Service) UpdateSettings(ctx context.Context, params UpdateParams) (*Sav
 	}
 
 	now := gormdb.StoreSetting{
-		StoreID:            uuid.MustParse(storeID),
-		TaxRate:            params.TaxRate,
-		ReceiptHeader:      params.ReceiptHeader,
-		ReceiptFooter:      params.ReceiptFooter,
-		ReceiptFooterAlign: align,
-		ShowStoreName:      params.ShowStoreName,
-		ShowStoreContact:   params.ShowStoreContact,
-		ShowCashier:        params.ShowCashier,
-		ShowCustomer:       params.ShowCustomer,
-		ShowItemSKU:        params.ShowItemSKU,
-		ShowItemBarcode:    params.ShowItemBarcode,
-		ShowDiscount:       params.ShowDiscount, ShowTax: params.ShowTax,
+		StoreID:              uuid.MustParse(storeID),
+		TaxRate:              params.TaxRate,
+		ServiceChargeRate:    params.ServiceChargeRate,
+		ServiceChargeTaxable: params.ServiceChargeTaxable,
+		MaxDiscountRate:      params.MaxDiscountRate,
+		ReceiptHeader:        params.ReceiptHeader,
+		ReceiptFooter:        params.ReceiptFooter,
+		ReceiptFooterAlign:   align,
+		ShowStoreName:        params.ShowStoreName,
+		ShowStoreContact:     params.ShowStoreContact,
+		ShowCashier:          params.ShowCashier,
+		ShowCustomer:         params.ShowCustomer,
+		ShowItemSKU:          params.ShowItemSKU,
+		ShowItemBarcode:      params.ShowItemBarcode,
+		ShowDiscount:         params.ShowDiscount, ShowTax: params.ShowTax,
 		ShowPayment:      params.ShowPayment,
 		ShowChange:       params.ShowChange,
 		ShowKitchenPrint: params.ShowKitchenPrint,
@@ -359,19 +371,21 @@ type SaveResult struct {
 func defaultSetting(storeID string) *gormdb.StoreSetting {
 	id, _ := uuid.Parse(storeID)
 	return &gormdb.StoreSetting{
-		StoreID:          id,
-		TaxRate:          DefaultTaxRate,
-		ShowStoreName:    true,
-		ShowStoreContact: true,
-		ShowCashier:      true,
-		ShowCustomer:     true,
-		ShowItemSKU:      false,
-		ShowItemBarcode:  false,
-		ShowDiscount:     true,
-		ShowTax:          true,
-		ShowPayment:      true,
-		ShowChange:       true,
-		ShowKitchenPrint: true,
-		SelfOrderEnabled: false,
+		StoreID:              id,
+		TaxRate:              DefaultTaxRate,
+		ServiceChargeTaxable: true,
+		MaxDiscountRate:      100,
+		ShowStoreName:        true,
+		ShowStoreContact:     true,
+		ShowCashier:          true,
+		ShowCustomer:         true,
+		ShowItemSKU:          false,
+		ShowItemBarcode:      false,
+		ShowDiscount:         true,
+		ShowTax:              true,
+		ShowPayment:          true,
+		ShowChange:           true,
+		ShowKitchenPrint:     true,
+		SelfOrderEnabled:     false,
 	}
 }

@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 
 	salev1 "apiPos/gen/sale/v1"
 	"github.com/google/uuid"
@@ -9,6 +10,7 @@ import (
 
 	"apiPos/internal/apperror"
 	gormdb "apiPos/internal/database/gorm"
+	paymentgateway "apiPos/internal/payment/gateway"
 	"apiPos/internal/repository"
 	"apiPos/internal/sale"
 )
@@ -19,11 +21,16 @@ type SaleHandler struct {
 	service *sale.Service
 	repos   *repository.Repositories
 	logs    *ActivityLogger
+	gateway *paymentgateway.Service
 }
 
 // NewSaleHandler creates a new sale Handler
-func NewSaleHandler(service *sale.Service, repos *repository.Repositories, logs *ActivityLogger) *SaleHandler {
-	return &SaleHandler{service: service, repos: repos, logs: logs}
+func NewSaleHandler(service *sale.Service, repos *repository.Repositories, logs *ActivityLogger, gateways ...*paymentgateway.Service) *SaleHandler {
+	handler := &SaleHandler{service: service, repos: repos, logs: logs}
+	if len(gateways) > 0 {
+		handler.gateway = gateways[0]
+	}
+	return handler
 }
 
 // CreateSale creates a new sale (checkout)
@@ -47,19 +54,30 @@ func (h *SaleHandler) CreateSale(ctx context.Context, req *salev1.CreateSaleRequ
 			Discount:  item.Discount,
 		})
 	}
+	var tenders []sale.PaymentTender
+	for _, payment := range req.Payments {
+		if payment == nil {
+			continue
+		}
+		tenders = append(tenders, sale.PaymentTender{Method: payment.PaymentMethod, Amount: payment.Amount, Reference: payment.Reference})
+	}
 	detail, err := h.service.CreateSale(ctx, sale.CreateSaleRequest{
 		StoreID:          storeID,
 		CustomerID:       req.CustomerId,
 		CustomerName:     req.CustomerName,
 		Notes:            req.Notes,
+		OrderChannel:     req.OrderChannel,
+		TableID:          req.TableId,
 		CheckoutID:       incomingSaleHeader(ctx, "idempotency-key"),
 		ExpectedShiftID:  incomingSaleHeader(ctx, "x-cashier-shift-id"),
 		Items:            items,
 		Discount:         req.Discount,
+		DiscountType:     req.DiscountType,
 		TaxRate:          req.TaxRate,
 		PaymentMethod:    req.PaymentMethod,
 		AmountPaid:       req.AmountPaid,
 		PaymentReference: req.PaymentReference,
+		Payments:         tenders,
 		CreatedBy:        userID,
 	})
 	if err != nil {
@@ -189,7 +207,7 @@ func (h *SaleHandler) CancelSale(ctx context.Context, req *salev1.CancelSaleRequ
 		return nil, apperror.MapError(err).GRPCStatus().Err()
 	}
 
-	err = h.service.CancelSale(ctx, req.Id, userID, storeID)
+	err = h.service.CancelSale(ctx, req.Id, userID, storeID, req.Reason)
 	if err != nil {
 		return nil, apperror.MapError(err).GRPCStatus().Err()
 	}
@@ -199,8 +217,8 @@ func (h *SaleHandler) CancelSale(ctx context.Context, req *salev1.CancelSaleRequ
 		return nil, apperror.MapError(err).GRPCStatus().Err()
 	}
 
-	h.logs.Log(ctx, "CANCEL", "sales", req.Id,
-		`{"invoice_number":"`+detail.Sale.InvoiceNumber+`"}`)
+	metadata, _ := json.Marshal(map[string]string{"invoice_number": detail.Sale.InvoiceNumber, "reason": req.Reason})
+	h.logs.Log(ctx, "CANCEL", "sales", req.Id, string(metadata))
 
 	return &salev1.SaleResponse{
 		Sale: toProtoSale(&detail.Sale, h.repos),
@@ -216,7 +234,22 @@ func (h *SaleHandler) RefundSale(ctx context.Context, req *salev1.RefundSaleRequ
 		return nil, apperror.MapError(err).GRPCStatus().Err()
 	}
 
-	err = h.service.RefundSale(ctx, req.Id, userID, storeID)
+	before, err := h.service.GetSale(ctx, req.Id, storeID)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	qrisRefund := appliedPaymentAmount(before.Payments, before.Sale.GrandTotal, "QRIS")
+	providerRefundID := ""
+	if qrisRefund > 0 {
+		if h.gateway == nil {
+			return nil, apperror.MapError(apperror.Wrap(apperror.ErrFailedPrecondition, "Payment provider refund is unavailable", nil)).GRPCStatus().Err()
+		}
+		providerRefundID, err = h.gateway.RefundPaidSale(ctx, req.Id, storeID, qrisRefund, req.Reason)
+		if err != nil {
+			return nil, apperror.MapError(err).GRPCStatus().Err()
+		}
+	}
+	err = h.service.RefundSale(ctx, req.Id, userID, storeID, req.Reason, providerRefundID)
 	if err != nil {
 		return nil, apperror.MapError(err).GRPCStatus().Err()
 	}
@@ -226,32 +259,114 @@ func (h *SaleHandler) RefundSale(ctx context.Context, req *salev1.RefundSaleRequ
 		return nil, apperror.MapError(err).GRPCStatus().Err()
 	}
 
-	h.logs.Log(ctx, "REFUND", "sales", req.Id,
-		`{"invoice_number":"`+detail.Sale.InvoiceNumber+`"}`)
+	metadata, _ := json.Marshal(map[string]string{"invoice_number": detail.Sale.InvoiceNumber, "reason": req.Reason})
+	h.logs.Log(ctx, "REFUND", "sales", req.Id, string(metadata))
 
 	return &salev1.SaleResponse{
 		Sale: toProtoSale(&detail.Sale, h.repos),
 	}, nil
 }
 
+func appliedPaymentAmount(payments []gormdb.Payment, total float64, method string) float64 {
+	remaining, applied := total, 0.0
+	for _, payment := range payments {
+		if remaining <= 0 {
+			break
+		}
+		amount := payment.Amount
+		if amount > remaining {
+			amount = remaining
+		}
+		if payment.PaymentMethod == method {
+			applied += amount
+		}
+		remaining -= amount
+	}
+	return applied
+}
+
+func (h *SaleHandler) MoveSaleTable(ctx context.Context, req *salev1.MoveSaleTableRequest) (*salev1.MoveSaleTableResponse, error) {
+	storeID, err := scopeStore(ctx, "")
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	before, err := h.service.GetSale(ctx, req.Id, storeID)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	updated, err := h.service.MoveSaleTable(ctx, req.Id, req.TableId, storeID)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	metadata, _ := json.Marshal(map[string]string{"from_table_id": uuidPtrString(before.Sale.TableID), "to_table_id": req.TableId, "table_no": updated.TableNo})
+	h.logs.Log(ctx, "UPDATE", "sales", req.Id, string(metadata))
+	return &salev1.MoveSaleTableResponse{Sale: toProtoSale(updated, h.repos)}, nil
+}
+
+func (h *SaleHandler) MergePendingSales(ctx context.Context, req *salev1.MergePendingSalesRequest) (*salev1.MergePendingSalesResponse, error) {
+	storeID, err := scopeStore(ctx, "")
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	merged, err := h.service.MergePendingSales(ctx, req.TargetId, req.SourceId, storeID, req.Reason)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	metadata, _ := json.Marshal(map[string]string{"source_sale_id": req.SourceId, "reason": req.Reason})
+	h.logs.Log(ctx, "UPDATE", "sales", req.TargetId, string(metadata))
+	h.logs.Log(ctx, "CANCEL", "sales", req.SourceId, string(metadata))
+	return &salev1.MergePendingSalesResponse{Sale: toProtoSale(merged, h.repos)}, nil
+}
+
+func (h *SaleHandler) SplitPendingSale(ctx context.Context, req *salev1.SplitPendingSaleRequest) (*salev1.SplitPendingSaleResponse, error) {
+	storeID, err := scopeStore(ctx, "")
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	selections := make([]sale.SplitItemInput, 0, len(req.Items))
+	for _, item := range req.Items {
+		if item != nil {
+			selections = append(selections, sale.SplitItemInput{SaleItemID: item.SaleItemId, Quantity: item.Quantity})
+		}
+	}
+	created, err := h.service.SplitPendingSale(ctx, req.Id, storeID, getUserIDFromContext(ctx), selections)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	metadata, _ := json.Marshal(map[string]string{"parent_sale_id": req.Id, "child_sale_id": created.ID.String()})
+	h.logs.Log(ctx, "CREATE", "sales", created.ID.String(), string(metadata))
+	h.logs.Log(ctx, "UPDATE", "sales", req.Id, string(metadata))
+	return &salev1.SplitPendingSaleResponse{Sale: toProtoSale(created, h.repos)}, nil
+}
+
 // toProtoSale converts a GORM Sale to proto Sale
 func toProtoSale(s *gormdb.Sale, repos *repository.Repositories) *salev1.Sale {
 	proto := &salev1.Sale{
-		Id:            s.ID.String(),
-		InvoiceNumber: s.InvoiceNumber,
-		StoreId:       s.StoreID.String(),
-		CashierId:     s.CashierID.String(),
-		CustomerId:    customerIDStr(s.CustomerID),
-		Notes:         strPtrVal(s.Notes),
-		TableNo:       s.TableNo,
-		Subtotal:      s.Subtotal,
-		Discount:      s.Discount,
-		Tax:           s.Tax,
-		GrandTotal:    s.GrandTotal,
-		Status:        s.Status,
-		OrderSource:   s.OrderSource,
-		CreatedAt:     s.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
-		UpdatedAt:     s.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"),
+		Id:                   s.ID.String(),
+		InvoiceNumber:        s.InvoiceNumber,
+		StoreId:              s.StoreID.String(),
+		CashierId:            s.CashierID.String(),
+		CustomerId:           customerIDStr(s.CustomerID),
+		Notes:                strPtrVal(s.Notes),
+		TableNo:              s.TableNo,
+		OrderChannel:         s.OrderChannel,
+		TableId:              uuidPtrString(s.TableID),
+		ServiceCharge:        s.ServiceCharge,
+		ServiceChargeRate:    s.ServiceChargeRate,
+		TaxRate:              s.TaxRate,
+		DiscountType:         s.DiscountType,
+		ParentSaleId:         uuidPtrString(s.ParentSaleID),
+		CancelReason:         strPtrVal(s.CancelReason),
+		RefundReason:         strPtrVal(s.RefundReason),
+		ServiceChargeTaxable: s.ServiceChargeTaxable,
+		Subtotal:             s.Subtotal,
+		Discount:             s.Discount,
+		Tax:                  s.Tax,
+		GrandTotal:           s.GrandTotal,
+		Status:               s.Status,
+		OrderSource:          s.OrderSource,
+		CreatedAt:            s.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+		UpdatedAt:            s.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"),
 	}
 
 	// Load store name

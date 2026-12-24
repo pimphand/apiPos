@@ -2,6 +2,8 @@ package handler
 
 import (
 	"context"
+	"strings"
+	"time"
 
 	cashierpb "apiPos/gen/cashier/v1"
 	"apiPos/internal/apperror"
@@ -9,6 +11,7 @@ import (
 	"apiPos/internal/cashier"
 	gormdb "apiPos/internal/database/gorm"
 	"apiPos/internal/repository"
+	"github.com/google/uuid"
 )
 
 // CashierHandler implements the CashierService gRPC server
@@ -166,6 +169,12 @@ func (h *CashierHandler) GetShiftSummary(ctx context.Context, req *cashierpb.Get
 		RevenueByMethod:   detail.RevenueByMethod,
 		ItemsOutTotal:     detail.ItemsOutTotal,
 		ItemsInTotal:      detail.ItemsInTotal,
+		CashIn:            detail.Shift.CashIn,
+		CashOut:           detail.Shift.CashOut,
+		ReviewStatus:      detail.Shift.ReviewStatus,
+		ReviewNote:        detail.Shift.ReviewNote,
+		ReviewedBy:        optionalUUID(detail.Shift.ReviewedBy),
+		ReviewedAt:        optionalTime(detail.Shift.ReviewedAt),
 	}, nil
 }
 
@@ -189,6 +198,40 @@ func (h *CashierHandler) ListShiftItems(ctx context.Context, req *cashierpb.List
 	}, nil
 }
 
+func (h *CashierHandler) RecordCashMovement(ctx context.Context, req *cashierpb.RecordCashMovementRequest) (*cashierpb.RecordCashMovementResponse, error) {
+	claims, _ := auth.ClaimsFromContext(ctx)
+	row, err := h.service.RecordCashMovement(ctx, cashier.CashMovementRequest{
+		ShiftID: req.ShiftId, Type: req.Type, Amount: req.Amount, Reason: req.Reason,
+		Reference: req.Reference, UserID: getUserIDFromContext(ctx), StoreID: storeIDFromClaims(claims),
+	})
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	h.logs.Log(ctx, "CASH_"+row.Type, "cashier_shifts", row.ShiftID.String(), `{"amount":`+float64Str(row.Amount)+`}`)
+	return &cashierpb.RecordCashMovementResponse{Movement: &cashierpb.CashMovement{
+		Id: row.ID.String(), ShiftId: row.ShiftID.String(), Type: row.Type, Amount: row.Amount,
+		Reason: row.Reason, Reference: row.Reference, CreatedBy: row.CreatedBy.String(),
+		CreatedAt: row.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+	}}, nil
+}
+
+func (h *CashierHandler) ReviewShift(ctx context.Context, req *cashierpb.ReviewShiftRequest) (*cashierpb.ReviewShiftResponse, error) {
+	claims, _ := auth.ClaimsFromContext(ctx)
+	role := ""
+	if claims != nil {
+		role = strings.ToLower(claims.RoleName)
+	}
+	if role != "admin" && role != "manager" {
+		return nil, apperror.MapError(apperror.Wrap(apperror.ErrForbidden, "Only a supervisor can review a shift variance", nil)).GRPCStatus().Err()
+	}
+	shift, err := h.service.ReviewShift(ctx, req.Id, getUserIDFromContext(ctx), storeIDFromClaims(claims), req.Status, req.Note)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	h.logs.Log(ctx, "SHIFT_REVIEW", "cashier_shifts", req.Id, `{"status":"`+shift.ReviewStatus+`"}`)
+	return &cashierpb.ReviewShiftResponse{Shift: toProtoShift(shift, h.repos)}, nil
+}
+
 // toProtoShift converts a GORM CashierShift to proto CashierShift
 func toProtoShift(s *gormdb.CashierShift, repos *repository.Repositories) *cashierpb.CashierShift {
 	proto := &cashierpb.CashierShift{
@@ -202,6 +245,12 @@ func toProtoShift(s *gormdb.CashierShift, repos *repository.Repositories) *cashi
 		ExpectedCash:   s.ExpectedCash,
 		ActualCash:     s.ActualCash,
 		CashDifference: s.CashDifference,
+		CashIn:         s.CashIn,
+		CashOut:        s.CashOut,
+		ReviewStatus:   s.ReviewStatus,
+		ReviewNote:     s.ReviewNote,
+		ReviewedBy:     optionalUUID(s.ReviewedBy),
+		ReviewedAt:     optionalTime(s.ReviewedAt),
 		Status:         s.Status,
 		OpenedAt:       s.OpenedAt.Format("2006-01-02T15:04:05Z07:00"),
 		CreatedAt:      s.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
@@ -226,6 +275,20 @@ func toProtoShift(s *gormdb.CashierShift, repos *repository.Repositories) *cashi
 	}
 
 	return proto
+}
+
+func optionalUUID(id *uuid.UUID) string {
+	if id == nil || *id == uuid.Nil {
+		return ""
+	}
+	return id.String()
+}
+
+func optionalTime(value *time.Time) string {
+	if value == nil {
+		return ""
+	}
+	return value.Format("2006-01-02T15:04:05Z07:00")
 }
 
 // toProtoShiftItem converts a GORM ShiftItem to proto ShiftItem

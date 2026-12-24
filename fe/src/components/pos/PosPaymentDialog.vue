@@ -21,6 +21,7 @@ import {
 import { useLocaleStore } from '@/stores/locale';
 import { formatCurrency } from '@/lib/utils';
 import { paymentMethodLabelKey } from '@/lib/paymentMethodLabel';
+import { isNonCashOverpayment } from '@/lib/splitPayment';
 import { Textarea } from '@/components/ui/textarea';
 import type { Customer } from '@/types';
 
@@ -48,7 +49,7 @@ const emit = defineEmits<{
   'update:customerName': [value: string];
   cancel: [];
   submit: [
-    payload: { customer_name: string; payment_method: string; amount_paid: number; notes: string }
+    payload: { customer_name: string; payment_method: string; amount_paid: number; payments: { payment_method: string; amount: number }[]; notes: string }
   ];
 }>();
 
@@ -58,6 +59,8 @@ const manualMethods = computed(() => props.enabledMethods.filter((method) => ['C
 const paymentMethod = ref('CASH');
 const amountPaid = ref(0);
 const orderNotes = ref('');
+const tenders = ref<{ payment_method: string; amount: number }[]>([]);
+const splitPayment = ref(false);
 
 /** Quick-cash buttons: denominations ADD UP (like counting the notes handed
  * over). 'Uang Pas' sets the exact grand total. */
@@ -70,7 +73,11 @@ const customerName = computed({
   set: (v: string) => emit('update:customerName', v),
 });
 
-const change = computed(() => Math.max(0, amountPaid.value - props.grandTotal));
+const collectedAmount = computed(() => tenders.value.reduce((sum, tender) => sum + tender.amount, 0) + amountPaid.value);
+const change = computed(() => Math.max(0, collectedAmount.value - props.grandTotal));
+const remaining = computed(() => Math.max(0, props.grandTotal - collectedAmount.value));
+const splitNonCashOverpayment = computed(() => splitPayment.value
+  && isNonCashOverpayment(tenders.value, paymentMethod.value, amountPaid.value, props.grandTotal));
 
 // Reset inputs every time the dialog opens.
 watch(
@@ -82,6 +89,8 @@ watch(
         : props.enabledMethods.find((method) => method !== 'QRIS') || (props.enabledMethods.includes('QRIS') ? 'MIDTRANS' : 'CASH');
       paymentMethod.value = firstMethod;
       amountPaid.value = 0;
+      tenders.value = [];
+      splitPayment.value = false;
       orderNotes.value = '';
     }
   }
@@ -99,7 +108,23 @@ function addQuickCash(note: number) {
 
 /** 'Uang Pas': tendered amount = the exact grand total. */
 function payExact() {
-  amountPaid.value = props.grandTotal;
+  amountPaid.value = Math.max(0, props.grandTotal - tenders.value.reduce((sum, tender) => sum + tender.amount, 0));
+}
+
+function addTender() {
+  if (amountPaid.value <= 0 || paymentMethod.value === 'MIDTRANS') return;
+  tenders.value.push({ payment_method: paymentMethod.value, amount: amountPaid.value });
+  amountPaid.value = 0;
+}
+
+function startSplitPayment() {
+  splitPayment.value = true;
+  if (paymentMethod.value === 'MIDTRANS') paymentMethod.value = manualMethods.value[0] || 'CASH';
+}
+
+function useSinglePayment() {
+  splitPayment.value = false;
+  tenders.value = [];
 }
 
 function cancel() {
@@ -107,11 +132,14 @@ function cancel() {
 }
 
 function submit() {
-  if (props.processing || (paymentMethod.value !== 'MIDTRANS' && amountPaid.value < props.grandTotal)) return;
+  if (props.processing || splitNonCashOverpayment.value || (paymentMethod.value !== 'MIDTRANS' && collectedAmount.value < props.grandTotal)) return;
+  const payments = [...tenders.value, ...(amountPaid.value > 0 ? [{ payment_method: paymentMethod.value, amount: amountPaid.value }] : [])];
+  const totalPaid = payments.reduce((sum, tender) => sum + tender.amount, 0);
   emit('submit', {
     customer_name: customerName.value.trim(),
-    payment_method: paymentMethod.value,
-    amount_paid: amountPaid.value,
+    payment_method: props.readOnlySale || paymentMethod.value === 'MIDTRANS' ? paymentMethod.value : payments.length > 1 ? 'SPLIT' : payments[0]?.payment_method || paymentMethod.value,
+    amount_paid: paymentMethod.value === 'MIDTRANS' ? 0 : totalPaid,
+    payments: props.readOnlySale || paymentMethod.value === 'MIDTRANS' ? [] : payments,
     notes: orderNotes.value.trim(),
   });
 }
@@ -138,6 +166,34 @@ function submit() {
           </datalist>
         </div>
 
+        <Button
+          v-if="!splitPayment && !readOnlySale && manualMethods.length > 1"
+          variant="outline"
+          size="sm"
+          class="w-full"
+          @click="startSplitPayment"
+        >
+          {{ t('admin.pos.splitPayment') }}
+        </Button>
+
+        <div v-if="splitPayment" class="flex items-start justify-between gap-3 rounded-md border bg-muted/40 p-3">
+          <div class="space-y-1">
+            <p class="text-sm font-medium">{{ t('admin.pos.splitPayment') }}</p>
+            <p class="text-xs text-muted-foreground">{{ t('admin.pos.splitPaymentHint') }}</p>
+          </div>
+          <Button variant="ghost" size="sm" class="shrink-0" @click="useSinglePayment">
+            {{ t('admin.pos.singlePayment') }}
+          </Button>
+        </div>
+
+        <div v-if="tenders.length" class="space-y-1 rounded-md border p-2">
+          <div v-for="(tender, index) in tenders" :key="`${tender.payment_method}-${index}`" class="flex items-center justify-between text-sm">
+            <span>{{ t(`admin.payments.${paymentMethodLabelKey(tender.payment_method)}`) }}</span>
+            <span class="tabular-nums">{{ formatCurrency(tender.amount) }}</span>
+            <Button variant="ghost" size="sm" class="h-7 px-2" @click="tenders.splice(index, 1)">{{ t('admin.pos.remove') }}</Button>
+          </div>
+        </div>
+
         <div class="space-y-2">
           <Label>{{ t('admin.pos.paymentMethod') }}</Label>
           <Select v-model="paymentMethod">
@@ -150,7 +206,7 @@ function submit() {
               >
                 {{ t(`admin.payments.${paymentMethodLabelKey(method)}`) }}
               </SelectItem>
-              <SelectItem v-if="enabledMethods.includes('QRIS') && gatewayAvailable" value="MIDTRANS">
+              <SelectItem v-if="!splitPayment && enabledMethods.includes('QRIS') && gatewayAvailable" value="MIDTRANS">
                 {{ t('admin.payments.qris') }}
               </SelectItem>
             </SelectContent>
@@ -174,7 +230,7 @@ function submit() {
           />
 
           <!-- Quick cash shortcuts: denominations add up like counting notes. -->
-          <div class="space-y-1.5 pt-1">
+          <div v-if="paymentMethod === 'CASH'" class="space-y-1.5 pt-1">
             <Button
               variant="outline"
               size="sm"
@@ -196,6 +252,9 @@ function submit() {
               </Button>
             </div>
           </div>
+          <Button v-if="splitPayment" variant="outline" size="sm" class="w-full" :disabled="amountPaid <= 0 || splitNonCashOverpayment" @click="addTender">
+            {{ t('admin.pos.addTender') }}
+          </Button>
         </div>
         <p v-else class="rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
           {{ t('admin.pos.midtransHint') }}
@@ -211,13 +270,30 @@ function submit() {
           />
         </div>
 
+        <div v-if="splitPayment" class="rounded-md bg-muted/40 px-3 py-2 text-sm">
+          <div class="flex justify-between">
+            <span class="text-muted-foreground">{{ t('admin.pos.paymentReceived') }}</span>
+            <span class="font-medium tabular-nums">{{ formatCurrency(collectedAmount) }}</span>
+          </div>
+          <div v-if="remaining > 0" class="mt-1 flex justify-between font-medium">
+            <span>{{ t('admin.pos.remaining') }}</span>
+            <span class="tabular-nums">{{ formatCurrency(remaining) }}</span>
+          </div>
+          <div v-else class="mt-1 flex justify-between font-medium text-emerald-600">
+            <span>{{ t('admin.pos.change') }}</span>
+            <span class="tabular-nums">{{ formatCurrency(change) }}</span>
+          </div>
+          <p v-if="splitNonCashOverpayment" class="mt-2 text-xs text-destructive">
+            {{ t('admin.pos.splitNonCashOverpayment') }}
+          </p>
+        </div>
         <div
-          v-if="paymentMethod !== 'MIDTRANS' && amountPaid > 0 && amountPaid < grandTotal"
+          v-else-if="paymentMethod !== 'MIDTRANS' && collectedAmount > 0 && collectedAmount < grandTotal"
           class="text-center text-destructive font-medium"
         >
           {{ t('admin.pos.insufficient') }}
         </div>
-        <div v-else-if="paymentMethod !== 'MIDTRANS' && amountPaid === 0" class="text-center text-muted-foreground text-sm">
+        <div v-else-if="paymentMethod !== 'MIDTRANS' && collectedAmount === 0" class="text-center text-muted-foreground text-sm">
           {{ t('admin.pos.inputAmountToSeeChange') }}
         </div>
         <div v-else-if="paymentMethod !== 'MIDTRANS'" class="text-center text-emerald-600 font-medium">
@@ -227,7 +303,7 @@ function submit() {
 
       <DialogFooter>
         <Button variant="outline" @click="cancel">{{ t('admin.shared.cancel') }}</Button>
-        <Button :disabled="processing || (paymentMethod !== 'MIDTRANS' && amountPaid < grandTotal) || (paymentMethod === 'MIDTRANS' && !gatewayAvailable)" @click="submit">
+        <Button :disabled="processing || splitNonCashOverpayment || (paymentMethod !== 'MIDTRANS' && collectedAmount < grandTotal) || (paymentMethod === 'MIDTRANS' && !gatewayAvailable)" @click="submit">
           {{ processing ? t('admin.pos.processing') : t('admin.pos.pay') }}
         </Button>
       </DialogFooter>

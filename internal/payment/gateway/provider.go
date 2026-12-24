@@ -38,6 +38,13 @@ type Checkout struct {
 	RedirectURL string `json:"redirect_url"`
 }
 
+type RefundInput struct {
+	OrderID   string
+	RefundKey string
+	Amount    int64
+	Reason    string
+}
+
 type ProviderStatus struct {
 	OrderID       string
 	MerchantID    string
@@ -48,10 +55,18 @@ type ProviderStatus struct {
 	Status        string
 	FraudStatus   string
 	StatusCode    string
+	Refunds       []ProviderRefund
+}
+
+type ProviderRefund struct {
+	RefundKey       string
+	BankConfirmedAt string
 }
 
 type Provider interface {
 	CreateCheckout(context.Context, Credentials, string, CheckoutInput) (*Checkout, error)
 	VerifyNotification(Credentials, []byte) (*ProviderStatus, error)
 	GetStatus(context.Context, Credentials, string, string) (*ProviderStatus, error)
+	Cancel(context.Context, Credentials, string, string) error
+	Refund(context.Context, Credentials, string, RefundInput) (string, error)
 }

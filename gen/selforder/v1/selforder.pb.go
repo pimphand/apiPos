@@ -249,14 +249,17 @@ func (x *GetPublicMenuRequest) GetTableToken() string {
 }
 
 type GetPublicMenuResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	StoreName     string                 `protobuf:"bytes,1,opt,name=store_name,json=storeName,proto3" json:"store_name,omitempty"`
-	TableCode     string                 `protobuf:"bytes,2,opt,name=table_code,json=tableCode,proto3" json:"table_code,omitempty"`
-	TableName     string                 `protobuf:"bytes,3,opt,name=table_name,json=tableName,proto3" json:"table_name,omitempty"`
-	Categories    []*PublicCategory      `protobuf:"bytes,4,rep,name=categories,proto3" json:"categories,omitempty"`
-	Products      []*PublicProduct       `protobuf:"bytes,5,rep,name=products,proto3" json:"products,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	StoreName            string                 `protobuf:"bytes,1,opt,name=store_name,json=storeName,proto3" json:"store_name,omitempty"`
+	TableCode            string                 `protobuf:"bytes,2,opt,name=table_code,json=tableCode,proto3" json:"table_code,omitempty"`
+	TableName            string                 `protobuf:"bytes,3,opt,name=table_name,json=tableName,proto3" json:"table_name,omitempty"`
+	Categories           []*PublicCategory      `protobuf:"bytes,4,rep,name=categories,proto3" json:"categories,omitempty"`
+	Products             []*PublicProduct       `protobuf:"bytes,5,rep,name=products,proto3" json:"products,omitempty"`
+	TaxRate              float64                `protobuf:"fixed64,6,opt,name=tax_rate,json=taxRate,proto3" json:"tax_rate,omitempty"`
+	ServiceChargeRate    float64                `protobuf:"fixed64,7,opt,name=service_charge_rate,json=serviceChargeRate,proto3" json:"service_charge_rate,omitempty"`
+	ServiceChargeTaxable bool                   `protobuf:"varint,8,opt,name=service_charge_taxable,json=serviceChargeTaxable,proto3" json:"service_charge_taxable,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *GetPublicMenuResponse) Reset() {
@@ -322,6 +325,27 @@ func (x *GetPublicMenuResponse) GetProducts() []*PublicProduct {
 		return x.Products
 	}
 	return nil
+}
+
+func (x *GetPublicMenuResponse) GetTaxRate() float64 {
+	if x != nil {
+		return x.TaxRate
+	}
+	return 0
+}
+
+func (x *GetPublicMenuResponse) GetServiceChargeRate() float64 {
+	if x != nil {
+		return x.ServiceChargeRate
+	}
+	return 0
+}
+
+func (x *GetPublicMenuResponse) GetServiceChargeTaxable() bool {
+	if x != nil {
+		return x.ServiceChargeTaxable
+	}
+	return false
 }
 
 type PublicCategory struct {
@@ -1113,6 +1137,9 @@ type PublicOrderReceiptResponse struct {
 	ReceiptHeader      string                 `protobuf:"bytes,14,opt,name=receipt_header,json=receiptHeader,proto3" json:"receipt_header,omitempty"`
 	ReceiptFooter      string                 `protobuf:"bytes,15,opt,name=receipt_footer,json=receiptFooter,proto3" json:"receipt_footer,omitempty"`
 	ReceiptFooterAlign string                 `protobuf:"bytes,16,opt,name=receipt_footer_align,json=receiptFooterAlign,proto3" json:"receipt_footer_align,omitempty"`
+	ServiceCharge      float64                `protobuf:"fixed64,17,opt,name=service_charge,json=serviceCharge,proto3" json:"service_charge,omitempty"`
+	ServiceChargeRate  float64                `protobuf:"fixed64,18,opt,name=service_charge_rate,json=serviceChargeRate,proto3" json:"service_charge_rate,omitempty"`
+	TaxRate            float64                `protobuf:"fixed64,19,opt,name=tax_rate,json=taxRate,proto3" json:"tax_rate,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -1257,6 +1284,27 @@ func (x *PublicOrderReceiptResponse) GetReceiptFooterAlign() string {
 		return x.ReceiptFooterAlign
 	}
 	return ""
+}
+
+func (x *PublicOrderReceiptResponse) GetServiceCharge() float64 {
+	if x != nil {
+		return x.ServiceCharge
+	}
+	return 0
+}
+
+func (x *PublicOrderReceiptResponse) GetServiceChargeRate() float64 {
+	if x != nil {
+		return x.ServiceChargeRate
+	}
+	return 0
+}
+
+func (x *PublicOrderReceiptResponse) GetTaxRate() float64 {
+	if x != nil {
+		return x.TaxRate
+	}
+	return 0
 }
 
 type PublicReceiptItem struct {
@@ -1536,7 +1584,7 @@ const file_selforder_v1_selforder_proto_rawDesc = "" +
 	"\x05table\x18\x01 \x01(\v2\x17.selforder.v1.TableInfoR\x05table\"7\n" +
 	"\x14GetPublicMenuRequest\x12\x1f\n" +
 	"\vtable_token\x18\x01 \x01(\tR\n" +
-	"tableToken\"\xeb\x01\n" +
+	"tableToken\"\xec\x02\n" +
 	"\x15GetPublicMenuResponse\x12\x1d\n" +
 	"\n" +
 	"store_name\x18\x01 \x01(\tR\tstoreName\x12\x1d\n" +
@@ -1547,7 +1595,10 @@ const file_selforder_v1_selforder_proto_rawDesc = "" +
 	"\n" +
 	"categories\x18\x04 \x03(\v2\x1c.selforder.v1.PublicCategoryR\n" +
 	"categories\x127\n" +
-	"\bproducts\x18\x05 \x03(\v2\x1b.selforder.v1.PublicProductR\bproducts\"4\n" +
+	"\bproducts\x18\x05 \x03(\v2\x1b.selforder.v1.PublicProductR\bproducts\x12\x19\n" +
+	"\btax_rate\x18\x06 \x01(\x01R\ataxRate\x12.\n" +
+	"\x13service_charge_rate\x18\a \x01(\x01R\x11serviceChargeRate\x124\n" +
+	"\x16service_charge_taxable\x18\b \x01(\bR\x14serviceChargeTaxable\"4\n" +
 	"\x0ePublicCategory\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"\xf1\x01\n" +
@@ -1615,7 +1666,7 @@ const file_selforder_v1_selforder_proto_rawDesc = "" +
 	"\"?\n" +
 	"\x1cGetPublicOrderReceiptRequest\x12\x1f\n" +
 	"\vorder_token\x18\x01 \x01(\tR\n" +
-	"orderToken\"\xd6\x04\n" +
+	"orderToken\"\xc8\x05\n" +
 	"\x1aPublicOrderReceiptResponse\x12%\n" +
 	"\x0einvoice_number\x18\x01 \x01(\tR\rinvoiceNumber\x12\x1d\n" +
 	"\n" +
@@ -1638,7 +1689,10 @@ const file_selforder_v1_selforder_proto_rawDesc = "" +
 	"\x05items\x18\r \x03(\v2\x1f.selforder.v1.PublicReceiptItemR\x05items\x12%\n" +
 	"\x0ereceipt_header\x18\x0e \x01(\tR\rreceiptHeader\x12%\n" +
 	"\x0ereceipt_footer\x18\x0f \x01(\tR\rreceiptFooter\x120\n" +
-	"\x14receipt_footer_align\x18\x10 \x01(\tR\x12receiptFooterAlign\"\xc4\x01\n" +
+	"\x14receipt_footer_align\x18\x10 \x01(\tR\x12receiptFooterAlign\x12%\n" +
+	"\x0eservice_charge\x18\x11 \x01(\x01R\rserviceCharge\x12.\n" +
+	"\x13service_charge_rate\x18\x12 \x01(\x01R\x11serviceChargeRate\x12\x19\n" +
+	"\btax_rate\x18\x13 \x01(\x01R\ataxRate\"\xc4\x01\n" +
 	"\x11PublicReceiptItem\x12!\n" +
 	"\fproduct_name\x18\x01 \x01(\tR\vproductName\x12\x19\n" +
 	"\bsku_code\x18\x02 \x01(\tR\askuCode\x12\x1a\n" +

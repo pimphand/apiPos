@@ -54,6 +54,9 @@ func (r *SettingsRepo) UpsertWithPaymentMethods(ctx context.Context, setting *go
 func (r *SettingsRepo) upsert(ctx context.Context, setting *gormdb.StoreSetting, methods []gormdb.StorePaymentMethod) error {
 	cols := []string{
 		"tax_rate",
+		"service_charge_rate",
+		"service_charge_taxable",
+		"max_discount_rate",
 		"receipt_header",
 		"receipt_footer",
 		"receipt_footer_align",

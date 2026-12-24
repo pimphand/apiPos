@@ -58,6 +58,27 @@ service SaleService {
       body: "*"
     };
   }
+
+  rpc MoveSaleTable(MoveSaleTableRequest) returns (MoveSaleTableResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/sales/{id}/table"
+      body: "*"
+    };
+  }
+
+  rpc MergePendingSales(MergePendingSalesRequest) returns (MergePendingSalesResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/sales/{target_id}/merge"
+      body: "*"
+    };
+  }
+
+  rpc SplitPendingSale(SplitPendingSaleRequest) returns (SplitPendingSaleResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/sales/{id}/split"
+      body: "*"
+    };
+  }
 }
 
 message CreateSaleRequest {
@@ -76,6 +97,18 @@ message CreateSaleRequest {
   string customer_name = 9;
   // Optional order notes (e.g. kitchen instructions). Nullable.
   string notes = 10;
+  // DINE_IN, TAKEAWAY, DELIVERY or OTHER. DINE_IN requires a table.
+  string order_channel = 11;
+  string table_id = 12;
+  // AMOUNT (default) or PERCENT.
+  string discount_type = 13;
+  repeated PaymentTender payments = 14;
+}
+
+message PaymentTender {
+  string payment_method = 1;
+  double amount = 2;
+  string reference = 3;
 }
 
 message SaleItemInput {
@@ -145,7 +178,40 @@ message RefundSaleRequest {
   string reason = 2;
 }
 
+message MoveSaleTableRequest {
+  string id = 1;
+  string table_id = 2;
+}
+
+message MergePendingSalesRequest {
+  string target_id = 1;
+  string source_id = 2;
+  string reason = 3;
+}
+
+message SplitPendingSaleRequest {
+  string id = 1;
+  repeated SplitSaleItem items = 2;
+}
+
+message SplitSaleItem {
+  string sale_item_id = 1;
+  int32 quantity = 2;
+}
+
 message SaleResponse {
+  Sale sale = 1;
+}
+
+message MoveSaleTableResponse {
+  Sale sale = 1;
+}
+
+message MergePendingSalesResponse {
+  Sale sale = 1;
+}
+
+message SplitPendingSaleResponse {
   Sale sale = 1;
 }
 
@@ -177,6 +243,16 @@ message Sale {
   string notes = 17;
   string table_no = 18;
   string order_source = 19;
+  string order_channel = 20;
+  string table_id = 21;
+  double service_charge = 22;
+  double service_charge_rate = 23;
+  double tax_rate = 24;
+  string discount_type = 25;
+  string parent_sale_id = 26;
+  string cancel_reason = 27;
+  string refund_reason = 28;
+  bool service_charge_taxable = 29;
 }
 
 message SaleItem {

@@ -6874,6 +6874,101 @@
         "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
       }
     },
+    "/api/v1/sales/{id}/table": {
+      "post": {
+        "tags": ["Sales"],
+        "summary": "Move Order to Table",
+        "description": "Move a pending dine-in order to an active table in the same store.",
+        "operationId": "sale_move_table",
+        "security": [{"BearerAuth": []}],
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "type": "string"},
+          {"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/MoveSaleTableRequest"}}
+        ],
+        "responses": {
+          "200": {"description": "Updated order", "schema": {"$ref": "#/definitions/SaleResponse"}},
+          "400": {"$ref": "#/definitions/ErrorResponse"},
+          "403": {"$ref": "#/definitions/ErrorResponse"},
+          "404": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      }
+    },
+    "/api/v1/sales/{targetId}/merge": {
+      "post": {
+        "tags": ["Sales"],
+        "summary": "Merge Pending Orders",
+        "description": "Merge compatible pending orders. The source remains as a cancelled audit record linked to the target.",
+        "operationId": "sale_merge_pending",
+        "security": [{"BearerAuth": []}],
+        "parameters": [
+          {"name": "targetId", "in": "path", "required": true, "type": "string"},
+          {"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/MergePendingSalesRequest"}}
+        ],
+        "responses": {
+          "200": {"description": "Merged target order", "schema": {"$ref": "#/definitions/SaleResponse"}},
+          "400": {"$ref": "#/definitions/ErrorResponse"},
+          "403": {"$ref": "#/definitions/ErrorResponse"},
+          "404": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      }
+    },
+    "/api/v1/sales/{id}/split": {
+      "post": {
+        "tags": ["Sales"],
+        "summary": "Split Pending Order",
+        "description": "Move selected item quantities into a new pending order; the original must retain at least one item.",
+        "operationId": "sale_split_pending",
+        "security": [{"BearerAuth": []}],
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "type": "string"},
+          {"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/SplitPendingSaleRequest"}}
+        ],
+        "responses": {
+          "200": {"description": "New pending order", "schema": {"$ref": "#/definitions/SaleResponse"}},
+          "400": {"$ref": "#/definitions/ErrorResponse"},
+          "403": {"$ref": "#/definitions/ErrorResponse"},
+          "404": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      }
+    },
+    "/api/v1/cashier/shifts/{shiftId}/cash-movements": {
+      "post": {
+        "tags": ["Cashier"],
+        "summary": "Record Cash Movement",
+        "description": "Append a cash-in or cash-out entry to the cashier's open shift.",
+        "operationId": "cashier_record_movement",
+        "security": [{"BearerAuth": []}],
+        "parameters": [
+          {"name": "shiftId", "in": "path", "required": true, "type": "string"},
+          {"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/RecordCashMovementRequest"}}
+        ],
+        "responses": {
+          "200": {"description": "Recorded cash movement", "schema": {"$ref": "#/definitions/CashMovementResponse"}},
+          "400": {"$ref": "#/definitions/ErrorResponse"},
+          "403": {"$ref": "#/definitions/ErrorResponse"},
+          "404": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      }
+    },
+    "/api/v1/cashier/shifts/{id}/review": {
+      "post": {
+        "tags": ["Cashier"],
+        "summary": "Review Shift Variance",
+        "description": "Approve or reject a closed shift's cash variance. A rejection requires a note.",
+        "operationId": "cashier_review_shift",
+        "security": [{"BearerAuth": []}],
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "type": "string"},
+          {"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/ReviewShiftRequest"}}
+        ],
+        "responses": {
+          "200": {"description": "Reviewed shift", "schema": {"$ref": "#/definitions/ShiftResponse"}},
+          "400": {"$ref": "#/definitions/ErrorResponse"},
+          "403": {"$ref": "#/definitions/ErrorResponse"},
+          "404": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      }
+    },
     "/api/v1/accounting/expenses": {
       "get": {
         "tags": ["Accounting"],
@@ -6929,6 +7024,44 @@
     }
   },
   "definitions": {
+    "MoveSaleTableRequest": {
+      "type": "object",
+      "required": ["table_id"],
+      "properties": {"table_id": {"type": "string", "format": "uuid"}}
+    },
+    "MergePendingSalesRequest": {
+      "type": "object",
+      "required": ["source_id", "reason"],
+      "properties": {"source_id": {"type": "string", "format": "uuid"}, "reason": {"type": "string"}}
+    },
+    "SplitSaleItemRequest": {
+      "type": "object",
+      "required": ["sale_item_id", "quantity"],
+      "properties": {"sale_item_id": {"type": "string", "format": "uuid"}, "quantity": {"type": "integer", "minimum": 1}}
+    },
+    "SplitPendingSaleRequest": {
+      "type": "object",
+      "required": ["items"],
+      "properties": {"items": {"type": "array", "items": {"$ref": "#/definitions/SplitSaleItemRequest"}}}
+    },
+    "RecordCashMovementRequest": {
+      "type": "object",
+      "required": ["type", "amount", "reason"],
+      "properties": {"type": {"type": "string", "enum": ["IN", "OUT"]}, "amount": {"type": "number", "exclusiveMinimum": 0}, "reason": {"type": "string"}, "reference": {"type": "string"}}
+    },
+    "ReviewShiftRequest": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {"status": {"type": "string", "enum": ["APPROVED", "REJECTED"]}, "note": {"type": "string", "description": "Required when status is REJECTED."}}
+    },
+    "CashMovement": {
+      "type": "object",
+      "properties": {"id": {"type": "string"}, "store_id": {"type": "string"}, "shift_id": {"type": "string"}, "type": {"type": "string"}, "amount": {"type": "number"}, "reason": {"type": "string"}, "reference": {"type": "string"}, "created_by": {"type": "string"}, "created_at": {"type": "string", "format": "date-time"}}
+    },
+    "CashMovementResponse": {
+      "type": "object",
+      "properties": {"movement": {"$ref": "#/definitions/CashMovement"}}
+    },
     "RecordExpenseRequest": {
       "type": "object",
       "required": ["expense_account_id", "payment_account_id", "amount", "description"],
@@ -7285,6 +7418,9 @@
           "format": "double",
           "example": 11000
         },
+        "service_charge": {"type": "number", "format": "double"},
+        "service_charge_rate": {"type": "number", "format": "double"},
+        "tax_rate": {"type": "number", "format": "double"},
         "grand_total": {
           "type": "number",
           "format": "double",
@@ -9425,7 +9561,27 @@
         "payment_reference": {
           "type": "string",
           "description": "Payment reference (for non-cash)"
+        },
+        "order_channel": {
+          "type": "string",
+          "description": "DINE_IN, TAKEAWAY, DELIVERY, or OTHER. DINE_IN requires a table."
+        },
+        "table_id": {"type": "string"},
+        "discount_type": {"type": "string", "description": "AMOUNT or PERCENT."},
+        "payments": {
+          "type": "array",
+          "description": "Multiple payment tenders; their sum must cover the server-calculated total.",
+          "items": {"$ref": "#/definitions/PaymentTender"}
         }
+      }
+    },
+    "PaymentTender": {
+      "type": "object",
+      "required": ["payment_method", "amount"],
+      "properties": {
+        "payment_method": {"type": "string"},
+        "amount": {"type": "number"},
+        "reference": {"type": "string"}
       }
     },
     "SaleItemInput": {
@@ -9519,6 +9675,7 @@
         "table_no": {
           "type": "string"
         },
+        "table_id": {"type": "string"},
         "notes": {
           "type": "string"
         },
@@ -9538,6 +9695,13 @@
           "type": "string",
           "description": "PENDING, PAID, CANCELLED, REFUNDED"
         },
+        "order_channel": {"type": "string"},
+        "discount_type": {"type": "string"},
+        "service_charge_rate": {"type": "number"},
+        "service_charge": {"type": "number"},
+        "service_charge_taxable": {"type": "boolean"},
+        "cancel_reason": {"type": "string"},
+        "refund_reason": {"type": "string"},
         "order_source": {
           "type": "string",
           "example": "CASHIER"
@@ -9924,6 +10088,12 @@
         "cash_difference": {
           "type": "number"
         },
+        "cash_in": {"type": "number"},
+        "cash_out": {"type": "number"},
+        "review_status": {"type": "string"},
+        "review_note": {"type": "string"},
+        "reviewed_by": {"type": "string"},
+        "reviewed_at": {"type": "string", "format": "date-time"},
         "status": {
           "type": "string",
           "description": "OPEN or CLOSED"
@@ -9992,6 +10162,12 @@
         "cash_difference": {
           "type": "number"
         },
+        "cash_in": {"type": "number"},
+        "cash_out": {"type": "number"},
+        "review_status": {"type": "string"},
+        "review_note": {"type": "string"},
+        "reviewed_by": {"type": "string"},
+        "reviewed_at": {"type": "string", "format": "date-time"},
         "total_transactions": {
           "type": "integer"
         },
@@ -10457,6 +10633,9 @@
           "type": "number",
           "format": "double"
         },
+        "serviceChargeRate": {"type": "number", "format": "double"},
+        "serviceChargeTaxable": {"type": "boolean"},
+        "maxDiscountRate": {"type": "number", "format": "double"},
         "receiptHeader": {
           "type": "string"
         },
@@ -10524,6 +10703,9 @@
           "format": "double",
           "description": "tax_rate percent (0-100). Ignored when 0 is treated as unset? No: 0 is\na valid tax rate, so field presence is conveyed by the update request\nalways carrying the full desired state."
         },
+        "serviceChargeRate": {"type": "number", "format": "double", "description": "Service charge percent, from 0 to 100."},
+        "serviceChargeTaxable": {"type": "boolean"},
+        "maxDiscountRate": {"type": "number", "format": "double", "description": "Maximum discount percent, from 0 to 100."},
         "receiptHeader": {
           "type": "string"
         },
@@ -10906,7 +11088,10 @@
           "items": {
             "$ref": "#/definitions/v1PublicProduct"
           }
-        }
+        },
+        "tax_rate": {"type": "number", "format": "double"},
+        "service_charge_rate": {"type": "number", "format": "double"},
+        "service_charge_taxable": {"type": "boolean"}
       }
     },
     "v1OrderItem": {

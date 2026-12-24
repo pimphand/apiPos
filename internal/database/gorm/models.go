@@ -203,10 +203,16 @@ type Sale struct {
 	CustomerID              uuid.UUID  `gorm:"type:uuid" json:"customer_id"`
 	Subtotal                float64    `gorm:"type:numeric(15,2);default:0" json:"subtotal"`
 	Discount                float64    `gorm:"type:numeric(15,2);default:0" json:"discount"`
+	DiscountType            string     `gorm:"type:varchar(10);not null;default:AMOUNT" json:"discount_type"`
 	Tax                     float64    `gorm:"type:numeric(15,2);default:0" json:"tax"`
+	TaxRate                 float64    `gorm:"type:numeric(5,2);not null;default:11" json:"tax_rate"`
+	ServiceChargeRate       float64    `gorm:"type:numeric(5,2);not null;default:0" json:"service_charge_rate"`
+	ServiceCharge           float64    `gorm:"type:numeric(15,2);not null;default:0" json:"service_charge"`
+	ServiceChargeTaxable    bool       `gorm:"not null;default:true" json:"service_charge_taxable"`
 	GrandTotal              float64    `gorm:"type:numeric(15,2);default:0" json:"grand_total"`
 	Status                  string     `gorm:"type:varchar(20);default:PENDING" json:"status"`
 	OrderSource             string     `gorm:"type:varchar(20);default:CASHIER" json:"order_source"`
+	OrderChannel            string     `gorm:"type:varchar(20);not null;default:DINE_IN" json:"order_channel"`
 	OrderStatus             string     `gorm:"type:varchar(20);default:COMPLETED" json:"order_status"`
 	CashierPaymentRequested bool       `gorm:"not null;default:false" json:"cashier_payment_requested"`
 	TableID                 *uuid.UUID `gorm:"type:uuid;index:idx_sales_table_id" json:"table_id"`
@@ -215,6 +221,10 @@ type Sale struct {
 	Notes                   *string    `gorm:"type:text" json:"notes"`
 	CheckoutID              *uuid.UUID `gorm:"type:uuid" json:"-"`
 	ShiftID                 *uuid.UUID `gorm:"type:uuid;index:idx_sales_shift_id" json:"shift_id"`
+	OrderGroupID            *uuid.UUID `gorm:"type:uuid;index:idx_sales_order_group_id" json:"order_group_id"`
+	ParentSaleID            *uuid.UUID `gorm:"type:uuid" json:"parent_sale_id"`
+	CancelReason            *string    `gorm:"type:text" json:"cancel_reason"`
+	RefundReason            *string    `gorm:"type:text" json:"refund_reason"`
 	CreatedAt               time.Time  `gorm:"autoCreateTime" json:"created_at"`
 	UpdatedAt               time.Time  `gorm:"autoUpdateTime" json:"updated_at"`
 
@@ -328,8 +338,8 @@ type StorePaymentMethod struct {
 
 func (StorePaymentMethod) TableName() string { return "store_payment_methods" }
 
-// PaymentAttempt tracks a provider checkout before money is received. A
-// terminal attempt never regresses when duplicate or delayed notifications land.
+// PaymentAttempt tracks provider checkout and reconciliation state, including
+// delayed charges that require a provider refund after the sale has closed.
 type PaymentAttempt struct {
 	ID                    uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
 	StoreID               uuid.UUID  `gorm:"type:uuid;not null;index:idx_payment_attempts_store_status,priority:1" json:"store_id"`
@@ -436,7 +446,13 @@ type CashierShift struct {
 	ExpectedCash   float64    `gorm:"type:numeric(15,2);default:0" json:"expected_cash"`
 	ActualCash     float64    `gorm:"type:numeric(15,2);default:0" json:"actual_cash"`
 	CashDifference float64    `gorm:"type:numeric(15,2);default:0" json:"cash_difference"`
+	CashIn         float64    `gorm:"type:numeric(15,2);not null;default:0" json:"cash_in"`
+	CashOut        float64    `gorm:"type:numeric(15,2);not null;default:0" json:"cash_out"`
 	Status         string     `gorm:"type:varchar(20);default:OPEN" json:"status"`
+	ReviewStatus   string     `gorm:"type:varchar(12);not null;default:NOT_REQUIRED" json:"review_status"`
+	ReviewedBy     *uuid.UUID `gorm:"type:uuid" json:"reviewed_by"`
+	ReviewedAt     *time.Time `gorm:"type:timestamptz" json:"reviewed_at"`
+	ReviewNote     string     `gorm:"type:text;not null;default:''" json:"review_note"`
 	OpenedAt       time.Time  `gorm:"type:timestamptz;not null" json:"opened_at"`
 	ClosedAt       *time.Time `gorm:"type:timestamptz" json:"closed_at"`
 	CreatedAt      time.Time  `gorm:"autoCreateTime" json:"created_at"`
@@ -459,6 +475,42 @@ type CashierShift struct {
 func (CashierShift) TableName() string {
 	return "cashier_shifts"
 }
+
+// CashMovement is an append-only cash drawer movement tied to one shift.
+type CashMovement struct {
+	ID        uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID   uuid.UUID `gorm:"type:uuid;not null;index:idx_cash_movements_shift,priority:1" json:"store_id"`
+	ShiftID   uuid.UUID `gorm:"type:uuid;not null;index:idx_cash_movements_shift,priority:2" json:"shift_id"`
+	Type      string    `gorm:"type:varchar(3);not null" json:"type"`
+	Amount    float64   `gorm:"type:numeric(15,2);not null" json:"amount"`
+	Reason    string    `gorm:"type:text;not null" json:"reason"`
+	Reference string    `gorm:"type:varchar(100);not null;default:''" json:"reference"`
+	CreatedBy uuid.UUID `gorm:"type:uuid;not null" json:"created_by"`
+	CreatedAt time.Time `gorm:"autoCreateTime" json:"created_at"`
+}
+
+func (CashMovement) TableName() string { return "cash_movements" }
+
+// SaleRefund records a completed, pending or failed refund without mutating
+// the original payment rows.
+type SaleRefund struct {
+	ID               uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID          uuid.UUID  `gorm:"type:uuid;not null;index:idx_sale_refunds_sale,priority:1" json:"store_id"`
+	SaleID           uuid.UUID  `gorm:"type:uuid;not null;index:idx_sale_refunds_sale,priority:2" json:"sale_id"`
+	ShiftID          *uuid.UUID `gorm:"type:uuid" json:"shift_id"`
+	Amount           float64    `gorm:"type:numeric(15,2);not null" json:"amount"`
+	PaymentMethod    string     `gorm:"type:varchar(20);not null" json:"payment_method"`
+	Reference        string     `gorm:"type:varchar(100);not null;default:''" json:"reference"`
+	Provider         string     `gorm:"type:varchar(30);not null;default:''" json:"provider"`
+	ProviderRefundID string     `gorm:"type:varchar(100);not null;default:''" json:"provider_refund_id"`
+	Status           string     `gorm:"type:varchar(12);not null" json:"status"`
+	Reason           string     `gorm:"type:text;not null" json:"reason"`
+	CreatedBy        uuid.UUID  `gorm:"type:uuid;not null" json:"created_by"`
+	CreatedAt        time.Time  `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt        time.Time  `gorm:"autoUpdateTime" json:"updated_at"`
+}
+
+func (SaleRefund) TableName() string { return "sale_refunds" }
 
 // ShiftItem is the insert-only per-item ledger of goods moving OUT (sale) or
 // IN (refund/cancel) during a cashier shift. Rows are never updated or
@@ -582,10 +634,13 @@ func (ActivityLog) TableName() string {
 // ON CONFLICT ... EXCLUDED. The DB column defaults in the migration remain as
 // raw-SQL safety nets only.
 type StoreSetting struct {
-	StoreID       uuid.UUID `gorm:"type:uuid;primaryKey" json:"store_id"`
-	TaxRate       float64   `gorm:"type:numeric(5,2);not null" json:"tax_rate"`
-	ReceiptHeader string    `gorm:"type:text;not null" json:"receipt_header"`
-	ReceiptFooter string    `gorm:"type:text;not null" json:"receipt_footer"`
+	StoreID              uuid.UUID `gorm:"type:uuid;primaryKey" json:"store_id"`
+	TaxRate              float64   `gorm:"type:numeric(5,2);not null" json:"tax_rate"`
+	ServiceChargeRate    float64   `gorm:"type:numeric(5,2);not null" json:"service_charge_rate"`
+	ServiceChargeTaxable bool      `gorm:"not null" json:"service_charge_taxable"`
+	MaxDiscountRate      float64   `gorm:"type:numeric(5,2);not null" json:"max_discount_rate"`
+	ReceiptHeader        string    `gorm:"type:text;not null" json:"receipt_header"`
+	ReceiptFooter        string    `gorm:"type:text;not null" json:"receipt_footer"`
 	// Footer text alignment on the nota: left | center | right.
 	ReceiptFooterAlign string     `gorm:"type:varchar(10);not null;default:'center'" json:"receipt_footer_align"`
 	ShowStoreName      bool       `gorm:"not null" json:"show_store_name"`

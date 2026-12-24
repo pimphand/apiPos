@@ -45,6 +45,9 @@ function defaults(): StoreSettings {
   return {
     store_id: '',
     tax_rate: 0,
+    service_charge_rate: 0,
+    service_charge_taxable: true,
+    max_discount_rate: 100,
     receipt_header: '',
     receipt_footer: '',
     receipt_footer_align: 'center',
@@ -179,6 +182,9 @@ async function save() {
   try {
     const saved = await settingsService.update({
       tax_rate: Number(form.value.tax_rate) || 0,
+      service_charge_rate: Number(form.value.service_charge_rate) || 0,
+      service_charge_taxable: !!form.value.service_charge_taxable,
+      max_discount_rate: Number(form.value.max_discount_rate) || 0,
       receipt_header: form.value.receipt_header,
       receipt_footer: form.value.receipt_footer,
       receipt_footer_align: form.value.receipt_footer_align || 'center',
@@ -333,6 +339,18 @@ watch(isReady, (r) => { if (r) void load(); }, { immediate: true });
                     <Input v-model.number="form.tax_rate" type="number" min="0" max="100" step="0.5" class="w-28 h-9 text-right tabular-nums" />
                   </div>
                   <p class="text-xs text-muted-foreground">{{ t('admin.settings.taxHint') }}</p>
+                  <div class="flex items-center gap-3">
+                    <Label class="w-32 shrink-0">{{ t('admin.settings.serviceChargeRate') }}</Label>
+                    <Input v-model.number="form.service_charge_rate" type="number" min="0" max="100" step="0.5" class="w-28 h-9 text-right tabular-nums" />
+                  </div>
+                  <div class="flex items-center gap-3">
+                    <Label class="w-32 shrink-0">{{ t('admin.settings.maxDiscountRate') }}</Label>
+                    <Input v-model.number="form.max_discount_rate" type="number" min="0" max="100" step="1" class="w-28 h-9 text-right tabular-nums" />
+                  </div>
+                  <label class="flex items-center gap-2 text-sm">
+                    <Checkbox :checked="form.service_charge_taxable" @update:checked="form.service_charge_taxable = $event" />
+                    {{ t('admin.settings.serviceChargeTaxable') }}
+                  </label>
                 </CardContent>
               </Card>
               <Card>

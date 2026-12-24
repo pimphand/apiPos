@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { saleService } from '@/services/sale';
+import { tableService } from '@/services/table';
 import { paymentService } from '@/services/payment';
 import { settingsService } from '@/services/settings';
 import { useUiStore } from '@/stores/ui';
@@ -11,10 +12,11 @@ import { can } from '@/lib/rbac';
 import { navigateTo } from '@/lib/navigation';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
 import { paymentMethodLabelKey } from '@/lib/paymentMethodLabel';
-import type { Sale, SaleDetailResponse } from '@/types';
+import type { Sale, SaleDetailResponse, Table as DiningTable } from '@/types';
 import DashboardShell from '@/components/layout/DashboardShell.vue';
 import Button from '@/components/ui/button/Button.vue';
 import Input from '@/components/ui/input/Input.vue';
+import Textarea from '@/components/ui/textarea/Textarea.vue';
 import Label from '@/components/ui/label/Label.vue';
 import Badge from '@/components/ui/badge/Badge.vue';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
@@ -40,11 +42,23 @@ const toDate = ref('');
 
 const canCancel = ref(false);
 const canRefund = ref(false);
+const canModifyPending = computed(() => can(authStore.currentUser, 'sales.create'));
 
 const detailOpen = ref(false);
 const detail = ref<SaleDetailResponse | null>(null);
 const detailLoading = ref(false);
 const actionBusy = ref(false);
+const cancelReason = ref('');
+const refundReason = ref('');
+const tables = ref<DiningTable[]>([]);
+const pendingOrders = ref<Sale[]>([]);
+const moveTableId = ref('');
+const mergeSourceId = ref('');
+const mergeReason = ref('');
+const splitQuantities = ref<Record<string, number>>({});
+const splitSelection = computed(() => Object.entries(splitQuantities.value)
+  .filter(([, quantity]) => Number(quantity) > 0)
+  .map(([sale_item_id, quantity]) => ({ sale_item_id, quantity: Number(quantity) })));
 const paymentMethod = ref('');
 const paymentReference = ref('');
 const canConfirm = computed(() =>
@@ -108,15 +122,72 @@ async function openDetail(sale: Sale) {
   detail.value = null;
   paymentMethod.value = '';
   paymentReference.value = '';
+  moveTableId.value = sale.table_id ?? '';
+  mergeSourceId.value = '';
+  mergeReason.value = '';
+  splitQuantities.value = {};
   detailOpen.value = true;
   detailLoading.value = true;
   try {
     detail.value = await saleService.get(sale.id);
+    const [tableResult, pendingResult] = await Promise.allSettled([
+      tableService.list({ is_active: 'true', page: 1, per_page: 100 }),
+      saleService.list({ status: 'PENDING', page: 1, per_page: 100 }),
+    ]);
+    tables.value = tableResult.status === 'fulfilled' ? tableResult.value.tables : [];
+    pendingOrders.value = pendingResult.status === 'fulfilled' ? pendingResult.value.sales.filter((row) => row.id !== sale.id) : [];
   } catch (err) {
     ui.addToast('error', apiMessage(err));
     detailOpen.value = false;
   } finally {
     detailLoading.value = false;
+  }
+}
+
+async function moveOrderTable() {
+  if (!detail.value || !moveTableId.value || actionBusy.value) return;
+  actionBusy.value = true;
+  try {
+    await saleService.moveTable(detail.value.sale.id, moveTableId.value);
+    detail.value = await saleService.get(detail.value.sale.id);
+    ui.addToast('success', t('admin.sales.tableMoved'));
+    load();
+  } catch (err) {
+    ui.addToast('error', apiMessage(err));
+  } finally {
+    actionBusy.value = false;
+  }
+}
+
+async function mergePendingOrder() {
+  if (!detail.value || !mergeSourceId.value || !mergeReason.value.trim() || actionBusy.value) return;
+  actionBusy.value = true;
+  try {
+    await saleService.mergePending(detail.value.sale.id, mergeSourceId.value, mergeReason.value.trim());
+    detail.value = await saleService.get(detail.value.sale.id);
+    mergeSourceId.value = '';
+    mergeReason.value = '';
+    ui.addToast('success', t('admin.sales.ordersMerged'));
+    load();
+  } catch (err) {
+    ui.addToast('error', apiMessage(err));
+  } finally {
+    actionBusy.value = false;
+  }
+}
+
+async function splitPendingOrder() {
+  if (!detail.value || !splitSelection.value.length || actionBusy.value) return;
+  actionBusy.value = true;
+  try {
+    const child = await saleService.splitPending(detail.value.sale.id, splitSelection.value);
+    ui.addToast('success', t('admin.sales.orderSplit', { invoice: child.invoice_number }));
+    detailOpen.value = false;
+    load();
+  } catch (err) {
+    ui.addToast('error', apiMessage(err));
+  } finally {
+    actionBusy.value = false;
   }
 }
 
@@ -144,9 +215,10 @@ async function cancelSale() {
   if (!detail.value) return;
   actionBusy.value = true;
   try {
-    await saleService.cancel(detail.value.sale.id, 'Cancelled by admin');
+    await saleService.cancel(detail.value.sale.id, cancelReason.value.trim());
     ui.addToast('success', t('admin.sales.toastCancelled'));
     detailOpen.value = false;
+    cancelReason.value = '';
     load();
   } catch (err) {
     ui.addToast('error', apiMessage(err));
@@ -159,9 +231,10 @@ async function refundSale() {
   if (!detail.value) return;
   actionBusy.value = true;
   try {
-    await saleService.refund(detail.value.sale.id, 'Refunded by admin');
+    await saleService.refund(detail.value.sale.id, refundReason.value.trim());
     ui.addToast('success', t('admin.sales.toastRefunded'));
     detailOpen.value = false;
+    refundReason.value = '';
     load();
   } catch (err) {
     ui.addToast('error', apiMessage(err));
@@ -310,6 +383,27 @@ watch(isReady, (r) => {
             </div>
           </div>
 
+          <div v-if="canModifyPending && detail.sale.status === 'PENDING'" class="mt-4 grid gap-3 rounded-md border p-3 sm:grid-cols-2">
+            <div v-if="detail.sale.order_channel === 'DINE_IN'" class="space-y-2">
+              <Label>{{ t('admin.sales.moveTable') }}</Label>
+              <div class="flex gap-2">
+                <select v-model="moveTableId" class="h-9 min-w-0 flex-1 rounded-md border bg-background px-2">
+                  <option v-for="table in tables" :key="table.id" :value="table.id">{{ table.code }}{{ table.name ? ` — ${table.name}` : '' }}</option>
+                </select>
+                <Button size="sm" :disabled="actionBusy || !moveTableId || moveTableId === detail.sale.table_id" @click="moveOrderTable">{{ t('admin.sales.moveTable') }}</Button>
+              </div>
+            </div>
+            <div class="space-y-2">
+              <Label>{{ t('admin.sales.mergeOrder') }}</Label>
+              <select v-model="mergeSourceId" class="h-9 w-full rounded-md border bg-background px-2">
+                <option value="">{{ t('admin.sales.selectPendingOrder') }}</option>
+                <option v-for="order in pendingOrders" :key="order.id" :value="order.id">{{ order.invoice_number }} · {{ order.table_no || order.order_channel }}</option>
+              </select>
+              <Input v-model="mergeReason" maxlength="500" :placeholder="t('admin.sales.mergeReason')" />
+              <Button size="sm" variant="outline" :disabled="actionBusy || !mergeSourceId || !mergeReason.trim()" @click="mergePendingOrder">{{ t('admin.sales.mergeOrder') }}</Button>
+            </div>
+          </div>
+
           <div class="mt-4">
             <h4 class="font-semibold mb-2">{{ t('admin.sales.saleItems') }}</h4>
             <Table>
@@ -319,6 +413,7 @@ watch(isReady, (r) => {
                   <TableHead class="text-center">{{ t('admin.sales.qty') }}</TableHead>
                   <TableHead class="text-right">{{ t('admin.sales.unitPrice') }}</TableHead>
                   <TableHead class="text-right">{{ t('admin.sales.lineSubtotal') }}</TableHead>
+                  <TableHead v-if="canModifyPending && detail.sale.status === 'PENDING'" class="text-right">{{ t('admin.sales.splitQty') }}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -327,9 +422,13 @@ watch(isReady, (r) => {
                   <TableCell class="text-center">{{ item.quantity }}</TableCell>
                   <TableCell class="text-right">{{ formatCurrency(item.unit_price) }}</TableCell>
                   <TableCell class="text-right">{{ formatCurrency(item.subtotal) }}</TableCell>
+                  <TableCell v-if="canModifyPending && detail.sale.status === 'PENDING'" class="text-right">
+                    <Input v-model.number="splitQuantities[item.id]" type="number" min="0" :max="item.quantity" class="h-8 w-20 text-right" />
+                  </TableCell>
                 </TableRow>
               </TableBody>
             </Table>
+            <Button v-if="canModifyPending && detail.sale.status === 'PENDING'" class="mt-2" variant="outline" size="sm" :disabled="actionBusy || !splitSelection.length" @click="splitPendingOrder">{{ t('admin.sales.splitOrder') }}</Button>
           </div>
 
           <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -384,9 +483,10 @@ watch(isReady, (r) => {
                   {{ t('admin.sales.cancelDescription', { invoice: detail.sale.invoice_number }) }}
                 </AlertDialogDescription>
               </AlertDialogHeader>
+              <Textarea v-model="cancelReason" :placeholder="t('admin.sales.reasonRequired')" maxlength="500" required />
               <AlertDialogFooter>
                 <AlertDialogCancel>{{ t('admin.shared.cancel') }}</AlertDialogCancel>
-                <AlertDialogAction @click="cancelSale">{{ t('admin.sales.cancel') }}</AlertDialogAction>
+                <AlertDialogAction :disabled="actionBusy || !cancelReason.trim()" @click="cancelSale">{{ t('admin.sales.cancel') }}</AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
@@ -402,9 +502,10 @@ watch(isReady, (r) => {
                   {{ t('admin.sales.refundDescription', { invoice: detail.sale.invoice_number }) }}
                 </AlertDialogDescription>
               </AlertDialogHeader>
+              <Textarea v-model="refundReason" :placeholder="t('admin.sales.reasonRequired')" maxlength="500" required />
               <AlertDialogFooter>
                 <AlertDialogCancel>{{ t('admin.shared.cancel') }}</AlertDialogCancel>
-                <AlertDialogAction @click="refundSale">{{ t('admin.sales.refund') }}</AlertDialogAction>
+                <AlertDialogAction :disabled="actionBusy || !refundReason.trim()" @click="refundSale">{{ t('admin.sales.refund') }}</AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>

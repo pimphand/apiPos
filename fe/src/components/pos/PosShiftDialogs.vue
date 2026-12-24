@@ -48,6 +48,7 @@ const props = defineProps<{
   fetchShiftItemsAction: (
     shiftId: string
   ) => Promise<{ out: ShiftItem[]; in: ShiftItem[] }>;
+  cashMovementAction: (input: { shiftId: string; type: 'IN' | 'OUT'; amount: number; reason: string; reference: string }) => Promise<void>;
 }>();
 
 const t = useLocaleStore().t;
@@ -70,6 +71,11 @@ const itemsDirection = ref<'OUT' | 'IN'>('OUT');
 const itemsOut = ref<ShiftItem[]>([]);
 const itemsIn = ref<ShiftItem[]>([]);
 const itemsLoading = ref(false);
+const movementType = ref<'IN' | 'OUT'>('IN');
+const movementAmount = ref(0);
+const movementReason = ref('');
+const movementReference = ref('');
+const movementBusy = ref(false);
 
 const differencePreview = computed(
   () => (Number(closeActual.value) || 0) - (props.summary?.expected_cash ?? 0)
@@ -147,6 +153,30 @@ async function performClose() {
   }
 }
 
+async function recordCashMovement() {
+  const shift = props.currentShift;
+  if (!shift || movementBusy.value || movementAmount.value <= 0 || !movementReason.value.trim()) return;
+  movementBusy.value = true;
+  try {
+    await props.cashMovementAction({
+      shiftId: shift.id, type: movementType.value, amount: Number(movementAmount.value),
+      reason: movementReason.value.trim(), reference: movementReference.value.trim(),
+    });
+    movementAmount.value = 0;
+    movementReason.value = '';
+    movementReference.value = '';
+    const updated = await props.loadSummaryAction(shift.id);
+    if (updated) {
+      closeActual.value = updated.expected_cash;
+      closeClosing.value = updated.expected_cash;
+    }
+  } catch (err) {
+    ui.addToast('error', apiMessage(err));
+  } finally {
+    movementBusy.value = false;
+  }
+}
+
 defineExpose({
   openOpenShiftDialog,
   openCloseDialog,
@@ -206,6 +236,14 @@ defineExpose({
             <div class="font-medium tabular-nums">{{ formatCurrency(summary.cash_refund) }}</div>
           </div>
           <div>
+            <div class="text-muted-foreground">{{ t('posShift.cashIn') }}</div>
+            <div class="font-medium tabular-nums">{{ formatCurrency(summary.cash_in) }}</div>
+          </div>
+          <div>
+            <div class="text-muted-foreground">{{ t('posShift.cashOut') }}</div>
+            <div class="font-medium tabular-nums">{{ formatCurrency(summary.cash_out) }}</div>
+          </div>
+          <div>
             <div class="text-muted-foreground">{{ t('posShift.totalTransactions') }}</div>
             <div class="font-medium tabular-nums">{{ summary.total_transactions }}</div>
           </div>
@@ -226,6 +264,28 @@ defineExpose({
             <div class="text-muted-foreground">{{ t('posShift.expectedCash') }}</div>
             <div class="font-medium tabular-nums">{{ formatCurrency(summary.expected_cash) }}</div>
           </div>
+        </div>
+
+        <div v-if="currentShift?.status === 'OPEN'" class="space-y-2 rounded-lg border p-3 mt-4">
+          <div class="font-medium text-sm">{{ t('posShift.cashMovement') }}</div>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="space-y-1 text-sm">
+              <span>{{ t('posShift.cashMovementType') }}</span>
+              <select v-model="movementType" class="h-9 w-full rounded-md border bg-background px-2">
+                <option value="IN">{{ t('posShift.cashIn') }}</option>
+                <option value="OUT">{{ t('posShift.cashOut') }}</option>
+              </select>
+            </label>
+            <div class="space-y-1 text-sm">
+              <Label>{{ t('posShift.cashMovementAmount') }}</Label>
+              <Input v-model.number="movementAmount" type="number" min="0.01" />
+            </div>
+          </div>
+          <Input v-model="movementReason" :placeholder="t('posShift.cashMovementReason')" maxlength="500" />
+          <Input v-model="movementReference" :placeholder="t('posShift.cashMovementReference')" maxlength="100" />
+          <Button size="sm" variant="outline" :disabled="movementBusy || movementAmount <= 0 || !movementReason.trim()" @click="recordCashMovement">
+            {{ movementBusy ? t('admin.shared.saving') : t('posShift.recordCashMovement') }}
+          </Button>
         </div>
 
         <!-- Cashier inputs -->
@@ -379,6 +439,10 @@ defineExpose({
           <div class="font-medium tabular-nums">{{ formatCurrency(closedResult.expected_cash) }}</div>
         </div>
         <div>
+          <div class="text-muted-foreground">{{ t('posShift.cashIn') }} / {{ t('posShift.cashOut') }}</div>
+          <div class="font-medium tabular-nums">{{ formatCurrency(closedResult.cash_in) }} / {{ formatCurrency(closedResult.cash_out) }}</div>
+        </div>
+        <div>
           <div class="text-muted-foreground">{{ t('posShift.actualCashLabel') }}</div>
           <div class="font-medium tabular-nums">{{ formatCurrency(closedResult.actual_cash) }}</div>
         </div>
@@ -390,6 +454,10 @@ defineExpose({
           >
             {{ closedResult.cash_difference > 0 ? '+' : '' }}{{ formatCurrency(closedResult.cash_difference) }}
           </div>
+        </div>
+        <div>
+          <div class="text-muted-foreground">{{ t('admin.cashier.reviewStatus') }}</div>
+          <div class="font-medium">{{ t(`admin.cashier.review${closedResult.review_status}`) }}</div>
         </div>
         <div>
           <div class="text-muted-foreground">{{ t('posShift.itemsOut') }}</div>

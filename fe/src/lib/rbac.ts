@@ -20,6 +20,7 @@ export type Action =
   | 'create' | 'read' | 'update' | 'delete' 
   | 'assign' | 'adjust' | 'cancel' | 'refund'
   | 'open_shift' | 'close_shift' | 'view_shift'
+  | 'cash_movement' | 'review_shift'
   | 'post' | 'close' | 'request' | 'approve' | 'order' | 'receive' | 'invoice' | 'pay';
 
 // Full permission string
@@ -39,7 +40,7 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     'customers.create', 'customers.read', 'customers.update', 'customers.delete',
     'sales.create', 'sales.read', 'sales.cancel', 'sales.refund',
     'payments.create', 'payments.read',
-    'cashier.open_shift', 'cashier.close_shift', 'cashier.view_shift',
+    'cashier.open_shift', 'cashier.close_shift', 'cashier.view_shift', 'cashier.cash_movement', 'cashier.review_shift',
     'reports.read', 'activity_logs.read',
     'accounting.read', 'accounting.post', 'accounting.close',
     'suppliers.read', 'suppliers.create', 'suppliers.update',
@@ -57,7 +58,7 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     'customers.create', 'customers.read', 'customers.update', 'customers.delete',
     'sales.create', 'sales.read', 'sales.cancel', 'sales.refund',
     'payments.create', 'payments.read',
-    'cashier.open_shift', 'cashier.close_shift', 'cashier.view_shift',
+    'cashier.open_shift', 'cashier.close_shift', 'cashier.view_shift', 'cashier.cash_movement', 'cashier.review_shift',
     'reports.read',
     'activity_logs.read',
     'accounting.read', 'accounting.post', 'accounting.close',
@@ -73,7 +74,7 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     'customers.create', 'customers.read', 'customers.update', 'customers.delete',
     'sales.create', 'sales.read', 'sales.cancel', 'sales.refund',
     'payments.create', 'payments.read',
-    'cashier.open_shift', 'cashier.close_shift', 'cashier.view_shift',
+    'cashier.open_shift', 'cashier.close_shift', 'cashier.view_shift', 'cashier.review_shift',
     'reports.read',
     'accounting.read',
     'suppliers.read', 'suppliers.create', 'suppliers.update',
@@ -85,7 +86,7 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     'customers.read',
     'sales.create', 'sales.read',
     'payments.create', 'payments.read',
-    'cashier.open_shift', 'cashier.close_shift', 'cashier.view_shift',
+    'cashier.open_shift', 'cashier.close_shift', 'cashier.view_shift', 'cashier.cash_movement',
     'products.read',
   ],
 };

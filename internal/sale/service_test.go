@@ -2,6 +2,7 @@ package sale
 
 import (
 	"context"
+	"math"
 	"testing"
 	"time"
 
@@ -114,7 +115,8 @@ func TestSaleService_CreateSale(t *testing.T) {
 		_, err := svc.CreateSale(ctx, CreateSaleRequest{
 			StoreID:       "550e8400-e29b-41d4-a716-446655440000",
 			CreatedBy:     "650e8400-e29b-41d4-a716-446655440001",
-			PaymentMethod: "QRIS", AmountPaid: 100,
+			OrderChannel:  "TAKEAWAY",
+			PaymentMethod: "QRIS", AmountPaid: 111,
 			Items: []SaleItemInput{{ProductID: "750e8400-e29b-41d4-a716-446655440002", Quantity: 1, UnitPrice: 100}},
 		})
 		assert.Error(t, err)
@@ -209,7 +211,7 @@ func TestSaleService_CancelSale(t *testing.T) {
 		repos := &repository.Repositories{}
 		svc := NewService(repos)
 
-		err := svc.CancelSale(ctx, "invalid", "", testStoreID)
+		err := svc.CancelSale(ctx, "invalid", "", testStoreID, "test reason")
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "Invalid sale ID")
 	})
@@ -222,7 +224,7 @@ func TestSaleService_RefundSale(t *testing.T) {
 		repos := &repository.Repositories{}
 		svc := NewService(repos)
 
-		err := svc.RefundSale(ctx, "invalid", "", testStoreID)
+		err := svc.RefundSale(ctx, "invalid", "", testStoreID, "test reason", "")
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "Invalid sale ID")
 	})
@@ -320,6 +322,43 @@ func TestValidatePayment(t *testing.T) {
 		// change = amount_paid - grand_total
 		change := 30000.0 - 25000.0
 		assert.Equal(t, 5000.0, change)
+	})
+}
+
+func TestNormalizePaymentTenders(t *testing.T) {
+	tenders, total, err := normalizePaymentTenders([]PaymentTender{{Method: " cash ", Amount: 10.005}})
+	assert.NoError(t, err)
+	assert.Equal(t, "CASH", tenders[0].Method)
+	assert.Equal(t, 10.01, tenders[0].Amount)
+	assert.Equal(t, 10.01, total)
+
+	for _, amount := range []float64{0.004, math.NaN(), math.Inf(1), maxPaymentAmount + 1} {
+		_, _, err := normalizePaymentTenders([]PaymentTender{{Method: "CASH", Amount: amount}})
+		assert.Error(t, err, "amount %v must not be accepted", amount)
+	}
+}
+
+func TestComputeSaleTotalsWithRules(t *testing.T) {
+	items := []SaleItemInput{{UnitPrice: 100, Quantity: 2}}
+
+	t.Run("amount discount and taxable service charge", func(t *testing.T) {
+		totals, err := ComputeSaleTotalsWithRules(items, 20, "AMOUNT", 100, 10, 5, true)
+		assert.NoError(t, err)
+		assert.Equal(t, 200.0, totals.Subtotal)
+		assert.Equal(t, 20.0, totals.Discount)
+		assert.Equal(t, 9.0, totals.ServiceCharge)
+		assert.Equal(t, 18.9, totals.Tax)
+		assert.Equal(t, 207.9, totals.GrandTotal)
+	})
+
+	t.Run("percentage discount is limited by store policy", func(t *testing.T) {
+		_, err := ComputeSaleTotalsWithRules(items, 21, "PERCENT", 20, 0, 0, false)
+		assert.Error(t, err)
+	})
+
+	t.Run("negative values are rejected", func(t *testing.T) {
+		_, err := ComputeSaleTotalsWithRules([]SaleItemInput{{UnitPrice: 100, Quantity: 1, Discount: -1}}, 0, "AMOUNT", 100, 11, 0, false)
+		assert.Error(t, err)
 	})
 }
 

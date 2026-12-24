@@ -1687,6 +1687,44 @@
         ]
       }
     },
+    "/api/v1/cashier/shifts/{id}/review": {
+      "post": {
+        "operationId": "CashierService_ReviewShift",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ReviewShiftResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CashierServiceReviewShiftBody"
+            }
+          }
+        ],
+        "tags": [
+          "CashierService"
+        ]
+      }
+    },
     "/api/v1/cashier/shifts/{id}/summary": {
       "get": {
         "summary": "GetShiftSummary gets shift summary with sales and cash info",
@@ -1711,6 +1749,44 @@
             "in": "path",
             "required": true,
             "type": "string"
+          }
+        ],
+        "tags": [
+          "CashierService"
+        ]
+      }
+    },
+    "/api/v1/cashier/shifts/{shiftId}/cash-movements": {
+      "post": {
+        "operationId": "CashierService_RecordCashMovement",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RecordCashMovementResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "shiftId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CashierServiceRecordCashMovementBody"
+            }
           }
         ],
         "tags": [
@@ -5924,6 +6000,82 @@
         ]
       }
     },
+    "/api/v1/sales/{id}/split": {
+      "post": {
+        "operationId": "SaleService_SplitPendingSale",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SplitPendingSaleResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/SaleServiceSplitPendingSaleBody"
+            }
+          }
+        ],
+        "tags": [
+          "SaleService"
+        ]
+      }
+    },
+    "/api/v1/sales/{id}/table": {
+      "post": {
+        "operationId": "SaleService_MoveSaleTable",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1MoveSaleTableResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/SaleServiceMoveSaleTableBody"
+            }
+          }
+        ],
+        "tags": [
+          "SaleService"
+        ]
+      }
+    },
     "/api/v1/sales/{saleId}/payment-summary": {
       "get": {
         "summary": "GetPaymentSummary gets payment summary for a sale",
@@ -5983,6 +6135,44 @@
         ],
         "tags": [
           "PaymentService"
+        ]
+      }
+    },
+    "/api/v1/sales/{targetId}/merge": {
+      "post": {
+        "operationId": "SaleService_MergePendingSales",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1MergePendingSalesResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "targetId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/SaleServiceMergePendingSalesBody"
+            }
+          }
+        ],
+        "tags": [
+          "SaleService"
         ]
       }
     },
@@ -7399,6 +7589,35 @@
         }
       }
     },
+    "CashierServiceRecordCashMovementBody": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "number",
+          "format": "double"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        }
+      }
+    },
+    "CashierServiceReviewShiftBody": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
     "CategoryServiceDeactivateCategoryBody": {
       "type": "object"
     },
@@ -7755,11 +7974,42 @@
         }
       }
     },
+    "SaleServiceMergePendingSalesBody": {
+      "type": "object",
+      "properties": {
+        "sourceId": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    },
+    "SaleServiceMoveSaleTableBody": {
+      "type": "object",
+      "properties": {
+        "tableId": {
+          "type": "string"
+        }
+      }
+    },
     "SaleServiceRefundSaleBody": {
       "type": "object",
       "properties": {
         "reason": {
           "type": "string"
+        }
+      }
+    },
+    "SaleServiceSplitPendingSaleBody": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SplitSaleItem"
+          }
         }
       }
     },
@@ -8357,6 +8607,39 @@
         },
         "orderSource": {
           "type": "string"
+        },
+        "orderChannel": {
+          "type": "string"
+        },
+        "tableId": {
+          "type": "string"
+        },
+        "serviceCharge": {
+          "type": "number",
+          "format": "double"
+        },
+        "serviceChargeRate": {
+          "type": "number",
+          "format": "double"
+        },
+        "taxRate": {
+          "type": "number",
+          "format": "double"
+        },
+        "discountType": {
+          "type": "string"
+        },
+        "parentSaleId": {
+          "type": "string"
+        },
+        "cancelReason": {
+          "type": "string"
+        },
+        "refundReason": {
+          "type": "string"
+        },
+        "serviceChargeTaxable": {
+          "type": "boolean"
         }
       }
     },
@@ -8556,6 +8839,36 @@
         }
       }
     },
+    "v1CashMovement": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "shiftId": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "number",
+          "format": "double"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "createdBy": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        }
+      }
+    },
     "v1CashierSalesReport": {
       "type": "object",
       "properties": {
@@ -8631,6 +8944,26 @@
           "type": "string"
         },
         "createdAt": {
+          "type": "string"
+        },
+        "cashIn": {
+          "type": "number",
+          "format": "double"
+        },
+        "cashOut": {
+          "type": "number",
+          "format": "double"
+        },
+        "reviewStatus": {
+          "type": "string"
+        },
+        "reviewNote": {
+          "type": "string"
+        },
+        "reviewedBy": {
+          "type": "string"
+        },
+        "reviewedAt": {
           "type": "string"
         }
       }
@@ -9024,6 +9357,24 @@
         "notes": {
           "type": "string",
           "description": "Optional order notes (e.g. kitchen instructions). Nullable."
+        },
+        "orderChannel": {
+          "type": "string",
+          "description": "DINE_IN, TAKEAWAY, DELIVERY or OTHER. DINE_IN requires a table."
+        },
+        "tableId": {
+          "type": "string"
+        },
+        "discountType": {
+          "type": "string",
+          "description": "AMOUNT (default) or PERCENT."
+        },
+        "payments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PaymentTender"
+          }
         }
       }
     },
@@ -9525,6 +9876,17 @@
             "type": "object",
             "$ref": "#/definitions/v1PublicProduct"
           }
+        },
+        "taxRate": {
+          "type": "number",
+          "format": "double"
+        },
+        "serviceChargeRate": {
+          "type": "number",
+          "format": "double"
+        },
+        "serviceChargeTaxable": {
+          "type": "boolean"
         }
       }
     },
@@ -10736,6 +11098,22 @@
         }
       }
     },
+    "v1MergePendingSalesResponse": {
+      "type": "object",
+      "properties": {
+        "sale": {
+          "$ref": "#/definitions/saleV1Sale"
+        }
+      }
+    },
+    "v1MoveSaleTableResponse": {
+      "type": "object",
+      "properties": {
+        "sale": {
+          "$ref": "#/definitions/saleV1Sale"
+        }
+      }
+    },
     "v1OpenShiftRequest": {
       "type": "object",
       "properties": {
@@ -10946,6 +11324,21 @@
             "type": "object",
             "$ref": "#/definitions/paymentV1Payment"
           }
+        }
+      }
+    },
+    "v1PaymentTender": {
+      "type": "object",
+      "properties": {
+        "paymentMethod": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "number",
+          "format": "double"
+        },
+        "reference": {
+          "type": "string"
         }
       }
     },
@@ -11270,6 +11663,18 @@
         },
         "receiptFooterAlign": {
           "type": "string"
+        },
+        "serviceCharge": {
+          "type": "number",
+          "format": "double"
+        },
+        "serviceChargeRate": {
+          "type": "number",
+          "format": "double"
+        },
+        "taxRate": {
+          "type": "number",
+          "format": "double"
         }
       }
     },
@@ -11638,6 +12043,14 @@
         }
       }
     },
+    "v1RecordCashMovementResponse": {
+      "type": "object",
+      "properties": {
+        "movement": {
+          "$ref": "#/definitions/v1CashMovement"
+        }
+      }
+    },
     "v1RecordExpenseRequest": {
       "type": "object",
       "properties": {
@@ -11776,6 +12189,14 @@
         },
         "message": {
           "type": "string"
+        }
+      }
+    },
+    "v1ReviewShiftResponse": {
+      "type": "object",
+      "properties": {
+        "shift": {
+          "$ref": "#/definitions/v1CashierShift"
         }
       }
     },
@@ -12194,6 +12615,46 @@
         "itemsInTotal": {
           "type": "number",
           "format": "double"
+        },
+        "cashIn": {
+          "type": "number",
+          "format": "double"
+        },
+        "cashOut": {
+          "type": "number",
+          "format": "double"
+        },
+        "reviewStatus": {
+          "type": "string"
+        },
+        "reviewNote": {
+          "type": "string"
+        },
+        "reviewedBy": {
+          "type": "string"
+        },
+        "reviewedAt": {
+          "type": "string"
+        }
+      }
+    },
+    "v1SplitPendingSaleResponse": {
+      "type": "object",
+      "properties": {
+        "sale": {
+          "$ref": "#/definitions/saleV1Sale"
+        }
+      }
+    },
+    "v1SplitSaleItem": {
+      "type": "object",
+      "properties": {
+        "saleItemId": {
+          "type": "string"
+        },
+        "quantity": {
+          "type": "integer",
+          "format": "int32"
         }
       }
     },
@@ -12522,6 +12983,17 @@
         },
         "updatedAt": {
           "type": "string"
+        },
+        "serviceChargeRate": {
+          "type": "number",
+          "format": "double"
+        },
+        "serviceChargeTaxable": {
+          "type": "boolean"
+        },
+        "maxDiscountRate": {
+          "type": "number",
+          "format": "double"
         }
       },
       "description": "StoreSettings holds per-store business settings used by the POS."
@@ -13075,6 +13547,17 @@
             "$ref": "#/definitions/v1StorePaymentMethodUpdate"
           },
           "description": "When omitted, payment method settings are left unchanged."
+        },
+        "serviceChargeRate": {
+          "type": "number",
+          "format": "double"
+        },
+        "serviceChargeTaxable": {
+          "type": "boolean"
+        },
+        "maxDiscountRate": {
+          "type": "number",
+          "format": "double"
         }
       }
     },

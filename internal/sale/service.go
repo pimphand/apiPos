@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -36,6 +37,7 @@ const (
 	PaymentMethodBankTransfer = "BANK_TRANSFER"
 	PaymentMethodEWallet      = "EWALLET"
 	PaymentMethodOther        = "OTHER"
+	maxPaymentAmount          = 9999999999999.99
 )
 
 // Service handles sale business logic
@@ -55,15 +57,25 @@ type CreateSaleRequest struct {
 	CustomerID       string
 	CustomerName     string
 	Notes            string
+	OrderChannel     string
+	TableID          string
 	Items            []SaleItemInput
 	Discount         float64
+	DiscountType     string
 	TaxRate          float64
 	PaymentMethod    string
 	AmountPaid       float64
 	PaymentReference string
+	Payments         []PaymentTender
 	CreatedBy        string
 	CheckoutID       string
 	ExpectedShiftID  string
+}
+
+type PaymentTender struct {
+	Method    string
+	Amount    float64
+	Reference string
 }
 
 // SaleItemInput represents an item in the sale
@@ -120,6 +132,9 @@ func (s *Service) CreateSale(ctx context.Context, req CreateSaleRequest) (*SaleD
 		if !isValidUUID(item.ProductID) || item.Quantity <= 0 || (item.SKUID != "" && !isValidUUID(item.SKUID)) {
 			return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Sale items require valid product/SKU IDs and a positive quantity", nil)
 		}
+		if item.UnitPrice < 0 || item.Discount < 0 {
+			return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Price and item discount cannot be negative", nil)
+		}
 	}
 
 	storeID, _ := uuid.Parse(req.StoreID)
@@ -133,18 +148,55 @@ func (s *Service) CreateSale(ctx context.Context, req CreateSaleRequest) (*SaleD
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid cashier shift ID", nil)
 	}
 
-	// Calculate totals (subtotal, discount, tax, grand total).
-	subtotal, discount, taxAmount, grandTotal := computeSaleTotals(req.Items, req.Discount, req.TaxRate)
+	orderChannel := strings.ToUpper(strings.TrimSpace(req.OrderChannel))
+	if orderChannel == "" {
+		orderChannel = "TAKEAWAY"
+	}
+	if orderChannel != "DINE_IN" && orderChannel != "TAKEAWAY" && orderChannel != "DELIVERY" && orderChannel != "OTHER" {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid order channel", nil)
+	}
+	var tableID *uuid.UUID
+	if strings.TrimSpace(req.TableID) != "" {
+		parsed, err := uuid.Parse(req.TableID)
+		if err != nil {
+			return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid table ID", nil)
+		}
+		if orderChannel != "DINE_IN" {
+			return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Only dine-in orders can use a table", nil)
+		}
+		tableID = &parsed
+	}
+	if orderChannel == "DINE_IN" && tableID == nil {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "A table is required for dine-in orders", nil)
+	}
 
-	// Validate payment: total paid must be sufficient regardless of method.
-	if err := validatePayment(req.PaymentMethod, req.AmountPaid, grandTotal); err != nil {
+	pricing, err := s.loadPricingSettings(ctx, storeID.String())
+	if err != nil {
 		return nil, err
 	}
-	if req.PaymentMethod != "" {
-		if req.PaymentMethod == "QRIS" {
+	totals, err := ComputeSaleTotalsWithRules(req.Items, req.Discount, req.DiscountType, pricing.MaxDiscountRate, pricing.TaxRate, pricing.ServiceChargeRate, pricing.ServiceChargeTaxable)
+	if err != nil {
+		return nil, err
+	}
+	subtotal, discount, taxAmount, grandTotal := totals.Subtotal, totals.Discount, totals.Tax, totals.GrandTotal
+
+	tenders := append([]PaymentTender(nil), req.Payments...)
+	if len(tenders) == 0 && req.PaymentMethod != "" {
+		tenders = append(tenders, PaymentTender{Method: req.PaymentMethod, Amount: req.AmountPaid, Reference: req.PaymentReference})
+	}
+	tenders, paidAmount, err := normalizePaymentTenders(tenders)
+	if err != nil {
+		return nil, err
+	}
+	if len(tenders) > 0 && paidAmount < grandTotal {
+		return nil, apperror.Wrap(apperror.ErrPaymentInsufficient,
+			fmt.Sprintf("Payment amount insufficient. Grand total: %.2f, Amount paid: %.2f", grandTotal, paidAmount), nil)
+	}
+	for _, tender := range tenders {
+		if tender.Method == "QRIS" {
 			return nil, apperror.Wrap(apperror.ErrFailedPrecondition, "QRIS payments must use the configured payment gateway", nil)
 		}
-		enabled, err := s.repos.PaymentMethod.IsEnabled(ctx, storeID.String(), req.PaymentMethod)
+		enabled, err := s.repos.PaymentMethod.IsEnabled(ctx, storeID.String(), tender.Method)
 		if err != nil {
 			return nil, apperror.Wrap(apperror.ErrInternal, "Failed to check payment method settings", err)
 		}
@@ -160,6 +212,12 @@ func (s *Service) CreateSale(ctx context.Context, req CreateSaleRequest) (*SaleD
 	var saleDetail SaleDetail
 	var replay *gormdb.Sale
 	ticketsCreated := false
+	shiftPaymentMethod := ""
+	if len(tenders) == 1 {
+		shiftPaymentMethod = tenders[0].Method
+	} else if len(tenders) > 1 {
+		shiftPaymentMethod = "SPLIT"
+	}
 
 	err = s.repos.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if checkoutID != nil {
@@ -193,22 +251,47 @@ func (s *Service) CreateSale(ctx context.Context, req CreateSaleRequest) (*SaleD
 			return apperror.Wrap(apperror.ErrShiftNotOpen, "Original cashier shift is no longer open", nil)
 		}
 
+		var table *gormdb.Table
+		if tableID != nil {
+			var lockedTable gormdb.Table
+			err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+				Where("id = ? AND store_id = ? AND is_active = TRUE", *tableID, storeID).
+				First(&lockedTable).Error
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return apperror.Wrap(apperror.ErrNotFound, "Active table not found in this store", nil)
+			}
+			if err != nil {
+				return apperror.Wrap(apperror.ErrInternal, "Failed to load table", err)
+			}
+			table = &lockedTable
+		}
+
 		// Resolve customer: explicit ID, or find-or-create by typed name.
 		customerID, useCustomer, err := s.resolveCustomer(ctx, tx, req, storeID)
 		if err != nil {
 			return err
 		} // 1. Create sale
 		sale := &gormdb.Sale{
-			InvoiceNumber: invoiceNumber,
-			StoreID:       storeID,
-			CashierID:     cashierID,
-			Subtotal:      subtotal,
-			Discount:      discount,
-			Tax:           taxAmount,
-			GrandTotal:    grandTotal,
-			Status:        StatusPending,
-			ShiftID:       shiftID,
-			CheckoutID:    checkoutID,
+			InvoiceNumber:        invoiceNumber,
+			StoreID:              storeID,
+			CashierID:            cashierID,
+			Subtotal:             subtotal,
+			Discount:             discount,
+			DiscountType:         totals.DiscountType,
+			Tax:                  taxAmount,
+			TaxRate:              totals.TaxRate,
+			ServiceChargeRate:    totals.ServiceChargeRate,
+			ServiceCharge:        totals.ServiceCharge,
+			ServiceChargeTaxable: pricing.ServiceChargeTaxable,
+			GrandTotal:           grandTotal,
+			Status:               StatusPending,
+			OrderChannel:         orderChannel,
+			ShiftID:              shiftID,
+			CheckoutID:           checkoutID,
+		}
+		if table != nil {
+			sale.TableID = &table.ID
+			sale.TableNo = table.Code
 		}
 		if n := strings.TrimSpace(req.Notes); n != "" {
 			sale.Notes = &n
@@ -278,6 +361,9 @@ func (s *Service) CreateSale(ctx context.Context, req CreateSaleRequest) (*SaleD
 					return apperror.Wrap(apperror.ErrInvalidRequest,
 						fmt.Sprintf("Product SKU %s does not belong to product %s", item.SKUID, item.ProductID), nil)
 				}
+				if decimal.NewFromFloat(item.UnitPrice).Round(2).Cmp(decimal.NewFromFloat(sku.SellingPrice).Round(2)) != 0 {
+					return apperror.Wrap(apperror.ErrInvalidRequest, "Sale item price does not match the current SKU price", nil)
+				}
 
 				if sku.StockTrackingMode == "RECIPE" {
 					lineRecipeManaged = true
@@ -309,6 +395,9 @@ func (s *Service) CreateSale(ctx context.Context, req CreateSaleRequest) (*SaleD
 				lineSkuCode = sku.SKU
 				lineVariant = skuVariantLabel(sku)
 			} else {
+				if decimal.NewFromFloat(item.UnitPrice).Round(2).Cmp(decimal.NewFromFloat(product.SellingPrice).Round(2)) != 0 {
+					return apperror.Wrap(apperror.ErrInvalidRequest, "Sale item price does not match the current product price", nil)
+				}
 				// No variant selected: validate against the product stock.
 				if product.Stock < item.Quantity {
 					return apperror.Wrap(apperror.ErrInsufficientStock,
@@ -325,10 +414,9 @@ func (s *Service) CreateSale(ctx context.Context, req CreateSaleRequest) (*SaleD
 			}
 
 			// Create sale item
-			itemSubtotal := (item.UnitPrice * float64(item.Quantity)) - item.Discount
-			if itemSubtotal < 0 {
-				itemSubtotal = 0
-			}
+			itemSubtotal, _ := decimal.NewFromFloat(item.UnitPrice).
+				Mul(decimal.NewFromInt(int64(item.Quantity))).Sub(decimal.NewFromFloat(item.Discount)).
+				Round(2).Float64()
 
 			saleItem := &gormdb.SaleItem{
 				SaleID:       sale.ID,
@@ -382,27 +470,26 @@ func (s *Service) CreateSale(ctx context.Context, req CreateSaleRequest) (*SaleD
 					UnitPrice:      item.UnitPrice,
 					DiscountAmount: item.Discount,
 					LineAmount:     itemSubtotal,
-					PaymentMethod:  req.PaymentMethod,
+					PaymentMethod:  shiftPaymentMethod,
 					ReferenceNo:    invoiceNumber,
 					CreatedBy:      cashierID,
 				})
 			}
 		}
 
-		// 3. Create payment
-		var payment gormdb.Payment
-		if req.PaymentMethod != "" {
-			payment = gormdb.Payment{
-				SaleID:        sale.ID,
-				PaymentMethod: req.PaymentMethod,
-				Amount:        req.AmountPaid,
-				Reference:     req.PaymentReference,
-				PaidAt:        time.Now(),
+		// 3. Create one immutable payment row per tender.
+		payments := make([]gormdb.Payment, 0, len(tenders))
+		for _, tender := range tenders {
+			payment := gormdb.Payment{
+				SaleID: sale.ID, PaymentMethod: tender.Method,
+				Amount: tender.Amount, Reference: tender.Reference, PaidAt: time.Now(),
 			}
 			if err := tx.Create(&payment).Error; err != nil {
 				return apperror.Wrap(apperror.ErrInternal, "Failed to create payment", err)
 			}
-
+			payments = append(payments, payment)
+		}
+		if len(payments) > 0 {
 			// Update sale status to PAID
 			sale.Status = StatusPaid
 			if err := tx.Model(&gormdb.Sale{}).
@@ -425,13 +512,13 @@ func (s *Service) CreateSale(ctx context.Context, req CreateSaleRequest) (*SaleD
 
 		// Accounting: post journal for PAID sales (idempotent, passive).
 		if sale.Status == StatusPaid {
-			if _, err := s.posting.PostSale(ctx, tx, sale, saleItems, []gormdb.Payment{payment}); err != nil {
+			if _, err := s.posting.PostSale(ctx, tx, sale, saleItems, payments); err != nil {
 				return err
 			}
 		}
 
 		// Calculate change
-		change := req.AmountPaid - grandTotal
+		change := paidAmount - grandTotal
 		if change < 0 {
 			change = 0
 		}
@@ -439,8 +526,8 @@ func (s *Service) CreateSale(ctx context.Context, req CreateSaleRequest) (*SaleD
 		saleDetail = SaleDetail{
 			Sale:       *sale,
 			Items:      saleItems,
-			Payments:   []gormdb.Payment{payment},
-			AmountPaid: req.AmountPaid,
+			Payments:   payments,
+			AmountPaid: paidAmount,
 			Change:     change,
 		}
 
@@ -484,6 +571,21 @@ func (s *Service) CreateSale(ctx context.Context, req CreateSaleRequest) (*SaleD
 	})
 
 	return &saleDetail, nil
+}
+
+func (s *Service) loadPricingSettings(ctx context.Context, storeID string) (*gormdb.StoreSetting, error) {
+	defaults := &gormdb.StoreSetting{TaxRate: 11, ServiceChargeTaxable: true, MaxDiscountRate: 100}
+	if s.repos.Settings == nil {
+		return defaults, nil
+	}
+	configured, err := s.repos.Settings.GetByStoreID(ctx, storeID)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return defaults, nil
+	}
+	if err != nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to load store pricing settings", err)
+	}
+	return configured, nil
 }
 
 // consumeRecipeMaterials locks recipe SKUs and ingredients in stable ID order,
@@ -797,9 +899,13 @@ func jakartaDayBounds(now time.Time) (time.Time, time.Time) {
 // CancelSale cancels a sale and restores stock. actorID is the acting user
 // (from the JWT); when they have an OPEN shift, the restored goods are
 // recorded as IN ledger rows on that shift.
-func (s *Service) CancelSale(ctx context.Context, id, actorID, storeID string) error {
+func (s *Service) CancelSale(ctx context.Context, id, actorID, storeID, reason string) error {
 	if !isValidUUID(id) {
 		return apperror.Wrap(apperror.ErrInvalidRequest, "Invalid sale ID", nil)
+	}
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		return apperror.Wrap(apperror.ErrInvalidRequest, "Cancellation reason is required", nil)
 	}
 
 	sale, err := s.repos.Sale.GetByID(ctx, id)
@@ -810,7 +916,10 @@ func (s *Service) CancelSale(ctx context.Context, id, actorID, storeID string) e
 		return apperror.Wrap(apperror.ErrNotFound, "Sale not found", nil)
 	}
 
-	actorUUID, _ := uuid.Parse(actorID)
+	actorUUID, actorErr := uuid.Parse(actorID)
+	if actorErr != nil {
+		return apperror.Wrap(apperror.ErrInvalidRequest, "Invalid user ID", nil)
+	}
 
 	// Restore stock in a transaction
 	err = s.repos.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -823,6 +932,8 @@ func (s *Service) CancelSale(ctx context.Context, id, actorID, storeID string) e
 			return apperror.Wrap(apperror.ErrInvalidRequest, "Sale is already cancelled", nil)
 		case StatusRefunded:
 			return apperror.Wrap(apperror.ErrInvalidRequest, "Cannot cancel a refunded sale", nil)
+		case StatusPaid:
+			return apperror.Wrap(apperror.ErrFailedPrecondition, "Paid sales must be refunded", nil)
 		}
 
 		// Get sale items
@@ -835,20 +946,15 @@ func (s *Service) CancelSale(ctx context.Context, id, actorID, storeID string) e
 			return err
 		}
 
-		// Accounting: reverse the SALE journal (idempotent).
-		if sale.Status == StatusPaid {
-			if err := s.reverseSaleJournal(ctx, tx, sale); err != nil {
-				return err
-			}
-		}
-
 		// Update sale status (column-only: Save() would re-write customer_id,
 		// which is the zero UUID for walk-in sales and would violate the FK).
 		sale.Status = StatusCancelled
+		sale.CancelReason = &reason
 		if err := kds.CancelTicketsTx(tx, sale.ID, sale.StoreID); err != nil {
 			return apperror.Wrap(apperror.ErrInternal, "Failed to cancel KDS tickets", err)
 		}
-		return tx.Model(&gormdb.Sale{}).Where("id = ?", sale.ID).Update("status", sale.Status).Error
+		return tx.Model(&gormdb.Sale{}).Where("id = ?", sale.ID).
+			Updates(map[string]any{"status": sale.Status, "cancel_reason": reason}).Error
 	})
 
 	if err != nil {
@@ -876,9 +982,13 @@ func (s *Service) CancelSale(ctx context.Context, id, actorID, storeID string) e
 // when they have an OPEN shift the returned goods are recorded as IN ledger
 // rows and (for sales paid in CASH) the shift's cash_refund is increased so
 // drawer reconciliation stays correct.
-func (s *Service) RefundSale(ctx context.Context, id, actorID, storeID string) error {
+func (s *Service) RefundSale(ctx context.Context, id, actorID, storeID, reason, providerRefundID string) error {
 	if !isValidUUID(id) {
 		return apperror.Wrap(apperror.ErrInvalidRequest, "Invalid sale ID", nil)
+	}
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		return apperror.Wrap(apperror.ErrInvalidRequest, "Refund reason is required", nil)
 	}
 
 	sale, err := s.repos.Sale.GetByID(ctx, id)
@@ -895,8 +1005,14 @@ func (s *Service) RefundSale(ctx context.Context, id, actorID, storeID string) e
 	if sale.Status == StatusCancelled {
 		return apperror.Wrap(apperror.ErrInvalidRequest, "Cannot refund a cancelled sale", nil)
 	}
+	if sale.Status != StatusPaid {
+		return apperror.Wrap(apperror.ErrFailedPrecondition, "Only paid sales can be refunded", nil)
+	}
 
-	actorUUID, _ := uuid.Parse(actorID)
+	actorUUID, actorErr := uuid.Parse(actorID)
+	if actorErr != nil {
+		return apperror.Wrap(apperror.ErrInvalidRequest, "Invalid user ID", nil)
+	}
 
 	// Restore stock in a transaction
 	err = s.repos.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -910,6 +1026,9 @@ func (s *Service) RefundSale(ctx context.Context, id, actorID, storeID string) e
 		if sale.Status == StatusCancelled {
 			return apperror.Wrap(apperror.ErrInvalidRequest, "Cannot refund a cancelled sale", nil)
 		}
+		if sale.Status != StatusPaid {
+			return apperror.Wrap(apperror.ErrFailedPrecondition, "Only paid sales can be refunded", nil)
+		}
 		// Get sale items
 		var items []gormdb.SaleItem
 		if err := tx.Where("sale_id = ?", sale.ID).Find(&items).Error; err != nil {
@@ -921,12 +1040,69 @@ func (s *Service) RefundSale(ctx context.Context, id, actorID, storeID string) e
 			return err
 		}
 
-		// Cash refund: money leaves the actor's drawer, so their open shift's
-		// cash_refund goes up (expected cash = opening + cash sales - refunds).
-		if shift != nil && s.saleWasPaidInCash(ctx, tx, sale.ID) {
+		payments := make([]gormdb.Payment, 0)
+		if err := tx.Where("sale_id = ?", sale.ID).Order("paid_at ASC, id ASC").Find(&payments).Error; err != nil {
+			return apperror.Wrap(apperror.ErrInternal, "Failed to load sale payments", err)
+		}
+		if len(payments) == 0 {
+			return apperror.Wrap(apperror.ErrFailedPrecondition, "A paid sale without payment records cannot be refunded", nil)
+		}
+		remaining := sale.GrandTotal
+		cashRefund := 0.0
+		for _, payment := range payments {
+			amount := payment.Amount
+			if amount > remaining {
+				amount = remaining
+			}
+			if amount <= 0 {
+				continue
+			}
+			remaining -= amount
+			if payment.PaymentMethod == PaymentMethodCash {
+				cashRefund += amount
+			}
+			refundStatus := "COMPLETED"
+			provider := ""
+			if payment.PaymentMethod == "QRIS" && providerRefundID != "" {
+				refundStatus = "PENDING"
+				provider = "MIDTRANS"
+			}
+			refund := gormdb.SaleRefund{
+				StoreID: sale.StoreID, SaleID: sale.ID, Amount: amount,
+				PaymentMethod: payment.PaymentMethod, Reference: payment.Reference,
+				Provider: provider, ProviderRefundID: providerRefundID,
+				Status: refundStatus, Reason: reason, CreatedBy: actorUUID,
+			}
+			if shift != nil {
+				shiftID := shift.ID
+				refund.ShiftID = &shiftID
+			}
+			var existing gormdb.SaleRefund
+			existingErr := gorm.ErrRecordNotFound
+			if payment.PaymentMethod == "QRIS" && providerRefundID != "" {
+				existingErr = tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+					Where("sale_id = ? AND payment_method = ? AND provider_refund_id = ?", sale.ID, "QRIS", providerRefundID).First(&existing).Error
+			}
+			if existingErr == nil {
+				if err := tx.Model(&existing).Updates(map[string]any{
+					"amount": amount, "provider": provider, "provider_refund_id": providerRefundID,
+					"reason": reason, "created_by": actorUUID, "shift_id": refund.ShiftID,
+				}).Error; err != nil {
+					return apperror.Wrap(apperror.ErrInternal, "Failed to update provider refund", err)
+				}
+			} else if !errors.Is(existingErr, gorm.ErrRecordNotFound) {
+				return apperror.Wrap(apperror.ErrInternal, "Failed to load pending provider refund", existingErr)
+			} else if err := tx.Create(&refund).Error; err != nil {
+				return apperror.Wrap(apperror.ErrInternal, "Failed to record sale refund", err)
+			}
+		}
+		if remaining > 0.009 {
+			return apperror.Wrap(apperror.ErrFailedPrecondition, "Recorded payments do not cover the sale total", nil)
+		}
+		if shift != nil && cashRefund > 0 {
 			if err := tx.Model(&gormdb.CashierShift{}).
 				Where("id = ? AND status = ?", shift.ID, "OPEN").
-				Update("cash_refund", gorm.Expr("cash_refund + ?", sale.GrandTotal)).Error; err != nil {
+				Update("cash_refund", gorm.Expr("cash_refund + ?", cashRefund)).Error; err != nil {
 				return apperror.Wrap(apperror.ErrInternal, "Failed to record cash refund", err)
 			}
 		}
@@ -941,10 +1117,12 @@ func (s *Service) RefundSale(ctx context.Context, id, actorID, storeID string) e
 		// Update sale status (column-only: Save() would re-write customer_id,
 		// which is the zero UUID for walk-in sales and would violate the FK).
 		sale.Status = StatusRefunded
+		sale.RefundReason = &reason
 		if err := kds.CancelTicketsTx(tx, sale.ID, sale.StoreID); err != nil {
 			return apperror.Wrap(apperror.ErrInternal, "Failed to cancel KDS tickets", err)
 		}
-		return tx.Model(&gormdb.Sale{}).Where("id = ?", sale.ID).Update("status", sale.Status).Error
+		return tx.Model(&gormdb.Sale{}).Where("id = ?", sale.ID).
+			Updates(map[string]any{"status": sale.Status, "refund_reason": reason}).Error
 	})
 
 	if err != nil {
@@ -966,20 +1144,6 @@ func (s *Service) RefundSale(ctx context.Context, id, actorID, storeID string) e
 	})
 
 	return nil
-}
-
-// saleWasPaidInCash reports whether the primary payment of a sale is CASH.
-func (s *Service) saleWasPaidInCash(ctx context.Context, tx *gorm.DB, saleID uuid.UUID) bool {
-	var pays []gormdb.Payment
-	if err := tx.Where("sale_id = ?", saleID).Find(&pays).Error; err != nil {
-		return false
-	}
-	for _, p := range pays {
-		if p.PaymentMethod == PaymentMethodCash {
-			return true
-		}
-	}
-	return false
 }
 
 // restoreSaleIntoShift restores product stock, records RETURN inventory
@@ -1304,27 +1468,119 @@ func isValidUUID(s string) bool {
 	return err == nil
 }
 
-// computeSaleTotals computes the item subtotal, discount, tax and grand total
-// for a set of sale items. Item-level discounts are clamped at zero. The
-// returned values are: subtotal, discount, tax, grandTotal.
-func computeSaleTotals(items []SaleItemInput, discount, taxRate float64) (subtotal, discountOut, tax, grandTotal float64) {
+type SaleTotals struct {
+	Subtotal          float64
+	Discount          float64
+	DiscountType      string
+	ServiceCharge     float64
+	ServiceChargeRate float64
+	Tax               float64
+	TaxRate           float64
+	GrandTotal        float64
+}
+
+func ComputeSaleTotalsWithRules(items []SaleItemInput, discount float64, discountType string, maxDiscountRate, taxRate, serviceChargeRate float64, serviceChargeTaxable bool) (SaleTotals, error) {
+	if !isFinite(maxDiscountRate) || !isFinite(taxRate) || !isFinite(serviceChargeRate) || !isFinite(discount) || maxDiscountRate < 0 || maxDiscountRate > 100 || taxRate < 0 || taxRate > 100 || serviceChargeRate < 0 || serviceChargeRate > 100 {
+		return SaleTotals{}, apperror.Wrap(apperror.ErrInvalidRequest, "Pricing rates must be between 0 and 100", nil)
+	}
+	if discount < 0 {
+		return SaleTotals{}, apperror.Wrap(apperror.ErrInvalidRequest, "Discount cannot be negative", nil)
+	}
+	if discountType == "" {
+		discountType = "AMOUNT"
+	}
+	if discountType != "AMOUNT" && discountType != "PERCENT" {
+		return SaleTotals{}, apperror.Wrap(apperror.ErrInvalidRequest, "Discount type must be AMOUNT or PERCENT", nil)
+	}
+
+	totals := SaleTotals{DiscountType: discountType, TaxRate: taxRate, ServiceChargeRate: serviceChargeRate}
+	subtotal := decimal.Zero
 	for _, item := range items {
-		itemSubtotal := (item.UnitPrice * float64(item.Quantity)) - item.Discount
-		if itemSubtotal < 0 {
-			itemSubtotal = 0
+		if !isFinite(item.UnitPrice) || !isFinite(item.Discount) || item.UnitPrice < 0 || item.Discount < 0 || item.Quantity <= 0 {
+			return SaleTotals{}, apperror.Wrap(apperror.ErrInvalidRequest, "Price and item discount cannot be negative", nil)
 		}
-		subtotal += itemSubtotal
+		lineGross := decimal.NewFromFloat(item.UnitPrice).Mul(decimal.NewFromInt(int64(item.Quantity)))
+		itemDiscount := decimal.NewFromFloat(item.Discount)
+		if itemDiscount.GreaterThan(lineGross) {
+			return SaleTotals{}, apperror.Wrap(apperror.ErrInvalidRequest, "Item discount cannot exceed the item subtotal", nil)
+		}
+		subtotal = subtotal.Add(lineGross.Sub(itemDiscount))
 	}
+	subtotal = subtotal.Round(2)
+	totals.Subtotal, _ = subtotal.Float64()
 
-	// Sale-level discount must not exceed the subtotal.
-	if discount > subtotal {
-		discount = subtotal
+	maxDiscount := subtotal.Mul(decimal.NewFromFloat(maxDiscountRate)).Div(decimal.NewFromInt(100))
+	discountValue := decimal.NewFromFloat(discount)
+	if discountType == "PERCENT" {
+		if discount > maxDiscountRate {
+			return SaleTotals{}, apperror.Wrap(apperror.ErrInvalidRequest, "Discount percentage exceeds the store limit", nil)
+		}
+		discountValue = subtotal.Mul(discountValue).Div(decimal.NewFromInt(100))
+	} else {
+		if discountValue.GreaterThan(maxDiscount) {
+			return SaleTotals{}, apperror.Wrap(apperror.ErrInvalidRequest, "Discount exceeds the store limit", nil)
+		}
 	}
-	discountOut = discount
+	discountValue = discountValue.Round(2)
+	totals.Discount, _ = discountValue.Float64()
 
-	tax = (subtotal - discount) * taxRate / 100
-	grandTotal = subtotal - discount + tax
-	return subtotal, discountOut, tax, grandTotal
+	net := subtotal.Sub(discountValue)
+	serviceCharge := net.Mul(decimal.NewFromFloat(serviceChargeRate)).Div(decimal.NewFromInt(100)).Round(2)
+	totals.ServiceCharge, _ = serviceCharge.Float64()
+	taxBase := net
+	if serviceChargeTaxable {
+		taxBase = taxBase.Add(serviceCharge)
+	}
+	tax := taxBase.Mul(decimal.NewFromFloat(taxRate)).Div(decimal.NewFromInt(100)).Round(2)
+	totals.Tax, _ = tax.Float64()
+	grandTotal := net.Add(serviceCharge).Add(tax).Round(2)
+	totals.GrandTotal, _ = grandTotal.Float64()
+	return totals, nil
+}
+
+func isFinite(value float64) bool { return !math.IsNaN(value) && !math.IsInf(value, 0) }
+
+func normalizePaymentTenders(tenders []PaymentTender) ([]PaymentTender, float64, error) {
+	total := decimal.Zero
+	for i := range tenders {
+		tenders[i].Method = strings.ToUpper(strings.TrimSpace(tenders[i].Method))
+		if tenders[i].Method == "" || !isFinite(tenders[i].Amount) || tenders[i].Amount <= 0 {
+			return nil, 0, apperror.Wrap(apperror.ErrInvalidRequest, "Each payment requires a method and a positive amount", nil)
+		}
+		amount := decimal.NewFromFloat(tenders[i].Amount).Round(2)
+		if amount.Sign() <= 0 || amount.GreaterThan(decimal.NewFromFloat(maxPaymentAmount)) {
+			return nil, 0, apperror.Wrap(apperror.ErrInvalidRequest, "Payment amount must round to at least 0.01 and fit the supported amount range", nil)
+		}
+		tenders[i].Amount, _ = amount.Float64()
+		total = total.Add(amount)
+	}
+	amount, _ := total.Float64()
+	if !isFinite(amount) {
+		return nil, 0, apperror.Wrap(apperror.ErrInvalidRequest, "Payment total is too large", nil)
+	}
+	return tenders, amount, nil
+}
+
+// computeSaleTotals keeps the legacy unit test helper's old four-value shape.
+func computeSaleTotals(items []SaleItemInput, discount, taxRate float64) (subtotal, discountOut, tax, grandTotal float64) {
+	safeItems := append([]SaleItemInput(nil), items...)
+	for i := range safeItems {
+		maxDiscount := safeItems[i].UnitPrice * float64(safeItems[i].Quantity)
+		if safeItems[i].Discount > maxDiscount {
+			safeItems[i].Discount = maxDiscount
+		}
+		subtotal += maxDiscount - safeItems[i].Discount
+	}
+	if discount > 0 {
+		if discount > subtotal {
+			discount = subtotal
+		}
+	}
+	totals, err := ComputeSaleTotalsWithRules(safeItems, discount, "AMOUNT", 100, taxRate, 0, false)
+	if err != nil {
+		return 0, 0, 0, 0
+	}
+	return totals.Subtotal, totals.Discount, totals.Tax, totals.GrandTotal
 }
 
 // validatePayment rejects a sale when the amount paid is insufficient to cover

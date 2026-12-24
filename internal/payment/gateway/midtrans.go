@@ -138,25 +138,104 @@ func (m *Midtrans) GetStatus(ctx context.Context, credentials Credentials, envir
 	return result.providerStatus(), nil
 }
 
+func (m *Midtrans) Cancel(ctx context.Context, credentials Credentials, environment, orderID string) error {
+	if strings.TrimSpace(orderID) == "" {
+		return errors.New("Midtrans order ID is required")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
+		midtransAPIBase(environment, false)+"/v2/"+url.PathEscape(orderID)+"/cancel", nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Accept", "application/json")
+	req.SetBasicAuth(credentials.ServerKey, "")
+	resp, err := m.client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("Midtrans cancel request failed (HTTP %d)", resp.StatusCode)
+	}
+	var result struct {
+		StatusCode string `json:"status_code"`
+		OrderID    string `json:"order_id"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&result); err != nil {
+		return err
+	}
+	if result.StatusCode != "200" || result.OrderID != orderID {
+		return errors.New("Midtrans did not confirm transaction cancellation")
+	}
+	return nil
+}
+
+func (m *Midtrans) Refund(ctx context.Context, credentials Credentials, environment string, input RefundInput) (string, error) {
+	if input.OrderID == "" || input.RefundKey == "" || input.Amount <= 0 || strings.TrimSpace(input.Reason) == "" {
+		return "", errors.New("invalid Midtrans refund request")
+	}
+	endpoint := midtransAPIBase(environment, false) + "/v2/" + url.PathEscape(input.OrderID) + "/refund"
+	body, err := json.Marshal(map[string]any{"refund_key": input.RefundKey, "amount": input.Amount, "reason": input.Reason})
+	if err != nil {
+		return "", err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Content-Type", "application/json")
+	req.SetBasicAuth(credentials.ServerKey, "")
+	resp, err := m.client.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", fmt.Errorf("Midtrans refund request failed (HTTP %d)", resp.StatusCode)
+	}
+	var result struct {
+		StatusCode string `json:"status_code"`
+		RefundKey  string `json:"refund_key"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&result); err != nil {
+		return "", err
+	}
+	if result.StatusCode != "200" || result.RefundKey == "" {
+		return "", errors.New("Midtrans did not accept refund request")
+	}
+	return result.RefundKey, nil
+}
+
 type midtransStatus struct {
-	OrderID           string `json:"order_id"`
-	MerchantID        string `json:"merchant_id"`
-	TransactionID     string `json:"transaction_id"`
-	GrossAmount       string `json:"gross_amount"`
-	Currency          string `json:"currency"`
-	PaymentType       string `json:"payment_type"`
-	TransactionStatus string `json:"transaction_status"`
-	FraudStatus       string `json:"fraud_status"`
-	StatusCode        string `json:"status_code"`
-	SignatureKey      string `json:"signature_key"`
+	OrderID           string           `json:"order_id"`
+	MerchantID        string           `json:"merchant_id"`
+	TransactionID     string           `json:"transaction_id"`
+	GrossAmount       string           `json:"gross_amount"`
+	Currency          string           `json:"currency"`
+	PaymentType       string           `json:"payment_type"`
+	TransactionStatus string           `json:"transaction_status"`
+	FraudStatus       string           `json:"fraud_status"`
+	StatusCode        string           `json:"status_code"`
+	SignatureKey      string           `json:"signature_key"`
+	Refunds           []midtransRefund `json:"refunds"`
+}
+
+type midtransRefund struct {
+	RefundKey       string `json:"refund_key"`
+	BankConfirmedAt string `json:"bank_confirmed_at"`
 }
 
 func (n midtransStatus) providerStatus() *ProviderStatus {
-	return &ProviderStatus{
+	status := &ProviderStatus{
 		OrderID: n.OrderID, MerchantID: n.MerchantID, TransactionID: n.TransactionID, Amount: n.GrossAmount,
 		Currency: n.Currency, PaymentType: n.PaymentType, Status: strings.ToLower(n.TransactionStatus),
 		FraudStatus: strings.ToLower(n.FraudStatus), StatusCode: n.StatusCode,
 	}
+	for _, refund := range n.Refunds {
+		status.Refunds = append(status.Refunds, ProviderRefund{RefundKey: refund.RefundKey, BankConfirmedAt: refund.BankConfirmedAt})
+	}
+	return status
 }
 
 func midtransAPIBase(environment string, snap bool) string {

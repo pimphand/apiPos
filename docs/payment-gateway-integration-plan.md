@@ -30,7 +30,7 @@ For Midtrans, use Snap: the backend creates the transaction token with the Serve
 
 ### Persistence
 
-Add a `payment_attempts` table for provider transactions, separate from `payments`, which should continue to mean money received. Use monotonic states such as `CREATING`, `PENDING`, `PAID`, `FAILED`, `EXPIRED`, and `CANCELLED`. Store:
+Add a `payment_attempts` table for provider transactions, separate from `payments`, which should continue to mean money received. Use monotonic states such as `CREATING`, `PENDING`, `PAID`, `FAILED`, `EXPIRED`, `CANCELLED`, and `REFUNDED`. Store:
 
 - `id`, `store_id`, `sale_id`, `provider`, `environment`
 - internal order/reference ID, provider transaction ID, current status
@@ -53,6 +53,7 @@ Encrypt credentials at rest using a dedicated `PAYMENT_CREDENTIALS_ENCRYPTION_KE
 - Add public provider notification endpoints, starting with `/api/v1/payment-gateways/midtrans/notifications`. Resolve the local attempt from its internal order reference, verify the notification, and check amount, currency, merchant/order reference, and allowed status before finalizing.
 - Treat browser return as a display/polling signal only. Do not mark a sale paid from a redirect or client-submitted reference. Only a verified notification or server-to-server status check can finalize it.
 - Finalization must atomically update the attempt, create one `payments` row, mark the sale `PAID`, and perform the existing accounting/realtime actions. Failure, expiry, and cancellation must leave the sale unpaid and use the current stock-release/expiry behavior where applicable.
+- If a provider confirms payment after the sale was already paid, cancelled, or refunded, persist the settled attempt and queue an idempotent provider refund. A provider `refund` or `partial_refund` status must never finalize an unpaid sale.
 
 Midtrans notification signatures use the provider's `signature_key`; Midtrans also recommends authenticating payment status before taking financial action. See [HTTP notifications](https://docs.midtrans.com/docs/https-notification-webhooks). The frontend callback is not trusted as proof of payment.
 
@@ -60,6 +61,7 @@ Midtrans notification signatures use the provider's `signature_key`; Midtrans al
 
 - Configure the public frontend origin as `PUBLIC_APP_URL` (for example `https://pos.example.com`). A successful POS checkout returns to `/pos/?attempt_id=...`, where the POS confirms the attempt with the backend and removes the query from the address bar. POS errors and public self-order redirects use `/payment/return/*`; the frontend also uses `/payment/return/pending` for Snap's pending callback.
 - Configure Midtrans **Payment Notification URL** as `https://<public-domain>/api/v1/payment-gateways/midtrans/notifications`. It must be publicly reachable over HTTPS; a localhost URL is only suitable for browser redirect development, not provider notifications.
+- The Midtrans Server Key must have permission to cancel pending transactions so a self-order can safely switch from QRIS to cashier payment.
 - The POS route and payment return page check status through the backend before showing a paid result. Public self-order receipts are served at `GET /api/v1/public/orders/{order_token}/receipt`; POS receipts are loaded through the authenticated sale API. The shared receipt view opens the browser print dialog so the customer can print or save a PDF.
 
 ### Settings UI

@@ -123,6 +123,10 @@ func TestCashierService_CloseShift(t *testing.T) {
 	})
 }
 
+func TestExpectedDrawerCashIncludesMovementsAndRefunds(t *testing.T) {
+	assert.Equal(t, 575.0, expectedDrawerCash(100, 500, 25, 10, 40))
+}
+
 func TestCashierService_GetCurrentShift(t *testing.T) {
 	ctx := context.Background()
 

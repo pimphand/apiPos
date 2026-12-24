@@ -112,6 +112,9 @@ message GetPublicMenuResponse {
   string table_name = 3;
   repeated PublicCategory categories = 4;
   repeated PublicProduct products = 5;
+  double tax_rate = 6;
+  double service_charge_rate = 7;
+  bool service_charge_taxable = 8;
 }
 
 message PublicCategory {
@@ -208,6 +211,9 @@ message PublicOrderReceiptResponse {
   string receipt_header = 14;
   string receipt_footer = 15;
   string receipt_footer_align = 16;
+  double service_charge = 17;
+  double service_charge_rate = 18;
+  double tax_rate = 19;
 }
 
 message PublicReceiptItem {

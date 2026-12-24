@@ -26,6 +26,9 @@ const (
 	SaleService_ListActiveSelfOrderSales_FullMethodName = "/sale.v1.SaleService/ListActiveSelfOrderSales"
 	SaleService_CancelSale_FullMethodName               = "/sale.v1.SaleService/CancelSale"
 	SaleService_RefundSale_FullMethodName               = "/sale.v1.SaleService/RefundSale"
+	SaleService_MoveSaleTable_FullMethodName            = "/sale.v1.SaleService/MoveSaleTable"
+	SaleService_MergePendingSales_FullMethodName        = "/sale.v1.SaleService/MergePendingSales"
+	SaleService_SplitPendingSale_FullMethodName         = "/sale.v1.SaleService/SplitPendingSale"
 )
 
 // SaleServiceClient is the client API for SaleService service.
@@ -46,6 +49,9 @@ type SaleServiceClient interface {
 	CancelSale(ctx context.Context, in *CancelSaleRequest, opts ...grpc.CallOption) (*SaleResponse, error)
 	// RefundSale refunds a sale
 	RefundSale(ctx context.Context, in *RefundSaleRequest, opts ...grpc.CallOption) (*SaleResponse, error)
+	MoveSaleTable(ctx context.Context, in *MoveSaleTableRequest, opts ...grpc.CallOption) (*MoveSaleTableResponse, error)
+	MergePendingSales(ctx context.Context, in *MergePendingSalesRequest, opts ...grpc.CallOption) (*MergePendingSalesResponse, error)
+	SplitPendingSale(ctx context.Context, in *SplitPendingSaleRequest, opts ...grpc.CallOption) (*SplitPendingSaleResponse, error)
 }
 
 type saleServiceClient struct {
@@ -126,6 +132,36 @@ func (c *saleServiceClient) RefundSale(ctx context.Context, in *RefundSaleReques
 	return out, nil
 }
 
+func (c *saleServiceClient) MoveSaleTable(ctx context.Context, in *MoveSaleTableRequest, opts ...grpc.CallOption) (*MoveSaleTableResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MoveSaleTableResponse)
+	err := c.cc.Invoke(ctx, SaleService_MoveSaleTable_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *saleServiceClient) MergePendingSales(ctx context.Context, in *MergePendingSalesRequest, opts ...grpc.CallOption) (*MergePendingSalesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MergePendingSalesResponse)
+	err := c.cc.Invoke(ctx, SaleService_MergePendingSales_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *saleServiceClient) SplitPendingSale(ctx context.Context, in *SplitPendingSaleRequest, opts ...grpc.CallOption) (*SplitPendingSaleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SplitPendingSaleResponse)
+	err := c.cc.Invoke(ctx, SaleService_SplitPendingSale_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SaleServiceServer is the server API for SaleService service.
 // All implementations must embed UnimplementedSaleServiceServer
 // for forward compatibility.
@@ -144,6 +180,9 @@ type SaleServiceServer interface {
 	CancelSale(context.Context, *CancelSaleRequest) (*SaleResponse, error)
 	// RefundSale refunds a sale
 	RefundSale(context.Context, *RefundSaleRequest) (*SaleResponse, error)
+	MoveSaleTable(context.Context, *MoveSaleTableRequest) (*MoveSaleTableResponse, error)
+	MergePendingSales(context.Context, *MergePendingSalesRequest) (*MergePendingSalesResponse, error)
+	SplitPendingSale(context.Context, *SplitPendingSaleRequest) (*SplitPendingSaleResponse, error)
 	mustEmbedUnimplementedSaleServiceServer()
 }
 
@@ -174,6 +213,15 @@ func (UnimplementedSaleServiceServer) CancelSale(context.Context, *CancelSaleReq
 }
 func (UnimplementedSaleServiceServer) RefundSale(context.Context, *RefundSaleRequest) (*SaleResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RefundSale not implemented")
+}
+func (UnimplementedSaleServiceServer) MoveSaleTable(context.Context, *MoveSaleTableRequest) (*MoveSaleTableResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MoveSaleTable not implemented")
+}
+func (UnimplementedSaleServiceServer) MergePendingSales(context.Context, *MergePendingSalesRequest) (*MergePendingSalesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MergePendingSales not implemented")
+}
+func (UnimplementedSaleServiceServer) SplitPendingSale(context.Context, *SplitPendingSaleRequest) (*SplitPendingSaleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SplitPendingSale not implemented")
 }
 func (UnimplementedSaleServiceServer) mustEmbedUnimplementedSaleServiceServer() {}
 func (UnimplementedSaleServiceServer) testEmbeddedByValue()                     {}
@@ -322,6 +370,60 @@ func _SaleService_RefundSale_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SaleService_MoveSaleTable_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MoveSaleTableRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SaleServiceServer).MoveSaleTable(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SaleService_MoveSaleTable_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SaleServiceServer).MoveSaleTable(ctx, req.(*MoveSaleTableRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SaleService_MergePendingSales_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MergePendingSalesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SaleServiceServer).MergePendingSales(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SaleService_MergePendingSales_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SaleServiceServer).MergePendingSales(ctx, req.(*MergePendingSalesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SaleService_SplitPendingSale_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SplitPendingSaleRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SaleServiceServer).SplitPendingSale(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SaleService_SplitPendingSale_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SaleServiceServer).SplitPendingSale(ctx, req.(*SplitPendingSaleRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // SaleService_ServiceDesc is the grpc.ServiceDesc for SaleService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -356,6 +458,18 @@ var SaleService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RefundSale",
 			Handler:    _SaleService_RefundSale_Handler,
+		},
+		{
+			MethodName: "MoveSaleTable",
+			Handler:    _SaleService_MoveSaleTable_Handler,
+		},
+		{
+			MethodName: "MergePendingSales",
+			Handler:    _SaleService_MergePendingSales_Handler,
+		},
+		{
+			MethodName: "SplitPendingSale",
+			Handler:    _SaleService_SplitPendingSale_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

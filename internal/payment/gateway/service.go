@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"net/url"
 	"strings"
 	"time"
@@ -105,6 +106,100 @@ func (s *Service) ListAccounts(ctx context.Context) ([]AccountStatus, error) {
 		}
 	}
 	return result, nil
+}
+
+// RefundPaidSale requests a Midtrans refund for the QRIS portion of a paid sale.
+func (s *Service) RefundPaidSale(ctx context.Context, saleID, storeID string, amount float64, reason string) (string, error) {
+	saleUUID, err := uuid.Parse(saleID)
+	if err != nil || strings.TrimSpace(reason) == "" || math.IsNaN(amount) || math.IsInf(amount, 0) || amount <= 0 || amount > 9999999999999.99 {
+		return "", apperror.Wrap(apperror.ErrInvalidRequest, "Invalid provider refund request", nil)
+	}
+	amountMinor := decimal.NewFromFloat(amount).Round(0).IntPart()
+	if amountMinor <= 0 || float64(amountMinor) > 9999999999999.99 {
+		return "", apperror.Wrap(apperror.ErrInvalidRequest, "Provider refund amount is outside the supported IDR range", nil)
+	}
+	amount = float64(amountMinor)
+	storeUUID, err := uuid.Parse(storeID)
+	if err != nil {
+		return "", apperror.Wrap(apperror.ErrInvalidRequest, "Invalid store ID", nil)
+	}
+	claims, ok := auth.ClaimsFromContext(ctx)
+	if !ok || claims == nil {
+		return "", apperror.Wrap(apperror.ErrUnauthorized, "Authentication required", nil)
+	}
+	createdBy, err := uuid.Parse(claims.UserID)
+	if err != nil {
+		return "", apperror.Wrap(apperror.ErrUnauthorized, "Authentication required", nil)
+	}
+	var attempt gormdb.PaymentAttempt
+	if err := s.repos.DB().WithContext(ctx).
+		Where("sale_id = ? AND store_id = ? AND provider = ? AND status = ?", saleUUID, storeUUID, ProviderMidtrans, "PAID").
+		Order("created_at DESC").First(&attempt).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return "", apperror.Wrap(apperror.ErrFailedPrecondition, "No successful Midtrans payment was found for this sale", nil)
+		}
+		return "", apperror.Wrap(apperror.ErrInternal, "Failed to load Midtrans payment for refund", err)
+	}
+	provider := s.providers[attempt.Provider]
+	if provider == nil {
+		return "", apperror.Wrap(apperror.ErrFailedPrecondition, "Payment provider adapter is unavailable", nil)
+	}
+	credentials, err := s.credentialsFor(ctx, storeUUID, attempt.Provider, attempt.Environment)
+	if err != nil {
+		return "", err
+	}
+	orderID := attempt.InternalOrderID
+	if attempt.ProviderTransactionID != nil && strings.TrimSpace(*attempt.ProviderTransactionID) != "" {
+		orderID = *attempt.ProviderTransactionID
+	}
+	refundKey := ""
+	err = s.repos.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var sale gormdb.Sale
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND store_id = ?", saleUUID, storeUUID).First(&sale).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return apperror.Wrap(apperror.ErrFailedPrecondition, "Only a paid sale can be refunded through the provider", nil)
+			}
+			return apperror.Wrap(apperror.ErrInternal, "Failed to lock sale for refund", err)
+		}
+		if sale.Status != "PAID" {
+			return apperror.Wrap(apperror.ErrFailedPrecondition, "Only a paid sale can be refunded through the provider", nil)
+		}
+		var prior gormdb.SaleRefund
+		err := tx.Where("sale_id = ? AND payment_method = 'QRIS' AND status IN ?", saleUUID, []string{"PENDING", "COMPLETED"}).Order("created_at DESC").First(&prior).Error
+		if err == nil && prior.Status == "COMPLETED" {
+			return apperror.Wrap(apperror.ErrFailedPrecondition, "A QRIS refund has already been requested for this sale", nil)
+		}
+		if err == nil {
+			if decimal.NewFromFloat(prior.Amount).Cmp(decimal.NewFromFloat(amount)) != 0 || prior.Reason != strings.TrimSpace(reason) || prior.ProviderRefundID == "" {
+				return apperror.Wrap(apperror.ErrFailedPrecondition, "A pending QRIS refund must be retried with the same amount and reason", nil)
+			}
+			refundKey = prior.ProviderRefundID
+			return nil
+		}
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return apperror.Wrap(apperror.ErrInternal, "Failed to inspect refund history", err)
+		}
+		refundKey = uuid.NewString()
+		row := gormdb.SaleRefund{
+			StoreID: storeUUID, SaleID: saleUUID, Amount: amount, PaymentMethod: "QRIS",
+			Provider: ProviderMidtrans, ProviderRefundID: refundKey, Status: "PENDING",
+			Reason: strings.TrimSpace(reason), CreatedBy: createdBy,
+		}
+		if err := tx.Create(&row).Error; err != nil {
+			return apperror.Wrap(apperror.ErrInternal, "Failed to record provider refund request", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	refundID, err := provider.Refund(ctx, credentials, attempt.Environment, RefundInput{
+		OrderID: orderID, RefundKey: refundKey, Amount: amountMinor, Reason: strings.TrimSpace(reason),
+	})
+	if err != nil {
+		return "", apperror.Wrap(apperror.ErrFailedPrecondition, "Payment provider could not accept the refund", err)
+	}
+	return refundID, nil
 }
 
 func (s *Service) SaveAccount(ctx context.Context, provider, environment string, credentials Credentials) error {
@@ -249,6 +344,75 @@ func (s *Service) InitiatePublic(ctx context.Context, orderToken string) (*Check
 	return s.initiate(ctx, sale.ID.String(), sale.StoreID, true)
 }
 
+// CancelPublicCheckoutForCashier stops any active QRIS checkout before a self-order is handed to the cashier.
+func (s *Service) CancelPublicCheckoutForCashier(ctx context.Context, orderToken string) error {
+	var sale gormdb.Sale
+	if err := s.repos.DB().WithContext(ctx).
+		Where("order_token = ? AND order_source = ?", strings.TrimSpace(orderToken), "SELF_ORDER").First(&sale).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return apperror.Wrap(apperror.ErrNotFound, "Order not found", nil)
+		}
+		return apperror.Wrap(apperror.ErrInternal, "Failed to load order", err)
+	}
+	if sale.Status == "PAID" {
+		return nil
+	}
+	if sale.Status != "PENDING" {
+		return apperror.Wrap(apperror.ErrFailedPrecondition, "Order is not awaiting payment", nil)
+	}
+
+	var attempts []gormdb.PaymentAttempt
+	if err := s.repos.DB().WithContext(ctx).
+		Where("sale_id = ? AND store_id = ? AND status IN ?", sale.ID, sale.StoreID, []string{"CREATING", "PENDING"}).
+		Order("created_at DESC").Find(&attempts).Error; err != nil {
+		return apperror.Wrap(apperror.ErrInternal, "Failed to load online checkout", err)
+	}
+	for i := range attempts {
+		attempt := &attempts[i]
+		if attempt.Status == "CREATING" {
+			return apperror.Wrap(apperror.ErrFailedPrecondition, "Online checkout is still being created; try again shortly", nil)
+		}
+		provider := s.providers[attempt.Provider]
+		if provider == nil {
+			return apperror.Wrap(apperror.ErrFailedPrecondition, "Payment provider adapter is unavailable", nil)
+		}
+		credentials, err := s.credentialsFor(ctx, attempt.StoreID, attempt.Provider, attempt.Environment)
+		if err != nil {
+			return err
+		}
+
+		if err := provider.Cancel(ctx, credentials, attempt.Environment, attempt.InternalOrderID); err != nil {
+			refreshed, refreshErr := s.refresh(ctx, attempt)
+			if refreshErr != nil {
+				return refreshErr
+			}
+			if refreshed.Status == "PAID" || refreshed.Status == "CANCELLED" || refreshed.Status == "EXPIRED" || refreshed.Status == "FAILED" || refreshed.Status == "REFUNDED" {
+				continue
+			}
+			return apperror.Wrap(apperror.ErrFailedPrecondition, "QRIS checkout is still active; complete or cancel it before paying at the cashier", nil)
+		}
+
+		status, err := provider.GetStatus(ctx, credentials, attempt.Environment, attempt.InternalOrderID)
+		if err != nil {
+			return apperror.Wrap(apperror.ErrFailedPrecondition, "Could not confirm QRIS cancellation; cashier payment is blocked to prevent a duplicate charge", nil)
+		}
+		if status == nil || status.OrderID != attempt.InternalOrderID || !matchesMerchant(credentials, status) || !matchesExpected(attempt, status) {
+			return apperror.Wrap(apperror.ErrFailedPrecondition, "Provider status does not match payment attempt", nil)
+		}
+		if _, err := s.applyProviderStatus(ctx, attempt, status); err != nil {
+			return err
+		}
+		next, err := normalizeStatus(status)
+		if err != nil {
+			return err
+		}
+		if next == "PENDING" {
+			return apperror.Wrap(apperror.ErrFailedPrecondition, "QRIS checkout is still active; cashier payment is blocked to prevent a duplicate charge", nil)
+		}
+	}
+	return nil
+}
+
 func (s *Service) initiate(ctx context.Context, saleID string, storeID uuid.UUID, public bool) (*CheckoutResponse, error) {
 	if _, err := uuid.Parse(saleID); err != nil {
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid sale ID", nil)
@@ -342,6 +506,9 @@ func (s *Service) startOrReuseAttempt(ctx context.Context, sale *gormdb.Sale, am
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND store_id = ?", sale.ID, sale.StoreID).First(&lockedSale).Error; err != nil {
 			return err
 		}
+		if lockedSale.CashierPaymentRequested {
+			return apperror.Wrap(apperror.ErrFailedPrecondition, "Order is waiting for cashier payment", nil)
+		}
 		lockedAmount, err := checkoutAmount(&lockedSale)
 		if err != nil {
 			return err
@@ -356,11 +523,6 @@ func (s *Service) startOrReuseAttempt(ctx context.Context, sale *gormdb.Sale, am
 			}
 			if lockedSale.OrderSource == "SELF_ORDER" && (existing.ExpiresAt == nil || !time.Now().Before(*existing.ExpiresAt)) {
 				return apperror.Wrap(apperror.ErrFailedPrecondition, "Online checkout has expired", nil)
-			}
-			if lockedSale.CashierPaymentRequested {
-				if err := tx.Model(&lockedSale).Update("cashier_payment_requested", false).Error; err != nil {
-					return err
-				}
 			}
 			result = &existing
 			return nil
@@ -400,11 +562,6 @@ func (s *Service) startOrReuseAttempt(ctx context.Context, sale *gormdb.Sale, am
 		}
 		if err := tx.Create(attempt).Error; err != nil {
 			return err
-		}
-		if lockedSale.CashierPaymentRequested {
-			if err := tx.Model(&lockedSale).Update("cashier_payment_requested", false).Error; err != nil {
-				return err
-			}
 		}
 		result = attempt
 		return nil
@@ -459,7 +616,19 @@ func (s *Service) refresh(ctx context.Context, attempt *gormdb.PaymentAttempt) (
 		return nil, apperror.Wrap(apperror.ErrFailedPrecondition, "Payment provider adapter is unavailable", nil)
 	}
 	transitioned := false
-	if canReconcileAttempt(attempt.Status) {
+	reconcile := canReconcileAttempt(attempt.Status)
+	if !reconcile && (attempt.Status == "PAID" || attempt.Status == "REFUNDED") {
+		var count int64
+		err := s.repos.DB().WithContext(ctx).Model(&gormdb.SaleRefund{}).
+			Where("store_id = ? AND sale_id = ? AND payment_method = ? AND provider = ? AND reference = ? AND status = ?",
+				attempt.StoreID, attempt.SaleID, "QRIS", ProviderMidtrans, latePaymentRefundReference(attempt.ID), "PENDING").
+			Count(&count).Error
+		if err != nil {
+			return nil, apperror.Wrap(apperror.ErrInternal, "Failed to inspect late payment refund", err)
+		}
+		reconcile = count > 0
+	}
+	if reconcile {
 		status, err := provider.GetStatus(ctx, credentials, attempt.Environment, attempt.InternalOrderID)
 		if err == nil {
 			if !matchesMerchant(credentials, status) {
@@ -504,7 +673,7 @@ func (s *Service) HandleNotification(ctx context.Context, body []byte) (*Notific
 	provider := s.providers[attempt.Provider]
 	notification, err := provider.VerifyNotification(credentials, body)
 	if err != nil {
-		return nil, apperror.Wrap(apperror.ErrForbidden, "Provider notification verification failed", nil)
+		return nil, apperror.Wrap(apperror.ErrForbidden, "Provider notification verification failed", err)
 	}
 	if notification.OrderID != attempt.InternalOrderID || !matchesMerchant(credentials, notification) || !matchesExpected(&attempt, notification) {
 		return nil, apperror.Wrap(apperror.ErrFailedPrecondition, "Provider notification does not match payment attempt", nil)
@@ -531,33 +700,60 @@ func (s *Service) applyProviderStatus(ctx context.Context, attempt *gormdb.Payme
 	if status.OrderID != attempt.InternalOrderID || !matchesExpected(attempt, status) {
 		return false, apperror.Wrap(apperror.ErrFailedPrecondition, "Provider status does not match payment attempt", nil)
 	}
-	next, err := normalizeStatus(status)
+	refundTransitioned, err := s.applyConfirmedRefunds(ctx, attempt, status.Refunds)
 	if err != nil {
 		return false, err
 	}
-	if next == "PAID" {
-		return s.finalize(ctx, attempt, status)
+	next, err := normalizeStatus(status)
+	if err != nil {
+		return refundTransitioned, err
 	}
 	transitioned := false
-	err = s.repos.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var current gormdb.PaymentAttempt
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND store_id = ?", attempt.ID, attempt.StoreID).First(&current).Error; err != nil {
-			return err
-		}
-		if !canReconcileAttempt(current.Status) ||
-			(current.Status == next && current.ProviderStatus == status.Status && transactionIDValue(current.ProviderTransactionID) == status.TransactionID) {
+	if next == "PAID" {
+		transitioned, err = s.finalize(ctx, attempt, status)
+	} else {
+		err = s.repos.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			var current gormdb.PaymentAttempt
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND store_id = ?", attempt.ID, attempt.StoreID).First(&current).Error; err != nil {
+				return err
+			}
+			canApply := canReconcileAttempt(current.Status) || (next == "REFUNDED" && current.Status != "PAID" && current.Status != "REFUNDED")
+			if !canApply ||
+				(current.Status == next && current.ProviderStatus == status.Status && transactionIDValue(current.ProviderTransactionID) == status.TransactionID) {
+				return nil
+			}
+			if err := tx.Model(&current).Updates(map[string]any{
+				"status": next, "provider_status": status.Status, "provider_transaction_id": nullableTransactionID(status.TransactionID),
+			}).Error; err != nil {
+				return err
+			}
+			transitioned = true
 			return nil
-		}
-		if err := tx.Model(&current).Updates(map[string]any{
-			"status": next, "provider_status": status.Status, "provider_transaction_id": nullableTransactionID(status.TransactionID),
-		}).Error; err != nil {
-			return err
-		}
-		transitioned = true
-		return nil
-	})
+		})
+	}
 	if err != nil {
 		return false, apperror.Wrap(apperror.ErrInternal, "Failed to update payment attempt", err)
+	}
+	if err := s.retryLatePaymentRefund(ctx, attempt, status.TransactionID); err != nil {
+		return refundTransitioned || transitioned, err
+	}
+	return refundTransitioned || transitioned, nil
+}
+
+func (s *Service) applyConfirmedRefunds(ctx context.Context, attempt *gormdb.PaymentAttempt, refunds []ProviderRefund) (bool, error) {
+	transitioned := false
+	for _, refund := range refunds {
+		if strings.TrimSpace(refund.RefundKey) == "" || strings.TrimSpace(refund.BankConfirmedAt) == "" {
+			continue
+		}
+		result := s.repos.DB().WithContext(ctx).Model(&gormdb.SaleRefund{}).
+			Where("store_id = ? AND sale_id = ? AND provider = ? AND provider_refund_id = ? AND status = ?",
+				attempt.StoreID, attempt.SaleID, ProviderMidtrans, refund.RefundKey, "PENDING").
+			Update("status", "COMPLETED")
+		if result.Error != nil {
+			return false, apperror.Wrap(apperror.ErrInternal, "Failed to update provider refund status", result.Error)
+		}
+		transitioned = transitioned || result.RowsAffected > 0
 	}
 	return transitioned, nil
 }
@@ -569,6 +765,7 @@ func (s *Service) finalize(ctx context.Context, attempt *gormdb.PaymentAttempt, 
 	transitioned := false
 	orderSource := ""
 	ticketsCreated := false
+	latePayment := false
 	err := s.repos.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var current gormdb.PaymentAttempt
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND store_id = ?", attempt.ID, attempt.StoreID).First(&current).Error; err != nil {
@@ -583,10 +780,20 @@ func (s *Service) finalize(ctx context.Context, attempt *gormdb.PaymentAttempt, 
 		}
 		orderSource = sale.OrderSource
 		if sale.Status != "PENDING" {
-			// A counter payment won the race. Do not create a second money row.
-			current.Status = "FAILED"
-			current.ProviderStatus = "paid_after_sale_completion"
-			return tx.Model(&current).Updates(map[string]any{"status": current.Status, "provider_status": current.ProviderStatus}).Error
+			// Keep the provider charge and queue an idempotent refund when the sale
+			// was already closed by another payment, cancellation, or refund.
+			if err := ensureLatePaymentRefund(tx, &sale, &current); err != nil {
+				return err
+			}
+			current.Status = "PAID"
+			current.ProviderStatus = status.Status
+			current.ProviderTransactionID = transactionIDPointer(status.TransactionID)
+			latePayment = true
+			transitioned = true
+			return tx.Model(&current).Updates(map[string]any{
+				"status": current.Status, "provider_status": current.ProviderStatus,
+				"provider_transaction_id": current.ProviderTransactionID,
+			}).Error
 		}
 		paid := gormdb.Payment{
 			SaleID: sale.ID, StoreID: sale.StoreID, PaymentMethod: paymentMethod(status.PaymentType),
@@ -627,7 +834,7 @@ func (s *Service) finalize(ctx context.Context, attempt *gormdb.PaymentAttempt, 
 	if err != nil {
 		return false, apperror.Wrap(apperror.ErrInternal, "Failed to finalize provider payment", err)
 	}
-	if transitioned {
+	if transitioned && !latePayment {
 		if ticketsCreated {
 			realtime.Publish(realtime.Event{Event: realtime.EventKDSTicketCreated, Resource: "kds_tickets", StoreID: attempt.StoreID.String()})
 		}
@@ -640,11 +847,91 @@ func (s *Service) finalize(ctx context.Context, attempt *gormdb.PaymentAttempt, 
 	return transitioned, nil
 }
 
+const latePaymentRefundReason = "Payment settled after sale was closed"
+
+func latePaymentRefundReference(attemptID uuid.UUID) string {
+	return "late-payment:" + attemptID.String()
+}
+
+func ensureLatePaymentRefund(tx *gorm.DB, sale *gormdb.Sale, attempt *gormdb.PaymentAttempt) error {
+	reference := latePaymentRefundReference(attempt.ID)
+	var prior gormdb.SaleRefund
+	err := tx.Where("store_id = ? AND sale_id = ? AND provider = ? AND reference = ?", sale.StoreID, sale.ID, ProviderMidtrans, reference).
+		First(&prior).Error
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return apperror.Wrap(apperror.ErrInternal, "Failed to inspect late payment refund", err)
+	}
+	createdBy := sale.CashierID
+	if createdBy == uuid.Nil {
+		var owner gormdb.User
+		if err := tx.Table("users").Select("users.id").Joins("JOIN roles ON roles.id = users.role_id").
+			Where("users.store_id = ? AND roles.name = ?", sale.StoreID, "admin").Order("users.created_at ASC").First(&owner).Error; err != nil {
+			return apperror.Wrap(apperror.ErrInternal, "Could not identify the store actor for late payment refund", err)
+		}
+		createdBy = owner.ID
+	}
+	refund := gormdb.SaleRefund{
+		StoreID: sale.StoreID, SaleID: sale.ID, Amount: attempt.ExpectedAmount, PaymentMethod: "QRIS",
+		Reference: reference, Provider: ProviderMidtrans, ProviderRefundID: uuid.NewString(), Status: "PENDING",
+		Reason: latePaymentRefundReason, CreatedBy: createdBy,
+	}
+	if err := tx.Create(&refund).Error; err != nil {
+		return apperror.Wrap(apperror.ErrInternal, "Failed to queue refund for late provider payment", err)
+	}
+	return nil
+}
+
+func (s *Service) retryLatePaymentRefund(ctx context.Context, attempt *gormdb.PaymentAttempt, providerTransactionID string) error {
+	var refund gormdb.SaleRefund
+	if err := s.repos.DB().WithContext(ctx).
+		Where("store_id = ? AND sale_id = ? AND payment_method = ? AND provider = ? AND reference = ? AND status = ?",
+			attempt.StoreID, attempt.SaleID, "QRIS", ProviderMidtrans, latePaymentRefundReference(attempt.ID), "PENDING").
+		First(&refund).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil
+		}
+		return apperror.Wrap(apperror.ErrInternal, "Failed to load late payment refund", err)
+	}
+	credentials, err := s.credentialsFor(ctx, attempt.StoreID, attempt.Provider, attempt.Environment)
+	if err != nil {
+		return apperror.Wrap(apperror.ErrInternal, "Could not load payment credentials for late settlement refund", err)
+	}
+	provider := s.providers[attempt.Provider]
+	if provider == nil {
+		return apperror.Wrap(apperror.ErrInternal, "Payment provider adapter is unavailable for late settlement refund", nil)
+	}
+	orderID := attempt.InternalOrderID
+	if strings.TrimSpace(providerTransactionID) != "" {
+		orderID = providerTransactionID
+	}
+	amount := decimal.NewFromFloat(refund.Amount).Round(0).IntPart()
+	refundID, err := provider.Refund(ctx, credentials, attempt.Environment, RefundInput{
+		OrderID: orderID, RefundKey: refund.ProviderRefundID, Amount: amount, Reason: refund.Reason,
+	})
+	if err != nil {
+		return apperror.Wrap(apperror.ErrInternal, "Could not refund provider payment received after sale closure", err)
+	}
+	if refundID != refund.ProviderRefundID {
+		return apperror.Wrap(apperror.ErrInternal, "Payment provider returned a different refund reference", nil)
+	}
+	return nil
+}
+
 func nullableTransactionID(value string) any {
 	if value == "" {
 		return nil
 	}
 	return value
+}
+
+func transactionIDPointer(value string) *string {
+	if value == "" {
+		return nil
+	}
+	return &value
 }
 
 func transactionIDValue(value *string) string {
@@ -739,6 +1026,8 @@ func normalizeStatus(status *ProviderStatus) (string, error) {
 		return "EXPIRED", nil
 	case "cancel":
 		return "CANCELLED", nil
+	case "refund", "partial_refund":
+		return "REFUNDED", nil
 	default:
 		return "", apperror.Wrap(apperror.ErrFailedPrecondition, "Provider returned an unsupported payment status", nil)
 	}

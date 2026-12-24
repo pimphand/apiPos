@@ -27,6 +27,8 @@ var tenantTables = map[string]bool{
 	"inventory_stocktakes":         true,
 	"inventory_stocktake_items":    true,
 	"cashier_shifts":               true,
+	"cash_movements":               true,
+	"sale_refunds":                 true,
 	"activity_logs":                true,
 	"tables":                       true,
 	"accounting_periods":           true,

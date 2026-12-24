@@ -46,6 +46,9 @@ function normalizeSettings(raw: Record<string, unknown> | null | undefined): Sto
     // and therefore present in the response. Any tax rate that was actually
     // saved as 0 comes back absent and must stay 0 here.
     tax_rate: num(r.tax_rate ?? r.taxRate),
+    service_charge_rate: num(r.service_charge_rate ?? r.serviceChargeRate),
+    service_charge_taxable: bool(r.service_charge_taxable ?? r.serviceChargeTaxable),
+    max_discount_rate: num(r.max_discount_rate ?? r.maxDiscountRate),
     receipt_header: str(r.receipt_header ?? r.receiptHeader),
     receipt_footer: str(r.receipt_footer ?? r.receiptFooter),
     receipt_footer_align: footerAlign === 'left' || footerAlign === 'right' ? footerAlign : 'center',

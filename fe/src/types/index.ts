@@ -248,6 +248,14 @@ export interface Sale {
   customer_id: string;
   customer_name?: string;
   table_no?: string;
+  table_id?: string;
+  order_channel?: string;
+  discount_type?: string;
+  tax_rate?: number;
+  service_charge?: number;
+  service_charge_rate?: number;
+  cancel_reason?: string;
+  refund_reason?: string;
   subtotal: number;
   discount: number;
   tax: number;
@@ -282,11 +290,15 @@ export interface CreateSaleRequest {
   // backend reuses an existing customer with the same name in the store, or
   // creates one — never a duplicate for an existing name.
   customer_name?: string;
+  order_channel?: 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY' | 'OTHER';
+  table_id?: string;
   items: SaleItemInput[];
   discount?: number;
+  discount_type?: 'AMOUNT' | 'PERCENT';
   tax_rate?: number;
   payment_method: string;
   amount_paid: number;
+  payments?: { payment_method: string; amount: number; reference?: string }[];
   payment_reference?: string;
   notes?: string;
 }
@@ -333,7 +345,12 @@ export interface HeldOrder {
   label: string; // e.g. "Hold #1 · Budi" (display in list)
   items: HeldOrderItem[];
   discount: number; // cart discount snapshot
+  discount_type?: 'AMOUNT' | 'PERCENT';
   tax_rate: number; // cart tax-rate snapshot
+  service_charge_rate?: number;
+  service_charge_taxable?: boolean;
+  order_channel?: OrderChannel;
+  table_id?: string;
   customer_id: string; // '' = walk-in
   customer_name?: string;
   created_at: string;
@@ -450,6 +467,12 @@ export interface CashierShift {
   closing_cash: number;
   cash_sales: number;
   cash_refund: number;
+  cash_in: number;
+  cash_out: number;
+  review_status: 'NOT_REQUIRED' | 'PENDING' | 'APPROVED' | 'REJECTED';
+  review_note?: string;
+  reviewed_by?: string;
+  reviewed_at?: string;
   expected_cash: number;
   actual_cash: number;
   cash_difference: number;
@@ -466,6 +489,12 @@ export interface ShiftSummary {
   opening_cash: number;
   cash_sales: number;
   cash_refund: number;
+  cash_in: number;
+  cash_out: number;
+  review_status: 'NOT_REQUIRED' | 'PENDING' | 'APPROVED' | 'REJECTED';
+  review_note?: string;
+  reviewed_by?: string;
+  reviewed_at?: string;
   expected_cash: number;
   actual_cash: number;
   cash_difference: number;
@@ -812,6 +841,9 @@ export interface Store {
 export interface StoreSettings {
   store_id: string;
   tax_rate: number; // default tax % for new POS carts
+  service_charge_rate: number;
+  service_charge_taxable: boolean;
+  max_discount_rate: number;
   receipt_header: string;
   receipt_footer: string;
   // Footer text alignment: 'left' | 'center' | 'right' (empty = center).
@@ -845,11 +877,13 @@ export interface StorePaymentMethodSetting {
 // Order channel / jenis channel di POS
 // Nanti bisa dipetakan ke kolom `order_channel` / `order_type` bila backend
 // pernah migrasi; saat ini hanya dipakai di sisi FE.
-export type OrderChannel = 'dinein' | 'takeaway';
+export type OrderChannel = 'dinein' | 'takeaway' | 'delivery' | 'other';
 
 export const ORDER_CHANNEL_LABELS: Record<OrderChannel, string> = {
   dinein: 'Dine-in',
   takeaway: 'Take-away',
+  delivery: 'Delivery',
+  other: 'Other',
 };
 
 // Editable identity block of the user's store (settings page)
@@ -928,6 +962,9 @@ export interface PublicMenu {
   store_name: string;
   table_code: string;
   table_name: string;
+  tax_rate: number;
+  service_charge_rate: number;
+  service_charge_taxable: boolean;
   categories: PublicCategory[];
   products: PublicProduct[];
 }

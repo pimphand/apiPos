@@ -13,16 +13,18 @@ import type {
   PayPublicOrderRequest,
 } from '@/types';
 
-function num(v: unknown): number {
+function num(v: unknown, fallback = 0): number {
+  if (v == null) return fallback;
   const n = Number(v ?? 0);
-  return Number.isFinite(n) ? n : 0;
+  return Number.isFinite(n) ? n : fallback;
 }
 
 function str(v: unknown): string {
   return v == null ? '' : String(v);
 }
 
-function bool(v: unknown): boolean {
+function bool(v: unknown, fallback = false): boolean {
+  if (v == null) return fallback;
   return v === true || String(v) === 'true' || String(v) === '1';
 }
 
@@ -70,6 +72,9 @@ function normalizeMenu(raw: Record<string, unknown>): PublicMenu {
     store_name: str(raw.store_name ?? raw.storeName),
     table_code: str(raw.table_code ?? raw.tableCode),
     table_name: str(raw.table_name ?? raw.tableName),
+    tax_rate: num(raw.tax_rate ?? raw.taxRate, 11),
+    service_charge_rate: num(raw.service_charge_rate ?? raw.serviceChargeRate),
+    service_charge_taxable: bool(raw.service_charge_taxable ?? raw.serviceChargeTaxable, true),
     categories: Array.isArray(raw.categories)
       ? (raw.categories as Record<string, unknown>[]).map((c) => ({
           id: str(c.id),
@@ -175,6 +180,9 @@ export const selfOrderService = {
       subtotal: num(raw.subtotal),
       discount: num(raw.discount),
       tax: num(raw.tax),
+      service_charge: num(raw.service_charge ?? raw.serviceCharge),
+      service_charge_rate: num(raw.service_charge_rate ?? raw.serviceChargeRate),
+      tax_rate: num(raw.tax_rate ?? raw.taxRate, 11),
       grand_total: num(raw.grand_total ?? raw.grandTotal),
       payment_method: str(raw.payment_method ?? raw.paymentMethod),
       paid_amount: num(raw.paid_amount ?? raw.paidAmount),
@@ -215,6 +223,9 @@ export interface PublicOrderReceipt {
   subtotal: number;
   discount: number;
   tax: number;
+  service_charge: number;
+  service_charge_rate: number;
+  tax_rate: number;
   grand_total: number;
   payment_method: string;
   paid_amount: number;

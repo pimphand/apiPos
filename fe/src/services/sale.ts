@@ -34,6 +34,14 @@ function normalizeSale(raw: Record<string, unknown>): Sale {
     customer_id: str(raw.customer_id ?? raw.customerId),
     customer_name: optStr(raw.customer_name, raw.customerName),
     table_no: optStr(raw.table_no, raw.tableNo),
+    table_id: optStr(raw.table_id, raw.tableId),
+    order_channel: optStr(raw.order_channel, raw.orderChannel),
+    discount_type: optStr(raw.discount_type, raw.discountType),
+    tax_rate: num(raw.tax_rate ?? raw.taxRate),
+    service_charge: num(raw.service_charge ?? raw.serviceCharge),
+    service_charge_rate: num(raw.service_charge_rate ?? raw.serviceChargeRate),
+    cancel_reason: optStr(raw.cancel_reason, raw.cancelReason),
+    refund_reason: optStr(raw.refund_reason, raw.refundReason),
     subtotal: num(raw.subtotal),
     discount: num(raw.discount),
     tax: num(raw.tax),
@@ -180,6 +188,24 @@ export const saleService = {
 
   async refund(id: string, reason?: string): Promise<Sale> {
     const response = await http.post<Record<string, unknown>>(`/v1/sales/${id}/refund`, { reason });
+    const data = response.data as Record<string, unknown>;
+    return normalizeSale((data.sale ?? data) as Record<string, unknown>);
+  },
+
+  async moveTable(id: string, tableId: string): Promise<Sale> {
+    const response = await http.post<Record<string, unknown>>(`/v1/sales/${id}/table`, { table_id: tableId });
+    const data = response.data as Record<string, unknown>;
+    return normalizeSale((data.sale ?? data) as Record<string, unknown>);
+  },
+
+  async mergePending(targetId: string, sourceId: string, reason: string): Promise<Sale> {
+    const response = await http.post<Record<string, unknown>>(`/v1/sales/${targetId}/merge`, { source_id: sourceId, reason });
+    const data = response.data as Record<string, unknown>;
+    return normalizeSale((data.sale ?? data) as Record<string, unknown>);
+  },
+
+  async splitPending(id: string, items: { sale_item_id: string; quantity: number }[]): Promise<Sale> {
+    const response = await http.post<Record<string, unknown>>(`/v1/sales/${id}/split`, { items });
     const data = response.data as Record<string, unknown>;
     return normalizeSale((data.sale ?? data) as Record<string, unknown>);
   },

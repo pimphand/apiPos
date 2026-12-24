@@ -54,8 +54,11 @@ function heldSubtotal(h: HeldOrder): number {
 /** Display total of a held order (subtotal + tax − discount). */
 function heldTotal(h: HeldOrder): number {
   const sub = heldSubtotal(h);
-  const tax = Math.round(sub * ((h.tax_rate || 0) / 100));
-  return sub + tax - (h.discount || 0);
+  const discount = h.discount_type === 'PERCENT' ? sub * (h.discount || 0) / 100 : (h.discount || 0);
+  const net = Math.max(0, sub - discount);
+  const service = net * (h.service_charge_rate || 0) / 100;
+  const tax = Math.round((net + (h.service_charge_taxable ? service : 0)) * ((h.tax_rate || 0) / 100));
+  return net + service + tax;
 }
 
 function askRestore(h: HeldOrder) {

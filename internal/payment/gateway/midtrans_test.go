@@ -47,6 +47,32 @@ func TestMidtransCheckoutSendsPerTransactionRedirectURLs(t *testing.T) {
 	require.Equal(t, []any{"other_qris"}, received["enabled_payments"])
 }
 
+func TestMidtransRefundUsesStableKeyAndAmount(t *testing.T) {
+	var received map[string]any
+	var endpoint string
+	provider := NewMidtrans(&http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		endpoint = req.URL.String()
+		body, err := io.ReadAll(req.Body)
+		require.NoError(t, err)
+		require.NoError(t, json.Unmarshal(body, &received))
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"status_code":"200","refund_key":"refund-123"}`)), Request: req}, nil
+	})})
+	refundID, err := provider.Refund(t.Context(), Credentials{ServerKey: "secret"}, EnvironmentSandbox, RefundInput{
+		OrderID: "order-123", RefundKey: "refund-123", Amount: 25000, Reason: "customer request",
+	})
+	require.NoError(t, err)
+	require.Equal(t, "refund-123", refundID)
+	require.Contains(t, endpoint, "/v2/order-123/refund")
+	require.Equal(t, map[string]any{"refund_key": "refund-123", "amount": float64(25000), "reason": "customer request"}, received)
+}
+
+func TestMidtransStatusCarriesBankConfirmedRefundKeys(t *testing.T) {
+	status := (midtransStatus{Refunds: []midtransRefund{{
+		RefundKey: "refund-123", BankConfirmedAt: "2026-12-24 10:30:00",
+	}}}).providerStatus()
+	require.Equal(t, []ProviderRefund{{RefundKey: "refund-123", BankConfirmedAt: "2026-12-24 10:30:00"}}, status.Refunds)
+}
+
 func TestMidtransNotificationUsesSignatureSecretKey(t *testing.T) {
 	credentials := Credentials{ServerKey: "server-key-is-not-the-signature-key", SignatureSecretKey: "signature-secret"}
 	input := "order-123200110000.00" + credentials.SignatureSecretKey
@@ -106,6 +132,8 @@ func TestNormalizeMidtransStatuses(t *testing.T) {
 		{"deny", "", "FAILED"},
 		{"expire", "", "EXPIRED"},
 		{"cancel", "", "CANCELLED"},
+		{"refund", "", "REFUNDED"},
+		{"partial_refund", "", "REFUNDED"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.providerStatus+"/"+tt.fraudStatus, func(t *testing.T) {

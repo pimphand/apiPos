@@ -210,8 +210,12 @@ func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, item
 
 	storeID := info.Table.StoreID
 	taxRate := 11.0
+	serviceChargeRate := 0.0
+	serviceChargeTaxable := true
 	if info.Setting != nil {
 		taxRate = info.Setting.TaxRate
+		serviceChargeRate = info.Setting.ServiceChargeRate
+		serviceChargeTaxable = info.Setting.ServiceChargeTaxable
 	}
 	if taxRate < 0 {
 		taxRate = 0
@@ -236,8 +240,8 @@ func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, item
 			}
 		}
 
-		var subtotal float64
 		var saleItems []gormdb.SaleItem
+		var pricingItems []salesvc.SaleItemInput
 		var inventoryTransactions []gormdb.InventoryTransaction
 		var recipeSaleItems []salesvc.SaleItemInput
 		for _, item := range items {
@@ -304,7 +308,6 @@ func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, item
 				id := skuID
 				skuIDRef = &id
 				unitPrice = sku.SellingPrice
-				subtotal += sku.SellingPrice * float64(item.Quantity)
 			} else {
 				if product.Stock < item.Quantity {
 					return apperror.Wrap(apperror.ErrInsufficientStock, fmt.Sprintf("Stok tidak cukup untuk %s", product.Name), nil)
@@ -317,7 +320,6 @@ func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, item
 				unitPrice = product.SellingPrice
 				cost := product.CostPrice
 				unitCost = &cost
-				subtotal += product.SellingPrice * float64(item.Quantity)
 			}
 
 			saleItem := &gormdb.SaleItem{
@@ -333,6 +335,9 @@ func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, item
 				Subtotal:     unitPrice * float64(item.Quantity),
 			}
 			saleItems = append(saleItems, *saleItem)
+			pricingItems = append(pricingItems, salesvc.SaleItemInput{
+				ProductID: productID.String(), Quantity: item.Quantity, UnitPrice: unitPrice,
+			})
 
 			if skuIDRef == nil {
 				inventoryTransactions = append(inventoryTransactions, gormdb.InventoryTransaction{
@@ -342,21 +347,18 @@ func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, item
 			}
 		}
 
-		tax, grandTotal := computeOrderTotals(subtotal, taxRate)
+		totals, err := salesvc.ComputeSaleTotalsWithRules(pricingItems, 0, "AMOUNT", 100, taxRate, serviceChargeRate, serviceChargeTaxable)
+		if err != nil {
+			return err
+		}
 		sale := &gormdb.Sale{
-			InvoiceNumber: invoice,
-			StoreID:       storeID,
-			CustomerID:    customerID,
-			Subtotal:      subtotal,
-			Discount:      0,
-			Tax:           tax,
-			GrandTotal:    grandTotal,
-			Status:        StatusPending,
-			OrderSource:   "SELF_ORDER",
-			OrderStatus:   "ORDERED",
-			TableID:       &info.Table.ID,
-			TableNo:       info.Table.Code,
-			OrderToken:    &token,
+			InvoiceNumber: invoice, StoreID: storeID, CustomerID: customerID,
+			Subtotal: totals.Subtotal, Discount: totals.Discount, DiscountType: totals.DiscountType,
+			Tax: totals.Tax, TaxRate: totals.TaxRate, ServiceChargeRate: totals.ServiceChargeRate,
+			ServiceCharge: totals.ServiceCharge, ServiceChargeTaxable: serviceChargeTaxable,
+			GrandTotal: totals.GrandTotal, Status: StatusPending, OrderSource: "SELF_ORDER",
+			OrderChannel: "DINE_IN", OrderStatus: "ORDERED", TableID: &info.Table.ID,
+			TableNo: info.Table.Code, OrderToken: &token,
 		}
 		if n := strings.TrimSpace(notes); n != "" {
 			sale.Notes = &n

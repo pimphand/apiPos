@@ -41,7 +41,7 @@ func TestCheckoutAmountRequiresPendingWholeRupiah(t *testing.T) {
 }
 
 func TestTerminalPaymentAttemptsDoNotAcceptDelayedProviderUpdates(t *testing.T) {
-	for _, status := range []string{"PAID", "FAILED", "EXPIRED", "CANCELLED"} {
+	for _, status := range []string{"PAID", "FAILED", "EXPIRED", "CANCELLED", "REFUNDED"} {
 		t.Run(status, func(t *testing.T) {
 			require.False(t, canReconcileAttempt(status))
 		})

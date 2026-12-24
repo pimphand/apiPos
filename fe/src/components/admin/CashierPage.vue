@@ -23,6 +23,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 const { isReady, allowed, authStore } = usePageGuard('cashier.view_shift');
 const canOpenShift = computed(() => can(authStore.currentUser, 'cashier.open_shift'));
 const canCloseShift = computed(() => can(authStore.currentUser, 'cashier.close_shift'));
+const canReviewShift = computed(() => can(authStore.currentUser, 'cashier.review_shift'));
 const ui = useUiStore();
 const t = useLocaleStore().t;
 const paymentMethodLabel = (method: string) => t(`admin.payments.${paymentMethodLabelKey(method)}`);
@@ -47,6 +48,8 @@ const closeForm = reactive({ closing_cash: 0, actual_cash: 0 });
 const summaryOpen = ref(false);
 const summary = ref<ShiftSummary | null>(null);
 const summaryLoading = ref(false);
+const reviewNote = ref('');
+const reviewBusy = ref(false);
 
 function statusVariant(s: string) {
   return s === 'OPEN' ? ('default' as const) : ('secondary' as const);
@@ -141,6 +144,7 @@ async function openSummary(shift: CashierShift) {
   summary.value = null;
   summaryOpen.value = true;
   summaryLoading.value = true;
+  reviewNote.value = '';
   try {
     summary.value = await cashierService.getShiftSummary(shift.id);
   } catch (err) {
@@ -148,6 +152,22 @@ async function openSummary(shift: CashierShift) {
     summaryOpen.value = false;
   } finally {
     summaryLoading.value = false;
+  }
+}
+
+async function reviewShift(status: 'APPROVED' | 'REJECTED') {
+  if (!summary.value || reviewBusy.value || (status === 'REJECTED' && !reviewNote.value.trim())) return;
+  reviewBusy.value = true;
+  try {
+    await cashierService.reviewShift({ id: summary.value.shift_id, status, note: reviewNote.value.trim() });
+    summary.value = await cashierService.getShiftSummary(summary.value.shift_id);
+    reviewNote.value = '';
+    ui.addToast('success', t('admin.cashier.reviewSaved'));
+    load();
+  } catch (err) {
+    ui.addToast('error', apiMessage(err));
+  } finally {
+    reviewBusy.value = false;
   }
 }
 
@@ -335,6 +355,14 @@ watch(isReady, (r) => {
 
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm mt-3">
               <div>
+                <div class="text-muted-foreground">{{ t('admin.cashier.cashIn') }}</div>
+                <div class="font-medium">{{ formatCurrency(summary.cash_in) }}</div>
+              </div>
+              <div>
+                <div class="text-muted-foreground">{{ t('admin.cashier.cashOut') }}</div>
+                <div class="font-medium">{{ formatCurrency(summary.cash_out) }}</div>
+              </div>
+              <div>
                 <div class="text-muted-foreground">{{ t('admin.cashier.totalTransactions') }}</div>
                 <div class="font-medium">{{ summary.total_transactions }}</div>
               </div>
@@ -347,6 +375,21 @@ watch(isReady, (r) => {
                 <Badge :variant="summary.status === 'OPEN' ? 'default' : 'secondary'">
                   {{ summary.status === 'OPEN' ? t('admin.cashier.statusOpen') : t('admin.cashier.statusClosed') }}
                 </Badge>
+              </div>
+            </div>
+
+            <div class="mt-3 rounded-md border p-3 text-sm">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-muted-foreground">{{ t('admin.cashier.reviewStatus') }}</span>
+                <Badge :variant="summary.review_status === 'PENDING' ? 'destructive' : 'secondary'">{{ t(`admin.cashier.review${summary.review_status}`) }}</Badge>
+              </div>
+              <p v-if="summary.review_note" class="mt-2 text-muted-foreground">{{ summary.review_note }}</p>
+              <div v-if="canReviewShift && summary.review_status === 'PENDING'" class="mt-3 space-y-2">
+                <Input v-model="reviewNote" maxlength="500" :placeholder="t('admin.cashier.reviewNote')" />
+                <div class="flex justify-end gap-2">
+                  <Button variant="outline" :disabled="reviewBusy || !reviewNote.trim()" @click="reviewShift('REJECTED')">{{ t('admin.cashier.rejectReview') }}</Button>
+                  <Button :disabled="reviewBusy" @click="reviewShift('APPROVED')">{{ t('admin.cashier.approveReview') }}</Button>
+                </div>
               </div>
             </div>
 

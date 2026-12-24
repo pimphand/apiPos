@@ -3,11 +3,13 @@ package cashier
 import (
 	"context"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"apiPos/internal/apperror"
 	gormdb "apiPos/internal/database/gorm"
@@ -18,6 +20,7 @@ import (
 const (
 	ShiftStatusOpen   = "OPEN"
 	ShiftStatusClosed = "CLOSED"
+	maxCashAmount     = 9999999999999.99
 )
 
 // Service handles cashier shift business logic
@@ -48,6 +51,16 @@ type CloseShiftRequest struct {
 	StoreID     string
 }
 
+type CashMovementRequest struct {
+	ShiftID   string
+	Type      string
+	Amount    float64
+	Reason    string
+	Reference string
+	UserID    string
+	StoreID   string
+}
+
 // ShiftDetail holds shift with summary info
 type ShiftDetail struct {
 	Shift             gormdb.CashierShift
@@ -58,6 +71,8 @@ type ShiftDetail struct {
 	RevenueByMethod   map[string]float64
 	CashSales         float64
 	CashRefund        float64
+	CashIn            float64
+	CashOut           float64
 	ExpectedCash      float64
 	ItemsOutTotal     float64
 	ItemsInTotal      float64
@@ -101,9 +116,10 @@ func (s *Service) OpenShift(ctx context.Context, req OpenShiftRequest) (*gormdb.
 	if !isValidUUID(req.UserID) {
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid user ID", nil)
 	}
-	if req.OpeningCash < 0 {
+	if math.IsNaN(req.OpeningCash) || math.IsInf(req.OpeningCash, 0) || req.OpeningCash < 0 || req.OpeningCash > maxCashAmount {
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Opening cash cannot be negative", nil)
 	}
+	req.OpeningCash = math.Round(req.OpeningCash*100) / 100
 
 	// Fast path: user already has an open shift.
 	if shift, err := s.repos.Cashier.GetCurrentShift(ctx, req.UserID); err == nil && shift != nil {
@@ -150,6 +166,11 @@ func (s *Service) CloseShift(ctx context.Context, req CloseShiftRequest) (*gormd
 	if !isValidUUID(req.UserID) {
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid user ID", nil)
 	}
+	if math.IsNaN(req.ActualCash) || math.IsInf(req.ActualCash, 0) || math.IsNaN(req.ClosingCash) || math.IsInf(req.ClosingCash, 0) || req.ActualCash < 0 || req.ClosingCash < 0 || req.ActualCash > maxCashAmount || req.ClosingCash > maxCashAmount {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Counted cash cannot be negative or invalid", nil)
+	}
+	req.ActualCash = math.Round(req.ActualCash*100) / 100
+	req.ClosingCash = math.Round(req.ClosingCash*100) / 100
 
 	shift, err := s.repos.Cashier.GetByID(ctx, req.ShiftID)
 	if err != nil {
@@ -204,6 +225,10 @@ func (s *Service) CloseShift(ctx context.Context, req CloseShiftRequest) (*gormd
 
 		// Atomic close under the row lock: only an OPEN shift can transition.
 		difference := req.ActualCash - recon.ExpectedCash
+		reviewStatus := "NOT_REQUIRED"
+		if difference < -0.009 || difference > 0.009 {
+			reviewStatus = "PENDING"
+		}
 		res := tx.Model(&gormdb.CashierShift{}).
 			Where("id = ?", locked.ID.String()).
 			Updates(map[string]interface{}{
@@ -212,6 +237,9 @@ func (s *Service) CloseShift(ctx context.Context, req CloseShiftRequest) (*gormd
 				"cash_sales":         recon.RevenueCash,
 				"expected_cash":      recon.ExpectedCash,
 				"cash_difference":    difference,
+				"cash_in":            recon.CashIn,
+				"cash_out":           recon.CashOut,
+				"review_status":      reviewStatus,
 				"status":             ShiftStatusClosed,
 				"closed_at":          gorm.Expr("NOW()"),
 				"total_transactions": recon.TotalTransactions,
@@ -251,6 +279,80 @@ func (s *Service) CloseShift(ctx context.Context, req CloseShiftRequest) (*gormd
 		return nil, apperror.Wrap(apperror.ErrShiftNotFound, "Shift not found", nil)
 	}
 	return result, nil
+}
+
+// RecordCashMovement appends a cash-in/out row while holding the open shift lock.
+func (s *Service) RecordCashMovement(ctx context.Context, req CashMovementRequest) (*gormdb.CashMovement, error) {
+	req.Type = strings.ToUpper(strings.TrimSpace(req.Type))
+	req.Reason = strings.TrimSpace(req.Reason)
+	if !isValidUUID(req.ShiftID) || !isValidUUID(req.UserID) || !isValidUUID(req.StoreID) {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid shift, user, or store ID", nil)
+	}
+	if (req.Type != "IN" && req.Type != "OUT") || math.IsNaN(req.Amount) || math.IsInf(req.Amount, 0) || req.Amount <= 0 || req.Amount > maxCashAmount || req.Reason == "" {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Cash movement requires IN/OUT, a positive amount, and a reason", nil)
+	}
+	req.Amount = math.Round(req.Amount*100) / 100
+	if math.IsNaN(req.Amount) || math.IsInf(req.Amount, 0) || req.Amount <= 0 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Cash movement amount must be at least 0.01", nil)
+	}
+	var movement *gormdb.CashMovement
+	err := s.repos.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var shift gormdb.CashierShift
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND store_id = ?", req.ShiftID, req.StoreID).First(&shift).Error; err != nil {
+			return apperror.Wrap(apperror.ErrNotFound, "Shift not found", nil)
+		}
+		if shift.Status != ShiftStatusOpen || shift.UserID.String() != req.UserID {
+			return apperror.Wrap(apperror.ErrFailedPrecondition, "Cash movement requires your open shift", nil)
+		}
+		row := &gormdb.CashMovement{
+			StoreID: shift.StoreID, ShiftID: shift.ID, Type: req.Type,
+			Amount: req.Amount, Reason: req.Reason, Reference: strings.TrimSpace(req.Reference),
+			CreatedBy: uuid.MustParse(req.UserID),
+		}
+		if err := tx.Create(row).Error; err != nil {
+			return apperror.Wrap(apperror.ErrInternal, "Failed to record cash movement", err)
+		}
+		column := "cash_in"
+		if req.Type == "OUT" {
+			column = "cash_out"
+		}
+		if err := tx.Model(&gormdb.CashierShift{}).Where("id = ? AND status = ?", shift.ID, ShiftStatusOpen).
+			Update(column, gorm.Expr(column+" + ?", req.Amount)).Error; err != nil {
+			return apperror.Wrap(apperror.ErrInternal, "Failed to update shift cash total", err)
+		}
+		movement = row
+		return nil
+	})
+	return movement, err
+}
+
+// ReviewShift records a supervisor decision for a closed shift with a cash variance.
+func (s *Service) ReviewShift(ctx context.Context, shiftID, reviewerID, storeID, status, note string) (*gormdb.CashierShift, error) {
+	status = strings.ToUpper(strings.TrimSpace(status))
+	note = strings.TrimSpace(note)
+	if !isValidUUID(shiftID) || !isValidUUID(reviewerID) || !isValidUUID(storeID) || (status != "APPROVED" && status != "REJECTED") {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid shift review request", nil)
+	}
+	if status == "REJECTED" && note == "" {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "A note is required when rejecting a shift variance", nil)
+	}
+	var shift gormdb.CashierShift
+	err := s.repos.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND store_id = ?", shiftID, storeID).First(&shift).Error; err != nil {
+			return apperror.Wrap(apperror.ErrNotFound, "Shift not found", nil)
+		}
+		if shift.Status != ShiftStatusClosed || shift.ReviewStatus != "PENDING" {
+			return apperror.Wrap(apperror.ErrFailedPrecondition, "Shift does not have a pending variance review", nil)
+		}
+		reviewer := uuid.MustParse(reviewerID)
+		if err := tx.Model(&shift).Updates(map[string]any{
+			"review_status": status, "reviewed_by": reviewer, "reviewed_at": gorm.Expr("NOW()"), "review_note": note,
+		}).Error; err != nil {
+			return apperror.Wrap(apperror.ErrInternal, "Failed to review shift variance", err)
+		}
+		return tx.Where("id = ?", shiftID).First(&shift).Error
+	})
+	return &shift, err
 }
 
 // GetCurrentShift gets the current open shift for a user
@@ -403,6 +505,8 @@ type reconciliation struct {
 	RevenueByMethod   map[string]float64
 	RevenueCash       float64
 	CashRefund        float64
+	CashIn            float64
+	CashOut           float64
 	ExpectedCash      float64
 	TotalItemsOut     float64
 	TotalItemsIn      float64
@@ -508,10 +612,15 @@ func (s *Service) computeReconciliationWith(ctx context.Context, db *gorm.DB, sh
 	recon.TotalItemsOut = outTotal
 	recon.TotalItemsIn = inTotal
 
-	// Expected drawer cash = opening + cash sales - cash refunds.
-	recon.ExpectedCash = shift.OpeningCash + recon.RevenueCash - recon.CashRefund
+	recon.CashIn = shift.CashIn
+	recon.CashOut = shift.CashOut
+	recon.ExpectedCash = expectedDrawerCash(shift.OpeningCash, recon.RevenueCash, recon.CashIn, recon.CashOut, recon.CashRefund)
 
 	return recon, nil
+}
+
+func expectedDrawerCash(opening, sales, cashIn, cashOut, refunds float64) float64 {
+	return opening + sales + cashIn - cashOut - refunds
 }
 
 // saleMovementRow compares one sale's OUT ledger rows against its inventory

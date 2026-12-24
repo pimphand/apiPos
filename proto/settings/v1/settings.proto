@@ -95,6 +95,9 @@ message StoreSettings {
   repeated StorePaymentMethodStatus payment_methods = 20;
   string updated_by = 15;
   string updated_at = 16;
+  double service_charge_rate = 21;
+  bool service_charge_taxable = 22;
+  double max_discount_rate = 23;
 }
 
 message GetSettingsRequest {}
@@ -122,6 +125,9 @@ message UpdateSettingsRequest {
   bool self_order_enabled = 16;
   // When omitted, payment method settings are left unchanged.
   repeated StorePaymentMethodUpdate payment_methods = 17;
+  double service_charge_rate = 18;
+  bool service_charge_taxable = 19;
+  double max_discount_rate = 20;
 }
 
 message SettingsResponse {

@@ -265,7 +265,10 @@ Semua method tersebut juga lewat interceptor rate limit per IP (§5 poin 5).
 - `RequestCashierPayment(ctx, orderToken)` menyimpan pilihan pelanggan di
   `sales.cashier_payment_requested`; pilihan ini tidak mengubah sale menjadi
   lunas. Kasir dapat membuka tombol pembayaran di inbox self-order untuk
-  mencatat pembayaran penuh.
+  mencatat pembayaran penuh. Jika checkout Midtrans QRIS masih aktif, backend
+  membatalkannya dan mengonfirmasi status provider terlebih dahulu; bila
+  pembayaran sudah lunas, order tetap `PAID`, dan bila pembatalan tidak dapat
+  dipastikan, kasir belum boleh mencatat pembayaran.
 - `PayPublicOrder(ctx, orderToken, paymentMethod)` — endpoint lama khusus baca.
   Pembayaran kasir dicatat melalui endpoint payments.
 - Kasir dengan izin `payments.create` menggunakan `POST /api/v1/payments`.

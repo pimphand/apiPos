@@ -22,7 +22,12 @@ export interface HoldCartSnapshot {
   label: string;
   items: HeldOrderItem[];
   discount: number;
+  discount_type?: 'AMOUNT' | 'PERCENT';
   tax_rate: number;
+  service_charge_rate?: number;
+  service_charge_taxable?: boolean;
+  order_channel?: HeldOrder['order_channel'];
+  table_id?: string;
   customer_id: string;
   customer_name?: string;
 }
@@ -66,7 +71,12 @@ export function useHeldOrders() {
       label: snapshot.label,
       items: snapshot.items.map((i) => ({ ...i })),
       discount: Number(snapshot.discount) || 0,
+      discount_type: snapshot.discount_type || 'AMOUNT',
       tax_rate: Number(snapshot.tax_rate) || 0,
+      service_charge_rate: Number(snapshot.service_charge_rate) || 0,
+      service_charge_taxable: snapshot.service_charge_taxable ?? true,
+      order_channel: snapshot.order_channel || 'dinein',
+      table_id: snapshot.table_id || '',
       customer_id: snapshot.customer_id,
       customer_name: snapshot.customer_name,
       created_at: now,

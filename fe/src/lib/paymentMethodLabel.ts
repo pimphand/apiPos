@@ -6,6 +6,7 @@ const labels: Record<string, string> = {
   EWALLET: 'ewallet',
   OTHER: 'other',
   MIDTRANS: 'midtrans',
+  SPLIT: 'split',
 };
 
 export function paymentMethodLabelKey(method: string): string {

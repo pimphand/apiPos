@@ -64,6 +64,8 @@ func (h *SelfOrderHandler) GetPublicOrderReceipt(ctx context.Context, req *selfo
 		StoreAddress: receipt.Store.Address, StorePhone: receipt.Store.Phone,
 		CreatedAt: receipt.Sale.CreatedAt.Format(time.RFC3339), Subtotal: receipt.Sale.Subtotal,
 		Discount: receipt.Sale.Discount, Tax: receipt.Sale.Tax, GrandTotal: receipt.Sale.GrandTotal,
+		ServiceCharge: receipt.Sale.ServiceCharge, ServiceChargeRate: receipt.Sale.ServiceChargeRate,
+		TaxRate:       receipt.Sale.TaxRate,
 		PaymentMethod: receipt.Payment.PaymentMethod, PaidAmount: receipt.Payment.Amount,
 		ReceiptHeader: receiptHeader, ReceiptFooter: receiptFooter, ReceiptFooterAlign: receiptFooterAlign,
 	}
@@ -117,9 +119,16 @@ func (h *SelfOrderHandler) GetPublicMenu(ctx context.Context, req *selforderv1.G
 	}
 
 	resp := &selforderv1.GetPublicMenuResponse{
-		StoreName: info.Store.Name,
-		TableCode: info.Table.Code,
-		TableName: info.Table.Name,
+		StoreName:            info.Store.Name,
+		TableCode:            info.Table.Code,
+		TableName:            info.Table.Name,
+		TaxRate:              11,
+		ServiceChargeTaxable: true,
+	}
+	if info.Setting != nil {
+		resp.TaxRate = info.Setting.TaxRate
+		resp.ServiceChargeRate = info.Setting.ServiceChargeRate
+		resp.ServiceChargeTaxable = info.Setting.ServiceChargeTaxable
 	}
 	for _, c := range categories {
 		resp.Categories = append(resp.Categories, &selforderv1.PublicCategory{
@@ -177,6 +186,9 @@ func (h *SelfOrderHandler) CreatePublicOrder(ctx context.Context, req *selforder
 }
 
 func (h *SelfOrderHandler) RequestCashierPayment(ctx context.Context, req *selforderv1.RequestCashierPaymentRequest) (*selforderv1.OrderResponse, error) {
+	if err := h.gateway.CancelPublicCheckoutForCashier(ctx, req.OrderToken); err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
 	sale, err := h.service.RequestCashierPayment(ctx, req.OrderToken)
 	if err != nil {
 		return nil, apperror.MapError(err).GRPCStatus().Err()

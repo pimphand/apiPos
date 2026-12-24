@@ -50,7 +50,7 @@ func TestRecipeSaleConsumesIngredientsAtomically(t *testing.T) {
 		require.NotNil(t, movement.ProductSKUID)
 	}
 
-	require.NoError(t, svc.CancelSale(context.Background(), detail.Sale.ID.String(), cashier.ID.String(), store.ID.String()))
+	require.NoError(t, svc.CancelSale(context.Background(), detail.Sale.ID.String(), cashier.ID.String(), store.ID.String(), "recipe stock regression"))
 	assert.EqualValues(t, 500, loadSKUStock(t, db, coffee))
 	assert.EqualValues(t, 500, loadSKUStock(t, db, sugar))
 }
@@ -102,6 +102,57 @@ func TestConcurrentRecipeSalesCannotOversellIngredients(t *testing.T) {
 	var count int64
 	require.NoError(t, db.Model(&gormdb.Sale{}).Where("store_id = ?", store.ID).Count(&count).Error)
 	assert.EqualValues(t, 1, count)
+}
+
+func TestPendingOrdersCanMoveMergeAndSplit(t *testing.T) {
+	db := recipeTestDB(t)
+	store, cashier, menu, output, _, _ := seedRecipeSale(t, db, 1000, 1000)
+	repos := repository.New(db)
+	svc := sale.NewService(repos)
+	tableA := gormdb.Table{ID: uuid.New(), StoreID: store.ID, Code: "A1", IsActive: true}
+	tableB := gormdb.Table{ID: uuid.New(), StoreID: store.ID, Code: "B1", IsActive: true}
+	require.NoError(t, db.Create(&[]gormdb.Table{tableA, tableB}).Error)
+	request := func(quantity int32, tableID uuid.UUID) sale.CreateSaleRequest {
+		return sale.CreateSaleRequest{
+			StoreID: store.ID.String(), CreatedBy: cashier.ID.String(), OrderChannel: "DINE_IN", TableID: tableID.String(),
+			Items: []sale.SaleItemInput{{ProductID: menu.ID.String(), SKUID: output.ID.String(), Quantity: quantity, UnitPrice: 25000}},
+		}
+	}
+	target, err := svc.CreateSale(context.Background(), request(3, tableA.ID))
+	require.NoError(t, err)
+	source, err := svc.CreateSale(context.Background(), request(1, tableA.ID))
+	require.NoError(t, err)
+
+	moved, err := svc.MoveSaleTable(context.Background(), target.Sale.ID.String(), tableB.ID.String(), store.ID.String())
+	require.NoError(t, err)
+	assert.Equal(t, tableB.Code, moved.TableNo)
+
+	merged, err := svc.MergePendingSales(context.Background(), target.Sale.ID.String(), source.Sale.ID.String(), store.ID.String(), "same table group")
+	require.NoError(t, err)
+	assert.Equal(t, target.Sale.ID, merged.ID)
+	var archived gormdb.Sale
+	require.NoError(t, db.First(&archived, "id = ?", source.Sale.ID).Error)
+	assert.Equal(t, sale.StatusCancelled, archived.Status)
+	assert.Equal(t, target.Sale.ID, *archived.ParentSaleID)
+
+	mergedDetail, err := svc.GetSale(context.Background(), merged.ID.String(), store.ID.String())
+	require.NoError(t, err)
+	var splitItem gormdb.SaleItem
+	for _, item := range mergedDetail.Items {
+		if item.Quantity == 3 {
+			splitItem = item
+			break
+		}
+	}
+	require.NotEqual(t, uuid.Nil, splitItem.ID)
+	child, err := svc.SplitPendingSale(context.Background(), merged.ID.String(), store.ID.String(), cashier.ID.String(), []sale.SplitItemInput{{SaleItemID: splitItem.ID.String(), Quantity: 1}})
+	require.NoError(t, err)
+	childDetail, err := svc.GetSale(context.Background(), child.ID.String(), store.ID.String())
+	require.NoError(t, err)
+	require.Len(t, childDetail.Items, 1)
+	assert.EqualValues(t, 1, childDetail.Items[0].Quantity)
+	assert.Equal(t, merged.ID, *child.ParentSaleID)
+	assert.Equal(t, merged.ShiftID, child.ShiftID)
 }
 
 func TestRecipeCannotReferenceAnotherStoresIngredient(t *testing.T) {

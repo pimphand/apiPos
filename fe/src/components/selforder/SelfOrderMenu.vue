@@ -30,7 +30,6 @@ const submitting = ref(false);
 const gatewayBusy = ref(false);
 const cashierPaymentBusy = ref(false);
 const gatewayError = ref('');
-const gatewayAttemptId = ref('');
 const gatewayExpiresAt = ref('');
 const currentTime = ref(Date.now());
 const errorMessage = ref('');
@@ -59,8 +58,12 @@ const orderError = ref('');
 
 // ---- Computed ------------------------------------------------------------
 const subtotal = computed(() => cart.value.reduce((s, i) => s + i.unit_price * i.quantity, 0));
-const tax = computed(() => Math.round(subtotal.value * 0.11));
-const total = computed(() => subtotal.value + tax.value);
+const serviceCharge = computed(() => Math.round(subtotal.value * (menu.value?.service_charge_rate ?? 0)) / 100);
+const tax = computed(() => {
+  const taxBase = subtotal.value + (menu.value?.service_charge_taxable === false ? 0 : serviceCharge.value);
+  return Math.round(taxBase * (menu.value?.tax_rate ?? 11)) / 100;
+});
+const total = computed(() => subtotal.value + serviceCharge.value + tax.value);
 const paymentSecondsRemaining = computed(() => {
   const createdAt = Date.parse(order.value?.created_at ?? '');
   if (!Number.isFinite(createdAt)) return null;
@@ -163,7 +166,6 @@ async function boot() {
   stopStatusPolling();
   cartOpen.value = false;
   order.value = null;
-  gatewayAttemptId.value = '';
   gatewayExpiresAt.value = '';
   const token = resolveToken();
   if (!token) {
@@ -241,7 +243,6 @@ async function payOnline() {
   try {
     const checkout = await selfOrderService.initiateGatewayCheckout(token);
     if (order.value) order.value.cashier_payment_requested = false;
-    gatewayAttemptId.value = checkout.attempt_id;
     gatewayExpiresAt.value = checkout.expires_at ?? '';
     if (checkout.status === 'PAID') {
       window.location.assign(paymentReturnURL('success', { order_token: token }));
@@ -280,8 +281,15 @@ async function refreshOrderStatus() {
   const token = order.value?.order_token;
   if (!token || stage.value !== 'status') return;
   try {
-    if (gatewayAttemptId.value) await selfOrderService.getGatewayCheckoutStatus(token);
-    const latest = await selfOrderService.getOrderStatus(token);
+    let latest = await selfOrderService.getOrderStatus(token);
+    if (latest.status === 'PENDING') {
+      try {
+        await selfOrderService.getGatewayCheckoutStatus(token);
+      } catch {
+        // Keep polling the order if provider reconciliation is unavailable.
+      }
+      latest = await selfOrderService.getOrderStatus(token);
+    }
     if (order.value?.order_token === token && stage.value === 'status') {
       order.value = latest;
       if (latest.status === 'PAID' || latest.status === 'CANCELLED' || latest.status === 'REFUNDED') stopStatusPolling();
@@ -437,6 +445,7 @@ onUnmounted(() => {
           class="mt-3"
           :cart="cart"
           :subtotal="subtotal"
+          :service-charge="serviceCharge"
           :tax="tax"
           :total="total"
           :submitting="submitting"
@@ -469,6 +478,7 @@ onUnmounted(() => {
         <SelfOrderCartPanel
           :cart="cart"
           :subtotal="subtotal"
+          :service-charge="serviceCharge"
           :tax="tax"
           :total="total"
           :submitting="submitting"
@@ -533,10 +543,10 @@ onUnmounted(() => {
         <div v-if="order.status === 'PENDING' && !paymentExpired" class="mt-4 space-y-3">
           <p class="text-sm font-medium">{{ t('selfOrder.choosePaymentMethod') }}</p>
           <p class="text-sm text-muted-foreground">{{ t('selfOrder.paymentTimeRemaining', { time: paymentCountdown }) }}</p>
-          <Button :variant="order.cashier_payment_requested ? 'default' : 'outline'" :aria-pressed="order.cashier_payment_requested" :disabled="cashierPaymentBusy || order.cashier_payment_requested" class="w-full" @click="requestCashierPayment">
+          <Button :variant="order.cashier_payment_requested ? 'default' : 'outline'" :aria-pressed="order.cashier_payment_requested" :disabled="cashierPaymentBusy || gatewayBusy || order.cashier_payment_requested" class="w-full" @click="requestCashierPayment">
             {{ cashierPaymentBusy ? t('common.loading') : t('selfOrder.payAtCashier') }}
           </Button>
-          <Button v-if="tableInfo?.qris_available" variant="outline" class="w-full" :disabled="gatewayBusy" @click="payOnline">
+          <Button v-if="tableInfo?.qris_available" variant="outline" class="w-full" :disabled="gatewayBusy || cashierPaymentBusy || order.cashier_payment_requested" @click="payOnline">
             {{ gatewayBusy ? t('selfOrder.startingPayment') : t('selfOrder.payOnline') }}
           </Button>
         </div>

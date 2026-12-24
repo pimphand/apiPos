@@ -463,9 +463,9 @@ curl http://localhost:18730/api/v1/users \
 
 ## Upgrade keamanan
 
-- Jalankan semua migrasi hingga `000020` sebelum memulai backend baru. Migrasi
-  menonaktifkan akun superadmin lama yang masih menyimpan hash bawaan dan
-  mencabut refresh token akun tersebut.
+- Terapkan semua migrasi sampai versi terbaru sebelum memulai backend. Migrasi
+  `000020` menonaktifkan akun superadmin lama yang masih menyimpan hash bawaan
+  dan mencabut refresh token akun tersebut.
 - Jika perlu akun sistem baru, isi ketiga variabel `BOOTSTRAP_SUPERADMIN_*`
   di `.env` dan jalankan server setelah migrasi. Gunakan nama pengguna dan email
   baru serta password acak 24–72 byte. Hapus variabel bootstrap dari konfigurasi
@@ -479,6 +479,9 @@ curl http://localhost:18730/api/v1/users \
 - Pembayaran self-order dikonfirmasi dari detail transaksi di halaman Penjualan.
   Kasir memverifikasi dana sebelum mencatat pembayaran. Pelanggan dapat memantau
   status pesanan dari halaman QR.
+
+Panduan checkout POS, meja, refund, dan tutup shift ada di
+[docs/kasir-pos-operations.md](docs/kasir-pos-operations.md).
 
 ## CI (GitHub Actions)
 

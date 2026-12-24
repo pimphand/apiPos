@@ -77,6 +77,7 @@ function buildPrintHtml(): string {
   lines.push(dash);
   lines.push(row(esc(t('posReceipt.subtotal')), fmt.format(d.subtotal)));
   if (s.show_discount !== false && d.discount > 0) lines.push(row(esc(t('posReceipt.discount')), `-${fmt.format(d.discount)}`));
+  if (d.service_charge && d.service_charge > 0) lines.push(row(esc(t('posReceipt.serviceCharge')) + (d.service_charge_rate ? ` (${d.service_charge_rate}%)` : ''), fmt.format(d.service_charge)));
   if (s.show_tax !== false && d.tax > 0) lines.push(row(esc(t('posReceipt.tax')) + (d.tax_rate ? ` (${d.tax_rate}%)` : ''), fmt.format(d.tax)));
   lines.push(`  <div style="display:flex;justify-content:space-between;font-weight:bold;font-size:14px"><span>${esc(t('posReceipt.total'))}</span><span>${fmt.format(d.total)}</span></div>\n`);
   if (s.show_payment !== false) {

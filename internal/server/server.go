@@ -502,7 +502,7 @@ func (s *Server) registerServices() {
 	customerHandler := handler.NewCustomerHandler(s.customerService, logs)
 	customerv1.RegisterCustomerServiceServer(s.grpcServer, customerHandler)
 
-	saleHandler := handler.NewSaleHandler(s.saleService, s.repositories, logs)
+	saleHandler := handler.NewSaleHandler(s.saleService, s.repositories, logs, s.paymentGatewayService)
 	salev1.RegisterSaleServiceServer(s.grpcServer, saleHandler)
 
 	paymentHandler := handler.NewPaymentHandler(s.paymentService, s.paymentGatewayService, logs)
@@ -673,6 +673,9 @@ func endpointPermissions() map[string]string {
 		"/sale.v1.SaleService/ListActiveSelfOrderSales": "sales.read",
 		"/sale.v1.SaleService/CancelSale":               "sales.cancel",
 		"/sale.v1.SaleService/RefundSale":               "sales.refund",
+		"/sale.v1.SaleService/MoveSaleTable":            "sales.create",
+		"/sale.v1.SaleService/MergePendingSales":        "sales.create",
+		"/sale.v1.SaleService/SplitPendingSale":         "sales.create",
 
 		// ── Kitchen Display ────────────────────────────────────────
 		"/kds.v1.KDSService/ListTickets":        "kds.read",
@@ -694,13 +697,15 @@ func endpointPermissions() map[string]string {
 		"/settings.v1.SettingsService/ActivatePaymentGateway":     "payments.gateway.manage",
 
 		// ── Cashier ───────────────────────────────────────────────
-		"/cashier.v1.CashierService/OpenShift":       "cashier.open_shift",
-		"/cashier.v1.CashierService/CloseShift":      "cashier.close_shift",
-		"/cashier.v1.CashierService/GetCurrentShift": "cashier.view_shift",
-		"/cashier.v1.CashierService/GetShift":        "cashier.view_shift",
-		"/cashier.v1.CashierService/ListShifts":      "cashier.view_shift",
-		"/cashier.v1.CashierService/GetShiftSummary": "cashier.view_shift",
-		"/cashier.v1.CashierService/ListShiftItems":  "cashier.view_shift",
+		"/cashier.v1.CashierService/OpenShift":          "cashier.open_shift",
+		"/cashier.v1.CashierService/CloseShift":         "cashier.close_shift",
+		"/cashier.v1.CashierService/GetCurrentShift":    "cashier.view_shift",
+		"/cashier.v1.CashierService/GetShift":           "cashier.view_shift",
+		"/cashier.v1.CashierService/ListShifts":         "cashier.view_shift",
+		"/cashier.v1.CashierService/GetShiftSummary":    "cashier.view_shift",
+		"/cashier.v1.CashierService/ListShiftItems":     "cashier.view_shift",
+		"/cashier.v1.CashierService/RecordCashMovement": "cashier.cash_movement",
+		"/cashier.v1.CashierService/ReviewShift":        "cashier.review_shift",
 
 		// ── Report ────────────────────────────────────────────────
 		"/report.v1.ReportService/GetDailySalesReport":     "reports.read",

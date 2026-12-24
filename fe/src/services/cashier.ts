@@ -30,6 +30,24 @@ export const cashierService = {
     return response.data.shift;
   },
 
+  async recordCashMovement(data: {
+    shift_id: string;
+    type: 'IN' | 'OUT';
+    amount: number;
+    reason: string;
+    reference?: string;
+  }): Promise<{ id: string; shift_id: string; type: string; amount: number; reason: string; reference: string }> {
+    const response = await http.post<{ movement: { id: string; shift_id: string; type: string; amount: number; reason: string; reference: string } }>(
+      `/v1/cashier/shifts/${data.shift_id}/cash-movements`, data
+    );
+    return response.data.movement;
+  },
+
+  async reviewShift(data: { id: string; status: 'APPROVED' | 'REJECTED'; note?: string }): Promise<CashierShift> {
+    const response = await http.post<{ shift: CashierShift }>(`/v1/cashier/shifts/${data.id}/review`, data);
+    return response.data.shift;
+  },
+
   async getCurrentShift(): Promise<CashierShift> {
     const response = await http.get<{ shift: CashierShift }>(
       '/v1/cashier/shifts/current'

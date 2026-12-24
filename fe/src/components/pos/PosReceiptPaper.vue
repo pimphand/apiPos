@@ -33,6 +33,8 @@ export interface ReceiptData {
   items: ReceiptLine[];
   subtotal: number;
   discount: number;
+  service_charge?: number;
+  service_charge_rate?: number;
   tax: number;
   total: number;
   paid: number;
@@ -118,6 +120,10 @@ const footerText = computed(() => props.settings?.receipt_footer || '');
     <div v-if="s().show_discount && data.discount > 0" class="flex justify-between">
       <span>{{ t('posReceipt.discount') }}</span>
       <span class="tabular-nums">-{{ formatCurrency(data.discount) }}</span>
+    </div>
+    <div v-if="data.service_charge && data.service_charge > 0" class="flex justify-between">
+      <span>{{ t('posReceipt.serviceCharge') }}{{ data.service_charge_rate ? ` (${data.service_charge_rate}%)` : '' }}</span>
+      <span class="tabular-nums">{{ formatCurrency(data.service_charge) }}</span>
     </div>
     <div v-if="s().show_tax && data.tax > 0" class="flex justify-between">
       <span>{{ t('posReceipt.tax') }}{{ data.tax_rate ? ` (${data.tax_rate}%)` : '' }}</span>
