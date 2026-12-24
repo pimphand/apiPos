@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Panduan penggunaan fitur Pembelian & Supplier pada aplikasi POS.">
+  <title>Panduan Pembelian &amp; Supplier</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #18212f;
+      --muted: #667085;
+      --line: #e5eaf0;
+      --paper: #fff;
+      --canvas: #f4f7fa;
+      --brand: #087e68;
+      --brand-dark: #075e50;
+      --brand-soft: #e8f6f1;
+      --blue-soft: #edf4ff;
+      --amber-soft: #fff5df;
+      --shadow: 0 18px 50px rgb(24 33 47 / 8%);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font: 15px/1.65 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    a { color: var(--brand-dark); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    a:hover { color: var(--brand); }
+    .topbar {
+      align-items: center;
+      background: #102b2a;
+      color: #fff;
+      display: flex;
+      justify-content: space-between;
+      padding: 13px max(24px, calc((100vw - 1180px) / 2));
+    }
+    .brand { align-items: center; display: flex; font-size: 14px; font-weight: 750; gap: 10px; letter-spacing: .01em; }
+    .brand-mark { align-items: center; background: #a7f3d0; border-radius: 9px; color: #075e50; display: inline-flex; font-size: 13px; height: 30px; justify-content: center; width: 30px; }
+    .topbar small { color: #bdd2ce; }
+    .page { margin: 38px auto 64px; max-width: 1180px; padding: 0 24px; }
+    .hero {
+      background: linear-gradient(115deg, #103c38 0%, #087e68 58%, #20a17e 100%);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      color: #fff;
+      overflow: hidden;
+      padding: clamp(28px, 5vw, 58px);
+      position: relative;
+    }
+    .hero::after {
+      border: 1px solid rgb(255 255 255 / 16%);
+      border-radius: 50%;
+      content: "";
+      height: 330px;
+      position: absolute;
+      right: -90px;
+      top: -130px;
+      width: 330px;
+    }
+    .eyebrow { color: #b7f4da; font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { font-size: clamp(32px, 5vw, 52px); letter-spacing: -.045em; line-height: 1.1; margin: 13px 0 14px; max-width: 700px; }
+    .hero p { color: #e2f5ee; font-size: 17px; margin: 0; max-width: 700px; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; position: relative; z-index: 1; }
+    .button { border: 1px solid rgb(255 255 255 / 35%); border-radius: 10px; color: #fff; cursor: pointer; display: inline-flex; font: inherit; font-size: 13px; font-weight: 700; padding: 9px 14px; text-decoration: none; }
+    .button.primary { background: #fff; border-color: #fff; color: var(--brand-dark); }
+    .button:hover { background: rgb(255 255 255 / 12%); color: #fff; }
+    .button.primary:hover { background: #e8f6f1; color: var(--brand-dark); }
+    .layout { align-items: start; display: grid; gap: 24px; grid-template-columns: 245px minmax(0, 1fr); margin-top: 25px; }
+    .toc, .card { background: var(--paper); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 5px 18px rgb(24 33 47 / 3%); }
+    .toc { padding: 18px; position: sticky; top: 18px; }
+    .toc h2 { font-size: 12px; letter-spacing: .1em; margin: 0 0 12px; text-transform: uppercase; }
+    .toc ol { color: var(--muted); margin: 0; padding-left: 20px; }
+    .toc li { padding: 4px 0; }
+    .toc a { color: #445365; font-size: 13px; text-decoration: none; }
+    .toc a:hover { color: var(--brand); text-decoration: underline; }
+    main { min-width: 0; }
+    .card { margin-bottom: 18px; padding: clamp(20px, 3vw, 30px); scroll-margin-top: 18px; }
+    .section-head { align-items: flex-start; display: flex; gap: 14px; margin-bottom: 18px; }
+    .number { align-items: center; background: var(--brand-soft); border-radius: 12px; color: var(--brand-dark); display: inline-flex; flex: 0 0 38px; font-size: 16px; font-weight: 800; height: 38px; justify-content: center; }
+    h2 { font-size: 22px; letter-spacing: -.025em; line-height: 1.25; margin: 3px 0 4px; }
+    h3 { font-size: 16px; line-height: 1.35; margin: 22px 0 7px; }
+    p { margin: 8px 0; }
+    .section-head p, .muted { color: var(--muted); }
+    .section-head p { margin: 0; }
+    ul, ol.steps { padding-left: 22px; }
+    li { margin: 5px 0; }
+    .flow { display: grid; gap: 8px; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-top: 20px; }
+    .flow-item { background: rgb(255 255 255 / 12%); border: 1px solid rgb(255 255 255 / 18%); border-radius: 12px; font-size: 12px; font-weight: 700; padding: 11px 8px; text-align: center; }
+    .flow-item b { color: #a7f3d0; display: block; font-size: 10px; margin-bottom: 3px; }
+    .note { background: var(--blue-soft); border-left: 3px solid #5b8fe8; border-radius: 8px; color: #34435b; margin: 16px 0 4px; padding: 12px 15px; }
+    .note strong { color: #1b3769; }
+    .note.warning { background: var(--amber-soft); border-color: #e7a92a; color: #5b461c; }
+    .note.warning strong { color: #61430a; }
+    .table-wrap { overflow-x: auto; }
+    table { border-collapse: collapse; font-size: 13px; margin: 12px 0; min-width: 500px; width: 100%; }
+    th, td { border-bottom: 1px solid var(--line); padding: 10px 12px; text-align: left; vertical-align: top; }
+    th { background: #f7f9fb; color: #455365; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+    .pill { background: #eef2f6; border-radius: 999px; color: #445365; display: inline-block; font-size: 11px; font-weight: 750; margin: 2px 4px 2px 0; padding: 3px 9px; }
+    .pill.green { background: #e8f6f1; color: #087e68; }
+    .pill.blue { background: #edf4ff; color: #315ea8; }
+    .pill.red { background: #fff0f0; color: #a64040; }
+    .formula { background: #f7f9fb; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; margin: 12px 0; overflow-x: auto; padding: 12px 14px; }
+    code { background: #eef2f6; border-radius: 4px; color: #34435b; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .92em; padding: 2px 5px; }
+    .permission-list { display: grid; gap: 8px 18px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .permission-list div { border-bottom: 1px solid var(--line); padding: 8px 0; }
+    footer { color: var(--muted); font-size: 12px; padding: 14px 4px; text-align: center; }
+    @media (max-width: 850px) {
+      .layout { grid-template-columns: 1fr; }
+      .toc { position: static; }
+      .toc ol { columns: 2; }
+      .flow { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .topbar { padding: 12px 18px; }
+      .topbar small { display: none; }
+      .page { margin-top: 20px; padding: 0 14px; }
+      .hero { border-radius: 17px; }
+      .flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .permission-list { grid-template-columns: 1fr; }
+      .toc ol { columns: 1; }
+    }
+    @media print {
+      :root { --canvas: #fff; }
+      body { background: #fff; font-size: 11pt; }
+      .topbar, .hero-actions, .toc { display: none; }
+      .page { margin: 0; max-width: none; padding: 0; }
+      .hero { background: #e8f6f1; border: 1px solid #9fcfbe; box-shadow: none; color: var(--ink); padding: 22px; }
+      .hero::after { display: none; }
+      .hero p, .eyebrow { color: #31574d; }
+      .layout { display: block; margin-top: 14px; }
+      .card { break-inside: avoid; box-shadow: none; margin-bottom: 10px; padding: 18px; }
+      a { color: inherit; text-decoration: none; }
+      footer { padding-bottom: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">P</span> Panduan POS</div>
+    <small>Panduan operasional · Pembelian &amp; Supplier</small>
+  </div>
+
+  <div class="page">
+    <header class="hero">
+      <div class="eyebrow">Panduan penggunaan fitur</div>
+      <h1>Pembelian &amp; Supplier</h1>
+      <p>Ikuti proses pembelian dari pencatatan supplier sampai pembayaran invoice, dengan status dan stok yang mudah ditelusuri.</p>
+      <div class="hero-actions">
+        <a class="button primary" href="#mulai">Mulai membaca</a>
+        <button class="button" type="button" onclick="window.print()">Cetak / Simpan PDF</button>
+      </div>
+      <div class="flow" aria-label="Alur pembelian">
+        <div class="flow-item"><b>01</b>Supplier &amp; harga</div>
+        <div class="flow-item"><b>02</b>Permintaan</div>
+        <div class="flow-item"><b>03</b>Persetujuan</div>
+        <div class="flow-item"><b>04</b>Purchase Order</div>
+        <div class="flow-item"><b>05</b>Penerimaan</div>
+        <div class="flow-item"><b>06</b>Invoice</div>
+        <div class="flow-item"><b>07</b>Pembayaran</div>
+      </div>
+    </header>
+
+    <div class="layout">
+      <nav class="toc" aria-label="Daftar isi panduan">
+        <h2>Daftar isi</h2>
+        <ol>
+          <li><a href="#mulai">Sebelum memulai</a></li>
+          <li><a href="#supplier">Supplier dan harga</a></li>
+          <li><a href="#permintaan">Permintaan pembelian</a></li>
+          <li><a href="#po">Purchase Order</a></li>
+          <li><a href="#penerimaan">Penerimaan barang</a></li>
+          <li><a href="#invoice">Invoice supplier</a></li>
+          <li><a href="#pembayaran">Pembayaran</a></li>
+          <li><a href="#ringkasan">Ringkasan dan status</a></li>
+          <li><a href="#akses">Hak akses</a></li>
+        </ol>
+      </nav>
+
+      <main>
+        <section class="card" id="mulai">
+          <div class="section-head"><span class="number">01</span><div><h2>Sebelum memulai</h2><p>Siapkan data dasar agar setiap langkah berikutnya bisa diproses.</p></div></div>
+          <ul>
+            <li>Buka menu <strong>Pembelian</strong> di sidebar admin. Halaman fitur tersedia di <code>/admin/purchasing</code>.</li>
+            <li>Pastikan produk dan SKU yang akan dibeli sudah dibuat dan aktif. Pilihan SKU pada formulir hanya menampilkan SKU aktif.</li>
+            <li>Siapkan kode, nama, dan informasi kontak supplier. Harga supplier perlu disimpan untuk setiap SKU yang akan dibuatkan PO.</li>
+          </ul>
+          <div class="note"><strong>Alur singkat:</strong> supplier dan harga → permintaan → persetujuan → PO → penerimaan → invoice → pembayaran.</div>
+        </section>
+
+        <section class="card" id="supplier">
+          <div class="section-head"><span class="number">02</span><div><h2>Tambah supplier dan daftar harga</h2><p>Data supplier menjadi sumber pilihan vendor pada Purchase Order.</p></div></div>
+          <ol class="steps">
+            <li>Buka tab <strong>Supplier</strong>, lalu pilih <strong>+ Supplier Baru</strong>.</li>
+            <li>Isi <strong>Kode supplier</strong> dan <strong>Nama supplier</strong>. Email, telepon, alamat, serta nomor pajak dapat diisi sebagai informasi tambahan.</li>
+            <li>Pastikan status <strong>Aktif</strong> dicentang, lalu simpan.</li>
+            <li>Pada baris supplier, pilih <strong>Daftar harga</strong>. Tambahkan SKU, satuan beli, konversi ke unit stok, harga satuan, dan kode barang supplier bila ada.</li>
+          </ol>
+          <div class="formula"><strong>Contoh konversi:</strong> satu dus berisi 12 pcs. Isi satuan beli <code>dus</code> dan konversi <code>12</code>. Jika harga satu dus Rp120.000, harga tersebut dipakai untuk setiap dus pada PO.</div>
+          <div class="note warning"><strong>Periksa konversi sebelum menyimpan.</strong> Konversi menentukan penambahan stok ketika barang diterima. Harga dan konversi yang sudah masuk ke PO menjadi snapshot untuk pesanan tersebut.</div>
+        </section>
+
+        <section class="card" id="permintaan">
+          <div class="section-head"><span class="number">03</span><div><h2>Buat dan ajukan permintaan pembelian</h2><p>Permintaan mencatat SKU dan kebutuhan stok sebelum pesanan dibuat.</p></div></div>
+          <ol class="steps">
+            <li>Buka tab <strong>Permintaan</strong>, lalu pilih <strong>+ Permintaan Baru</strong>.</li>
+            <li>Pilih supplier bila sudah diketahui. Supplier juga bisa dipilih kemudian saat membuat PO.</li>
+            <li>Pilih SKU, isi jumlah kebutuhan, dan tambahkan catatan bila perlu. Jumlah pada permintaan memakai <strong>unit stok SKU</strong>, bukan satuan beli supplier.</li>
+            <li>Pilih <strong>Simpan draft</strong>. Draft masih dapat diubah. Setelah diperiksa, pilih <strong>Kirim</strong>.</li>
+            <li>Approver memeriksa permintaan berstatus <strong>Diajukan</strong>, lalu memilih <strong>Setujui</strong> atau <strong>Tolak</strong>. Penolakan wajib disertai alasan.</li>
+          </ol>
+          <div class="note"><strong>Contoh pembulatan PO:</strong> kebutuhan 50 pcs dengan konversi 12 pcs per dus akan menjadi 5 dus pada PO (60 pcs kapasitas pesanan). Periksa jumlah akhir dan sesuaikan kebutuhan atau kemasan sebelum mengirim permintaan.</div>
+        </section>
+
+        <section class="card" id="po">
+          <div class="section-head"><span class="number">04</span><div><h2>Buat Purchase Order</h2><p>PO dibuat dari permintaan yang telah disetujui.</p></div></div>
+          <ol class="steps">
+            <li>Pada permintaan berstatus <strong>Disetujui</strong>, pilih <strong>Buat PO</strong>.</li>
+            <li>Pilih supplier aktif dan isi catatan bila diperlukan, lalu buat pesanan.</li>
+            <li>Sistem mengambil harga dan satuan beli dari daftar harga supplier. Pastikan setiap SKU permintaan sudah memiliki harga pada supplier tersebut.</li>
+            <li>Periksa nomor dan status PO pada tab <strong>Purchase Order</strong>. PO berstatus <strong>Dipesan</strong> dapat dibatalkan sebelum penerimaan diposting.</li>
+          </ol>
+          <p class="muted">Jika supplier sudah dipilih pada permintaan, PO harus menggunakan supplier yang sama.</p>
+        </section>
+
+        <section class="card" id="penerimaan">
+          <div class="section-head"><span class="number">05</span><div><h2>Catat penerimaan barang</h2><p>Barang yang diterima baik akan menambah stok setelah penerimaan diposting.</p></div></div>
+          <ol class="steps">
+            <li>Pada tab <strong>Purchase Order</strong>, pilih <strong>Terima</strong> pada PO berstatus Dipesan atau Parsial.</li>
+            <li>Untuk setiap item, isi jumlah <strong>Datang</strong>, <strong>Diterima baik</strong>, dan <strong>Rusak</strong> dalam satuan beli PO. Jumlah diterima baik ditambah rusak tidak boleh melebihi jumlah datang.</li>
+            <li>Isi nomor penerimaan bila diperlukan. Nomor dapat dibuat otomatis. Batch, kedaluwarsa, dan catatan bersifat tambahan.</li>
+            <li>Pilih <strong>Simpan draft</strong> untuk menyimpan pemeriksaan sementara. Buka tab <strong>Penerimaan</strong>, cek kembali datanya, lalu pilih <strong>Posting</strong>.</li>
+          </ol>
+          <div class="note warning"><strong>Posting menambah stok berdasarkan jumlah diterima baik saja.</strong> Draft belum mengubah stok. Pastikan jumlah, batch, dan kedaluwarsa benar sebelum posting. Penerimaan parsial dapat dilanjutkan dengan penerimaan berikutnya selama masih ada sisa PO.</div>
+          <div class="formula"><strong>Contoh:</strong> diterima baik 4 dus × 12 pcs/dus = stok bertambah 48 pcs. Barang rusak tidak menambah stok.</div>
+        </section>
+
+        <section class="card" id="invoice">
+          <div class="section-head"><span class="number">06</span><div><h2>Catat invoice supplier</h2><p>Invoice dibuat dari penerimaan yang sudah diposting.</p></div></div>
+          <ol class="steps">
+            <li>Pada tab <strong>Penerimaan</strong>, pilih <strong>Buat invoice</strong> di penerimaan berstatus Diposting.</li>
+            <li>Isi nomor invoice, tanggal invoice, tanggal jatuh tempo bila ada, dan nilai pajak.</li>
+            <li>Periksa kuantitas dan harga per item. Kuantitas invoice tidak boleh melebihi jumlah diterima baik yang belum pernah ditagihkan.</li>
+            <li>Pilih <strong>Simpan draft</strong>. Periksa draft pada tab <strong>Invoice</strong>, lalu pilih <strong>Posting</strong>.</li>
+          </ol>
+          <p>Nomor invoice sebaiknya sama dengan dokumen resmi dari supplier agar pencarian dan pencocokan pembayaran lebih mudah.</p>
+        </section>
+
+        <section class="card" id="pembayaran">
+          <div class="section-head"><span class="number">07</span><div><h2>Catat dan alokasikan pembayaran</h2><p>Pembayaran dicatat dahulu, kemudian dapat dipasangkan ke satu atau beberapa invoice.</p></div></div>
+          <ol class="steps">
+            <li>Buka tab <strong>Pembayaran</strong>, lalu pilih <strong>+ Pembayaran Baru</strong>.</li>
+            <li>Pilih supplier, metode pembayaran, jumlah, tanggal bayar, dan isi referensi atau catatan bila diperlukan. Metode yang tersedia: tunai, transfer bank, kartu, e-wallet, dan lainnya.</li>
+            <li>Simpan pembayaran. Jika masih ada jumlah yang belum dialokasikan, formulir alokasi akan terbuka.</li>
+            <li>Isi jumlah alokasi pada invoice terbuka. Total alokasi harus tidak melebihi jumlah pembayaran yang belum dialokasikan maupun sisa invoice. Lalu pilih <strong>Simpan alokasi</strong>.</li>
+            <li>Pembayaran yang belum dialokasikan tetap tercatat dan dapat dialokasikan kemudian melalui tombol <strong>Alokasikan</strong> di daftar pembayaran.</li>
+          </ol>
+          <div class="note">Pembayaran parsial diperbolehkan. Status invoice akan mengikuti jumlah yang sudah dibayar dan sisa tagihannya.</div>
+        </section>
+
+        <section class="card" id="ringkasan">
+          <div class="section-head"><span class="number">08</span><div><h2>Pantau ringkasan dan status</h2><p>Tab Ringkasan membantu melihat posisi pembelian dan hutang supplier.</p></div></div>
+          <ul>
+            <li>Atur tanggal awal dan akhir, lalu pilih <strong>Terapkan tanggal</strong> untuk memperbarui laporan periode.</li>
+            <li>Kartu ringkasan menunjukkan nilai pesanan, jumlah dipesan, diterima, rusak, belum diterima, nilai invoice, dan jumlah dibayar.</li>
+            <li>Gunakan bagian invoice supplier terbuka, saldo supplier, rekonsiliasi, dan pembelian per supplier untuk meninjau kewajiban serta progres pembelian.</li>
+          </ul>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Dokumen</th><th>Status yang umum</th><th>Makna</th></tr></thead>
+              <tbody>
+                <tr><td>Permintaan</td><td><span class="pill">Draft</span><span class="pill blue">Diajukan</span><span class="pill green">Disetujui</span><span class="pill red">Ditolak</span></td><td>Draft dapat diubah. Permintaan yang disetujui dapat dibuatkan PO.</td></tr>
+                <tr><td>Purchase Order</td><td><span class="pill blue">Dipesan</span><span class="pill blue">Parsial</span><span class="pill green">Diterima</span><span class="pill red">Dibatalkan</span></td><td>Parsial berarti masih ada barang yang belum diterima.</td></tr>
+                <tr><td>Penerimaan</td><td><span class="pill">Draft</span><span class="pill green">Diposting</span></td><td>Stok bertambah ketika penerimaan diposting.</td></tr>
+                <tr><td>Invoice</td><td><span class="pill">Draft</span><span class="pill blue">Belum dibayar</span><span class="pill blue">Parsial</span><span class="pill green">Lunas</span><span class="pill red">Jatuh tempo</span></td><td>Status pembayaran menunjukkan kondisi saldo invoice.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card" id="akses">
+          <div class="section-head"><span class="number">09</span><div><h2>Hak akses</h2><p>Tombol dan tindakan yang terlihat mengikuti permission akun.</p></div></div>
+          <div class="permission-list">
+            <div><code>purchasing.read</code><br><span class="muted">Membuka halaman Pembelian.</span></div>
+            <div><code>suppliers.create</code> / <code>suppliers.update</code><br><span class="muted">Membuat dan mengubah supplier.</span></div>
+            <div><code>purchasing.request</code><br><span class="muted">Membuat, mengubah, dan mengirim permintaan.</span></div>
+            <div><code>purchasing.approve</code><br><span class="muted">Menyetujui atau menolak permintaan.</span></div>
+            <div><code>purchasing.order</code><br><span class="muted">Membuat dan membatalkan PO.</span></div>
+            <div><code>purchasing.receive</code><br><span class="muted">Mencatat dan memposting penerimaan.</span></div>
+            <div><code>purchasing.invoice</code><br><span class="muted">Membuat dan memposting invoice.</span></div>
+            <div><code>purchasing.pay</code><br><span class="muted">Mencatat pembayaran dan alokasi.</span></div>
+          </div>
+          <div class="note">Jika tombol tindakan tidak muncul, minta admin memeriksa permission akun Anda.</div>
+        </section>
+      </main>
+    </div>
+    <footer>Panduan Pembelian &amp; Supplier · POS</footer>
+  </div>
+</body>
+</html>

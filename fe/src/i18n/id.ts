@@ -665,6 +665,7 @@ export default {
     purchasing: {
       title: 'Pembelian & Supplier',
       description: 'Kelola supplier, permintaan pembelian, penerimaan barang, invoice, dan pembayaran.',
+      tutorial: 'Tutorial',
       overview: 'Ringkasan', suppliers: 'Supplier', requests: 'Permintaan', orders: 'Purchase order',
       receipts: 'Penerimaan', invoices: 'Invoice', payments: 'Pembayaran', sections: 'Bagian purchasing',
       startDate: 'Tanggal awal', endDate: 'Tanggal akhir', applyRange: 'Terapkan tanggal',

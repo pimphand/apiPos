@@ -622,9 +622,12 @@ async function saveAllocation() {
           <h1 class="text-2xl font-bold tracking-tight">{{ t('admin.purchasing.title') }}</h1>
           <p class="mt-1 text-muted-foreground">{{ t('admin.purchasing.description') }}</p>
         </div>
-        <Button v-if="activeTab === 'suppliers' && canSupplierWrite && hasPermission('suppliers.create')" @click="openSupplier()">{{ t('admin.purchasing.newSupplier') }}</Button>
-        <Button v-else-if="activeTab === 'requests' && canRequest" @click="openRequest()">{{ t('admin.purchasing.newRequest') }}</Button>
-        <Button v-else-if="activeTab === 'payments' && canPay" @click="openPayment()">{{ t('admin.purchasing.newPayment') }}</Button>
+        <div class="flex flex-wrap items-center gap-2">
+          <Button as="a" href="/panduan-pembelian-supplier/" target="_blank" rel="noopener noreferrer" variant="outline">{{ t('admin.purchasing.tutorial') }}</Button>
+          <Button v-if="activeTab === 'suppliers' && canSupplierWrite && hasPermission('suppliers.create')" @click="openSupplier()">{{ t('admin.purchasing.newSupplier') }}</Button>
+          <Button v-else-if="activeTab === 'requests' && canRequest" @click="openRequest()">{{ t('admin.purchasing.newRequest') }}</Button>
+          <Button v-else-if="activeTab === 'payments' && canPay" @click="openPayment()">{{ t('admin.purchasing.newPayment') }}</Button>
+        </div>
       </header>
 
       <nav class="flex gap-2 overflow-x-auto border-b pb-2" role="group" :aria-label="t('admin.purchasing.sections')">

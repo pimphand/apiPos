@@ -656,6 +656,7 @@ export default {
     purchasing: {
       title: 'Purchasing & Suppliers',
       description: 'Manage suppliers, purchasing requests, receipts, supplier invoices, and payments.',
+      tutorial: 'Tutorial',
       overview: 'Overview', suppliers: 'Suppliers', requests: 'Requests', orders: 'Purchase orders',
       receipts: 'Receipts', invoices: 'Invoices', payments: 'Payments', sections: 'Purchasing sections',
       startDate: 'Start date', endDate: 'End date', applyRange: 'Apply dates',
