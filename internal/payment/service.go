@@ -27,6 +27,7 @@ const (
 	PaymentMethodCash         = "CASH"
 	PaymentMethodCard         = "CARD"
 	PaymentMethodBankTransfer = "BANK_TRANSFER"
+	PaymentMethodQRIS         = "QRIS"
 	PaymentMethodEWallet      = "EWALLET"
 	PaymentMethodOther        = "OTHER"
 )
@@ -89,6 +90,7 @@ func (s *Service) CreatePayment(ctx context.Context, req CreatePaymentRequest) (
 		PaymentMethodCash:         true,
 		PaymentMethodCard:         true,
 		PaymentMethodBankTransfer: true,
+		PaymentMethodQRIS:         true,
 		PaymentMethodEWallet:      true,
 		PaymentMethodOther:        true,
 	}
@@ -103,6 +105,16 @@ func (s *Service) CreatePayment(ctx context.Context, req CreatePaymentRequest) (
 	storeID, err := uuid.Parse(claims.StoreID)
 	if err != nil || storeID == uuid.Nil {
 		return nil, apperror.ErrForbidden
+	}
+	if req.PaymentMethod == PaymentMethodQRIS {
+		return nil, apperror.Wrap(apperror.ErrFailedPrecondition, "QRIS payments must use the configured payment gateway", nil)
+	}
+	enabled, err := s.repos.PaymentMethod.IsEnabled(ctx, storeID.String(), req.PaymentMethod)
+	if err != nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to check payment method settings", err)
+	}
+	if !enabled {
+		return nil, apperror.Wrap(apperror.ErrFailedPrecondition, "Payment method is disabled for this store", nil)
 	}
 
 	var sale gormdb.Sale

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { saleService } from '@/services/sale';
 import { paymentService } from '@/services/payment';
+import { settingsService } from '@/services/settings';
 import { useUiStore } from '@/stores/ui';
 import { useLocaleStore } from '@/stores/locale';
 import { usePageGuard } from '@/composables/usePageGuard';
@@ -52,7 +53,7 @@ const canConfirm = computed(() =>
 const amountDue = computed(() => detail.value
   ? Math.max(0, Math.round((detail.value.sale.grand_total - detail.value.amount_paid) * 100) / 100)
   : 0);
-const paymentMethods = ['CASH', 'CARD', 'BANK_TRANSFER', 'EWALLET', 'OTHER'];
+const paymentMethods = ref<string[]>([]);
 
 const saleStatusKey = (s: string) =>
   `admin.sales.status${s.charAt(0)}${s.slice(1).toLowerCase()}` as const;
@@ -80,6 +81,17 @@ async function load() {
     ui.addToast('error', apiMessage(err));
   } finally {
     loading.value = false;
+  }
+}
+
+async function loadPaymentMethods() {
+  try {
+    const { settings } = await settingsService.get();
+    paymentMethods.value = settings.payment_methods
+      .filter((method) => method.enabled && method.available && method.code !== 'QRIS')
+      .map((method) => method.code);
+  } catch {
+    paymentMethods.value = [];
   }
 }
 
@@ -163,6 +175,7 @@ watch(isReady, (r) => {
     canCancel.value = can(authStore.currentUser, 'sales.cancel');
     canRefund.value = can(authStore.currentUser, 'sales.refund');
     load();
+    loadPaymentMethods();
   }
 }, { immediate: true });
 </script>

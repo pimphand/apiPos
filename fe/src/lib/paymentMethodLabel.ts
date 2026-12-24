@@ -2,6 +2,7 @@ const labels: Record<string, string> = {
   CASH: 'cash',
   CARD: 'card',
   BANK_TRANSFER: 'bankTransfer',
+  QRIS: 'qris',
   EWALLET: 'ewallet',
   OTHER: 'other',
   MIDTRANS: 'midtrans',

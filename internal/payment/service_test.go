@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
+	"apiPos/internal/auth"
 	gormdb "apiPos/internal/database/gorm"
 	"apiPos/internal/repository"
 )
@@ -78,6 +79,16 @@ func TestPaymentService_CreatePayment(t *testing.T) {
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "Invalid payment method")
 	})
+}
+
+func TestPaymentService_RequiresGatewayForQRIS(t *testing.T) {
+	ctx := auth.ContextWithClaims(context.Background(), &auth.Claims{StoreID: "550e8400-e29b-41d4-a716-446655440000"})
+	svc := NewService(&repository.Repositories{})
+	_, err := svc.CreatePayment(ctx, CreatePaymentRequest{
+		SaleID: "650e8400-e29b-41d4-a716-446655440001", PaymentMethod: PaymentMethodQRIS, Amount: 100,
+	})
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "QRIS payments must use the configured payment gateway")
 }
 
 func TestPaymentService_GetPayment(t *testing.T) {

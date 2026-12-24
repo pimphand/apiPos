@@ -97,7 +97,27 @@ CREATE TABLE store_settings (
   eksplisit dari claims di repository/service.
 - Rollback (`down`): `DROP TABLE store_settings;`
 
-### 3.2 Tipe TypeScript (tambah di `fe/src/types/index.ts`)
+### 3.2 Tabel metode pembayaran toko (`store_payment_methods`, migrasi `000029`)
+
+```sql
+CREATE TABLE store_payment_methods (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    store_id UUID NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+    code VARCHAR(30) NOT NULL CHECK (code IN ('CASH', 'CARD', 'BANK_TRANSFER', 'QRIS', 'OTHER')),
+    enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (store_id, code)
+);
+```
+
+- `/api/v1/settings` mengembalikan dan menyimpan daftar metode pembayaran untuk store aktif.
+- `QRIS` bisa dipakai hanya saat diaktifkan dan akun PaymentGateway aktif telah lolos pemeriksaan koneksi saat aktivasi.
+- Migrasi `000030` meminta gateway yang sudah tersimpan untuk diaktivasi ulang agar kredensial lama ikut diverifikasi.
+- Checkout QRIS POS dan self-order dikirim ke gateway Midtrans dengan kanal `other_qris`; dompet digital tidak ditampilkan sebagai metode POS terpisah.
+- Rollback (`down`): `DROP TABLE store_payment_methods;`
+
+### 3.3 Tipe TypeScript (tambah di `fe/src/types/index.ts`)
 
 ```ts
 export interface StoreSettings {

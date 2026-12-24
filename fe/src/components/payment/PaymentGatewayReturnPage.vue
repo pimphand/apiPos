@@ -34,6 +34,7 @@ function paymentMethodLabel(method: string): string {
     CASH: 'admin.payments.cash',
     CARD: 'admin.payments.card',
     BANK_TRANSFER: 'admin.payments.bankTransfer',
+    QRIS: 'admin.payments.qris',
     EWALLET: 'admin.payments.ewallet',
     OTHER: 'admin.payments.other',
   };
@@ -53,7 +54,7 @@ async function loadPOSReceipt(result: GatewayCheckout) {
     cashier_name: detail.sale.cashier_name,
     customer_name: detail.sale.customer_name,
     tax_rate: storeSettings.settings.tax_rate,
-    payment_method_label: t('admin.payments.midtrans'),
+    payment_method_label: t('admin.payments.qris'),
     items: detail.items.map((item) => ({
       name: item.product_name || t('posReceipt.item'),
       sku_code: item.sku_code,

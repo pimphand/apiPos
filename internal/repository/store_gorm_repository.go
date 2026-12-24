@@ -37,7 +37,19 @@ func NewStoreRepository(db *gorm.DB) StoreRepository {
 
 // Create creates a new store
 func (r *StoreRepo) Create(ctx context.Context, store *gormdb.Store) error {
-	return r.WithContext(ctx).Create(store).Error
+	return r.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(store).Error; err != nil {
+			return err
+		}
+		methods := []gormdb.StorePaymentMethod{
+			{StoreID: store.ID, Code: "CASH", Enabled: true},
+			{StoreID: store.ID, Code: "CARD", Enabled: true},
+			{StoreID: store.ID, Code: "BANK_TRANSFER", Enabled: true},
+			{StoreID: store.ID, Code: "QRIS", Enabled: false},
+			{StoreID: store.ID, Code: "OTHER", Enabled: true},
+		}
+		return tx.Create(&methods).Error
+	})
 }
 
 // GetByID gets a store by ID

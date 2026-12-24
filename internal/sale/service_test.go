@@ -108,6 +108,18 @@ func TestSaleService_CreateSale(t *testing.T) {
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "at least one item")
 	})
+
+	t.Run("QRIS requires gateway checkout", func(t *testing.T) {
+		svc := NewService(&repository.Repositories{})
+		_, err := svc.CreateSale(ctx, CreateSaleRequest{
+			StoreID:       "550e8400-e29b-41d4-a716-446655440000",
+			CreatedBy:     "650e8400-e29b-41d4-a716-446655440001",
+			PaymentMethod: "QRIS", AmountPaid: 100,
+			Items: []SaleItemInput{{ProductID: "750e8400-e29b-41d4-a716-446655440002", Quantity: 1, UnitPrice: 100}},
+		})
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "QRIS payments must use the configured payment gateway")
+	})
 }
 
 func TestSaleService_GetSale(t *testing.T) {

@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/select';
 import { useLocaleStore } from '@/stores/locale';
 import { formatCurrency } from '@/lib/utils';
+import { paymentMethodLabelKey } from '@/lib/paymentMethodLabel';
 import { Textarea } from '@/components/ui/textarea';
 import type { Customer } from '@/types';
 
@@ -35,6 +36,7 @@ const props = defineProps<{
   customers: Customer[];
   grandTotal: number;
   description?: string;
+  enabledMethods: string[];
   processing?: boolean;
   gatewayAvailable?: boolean;
   readOnlySale?: boolean;
@@ -51,6 +53,7 @@ const emit = defineEmits<{
 }>();
 
 const t = useLocaleStore().t;
+const manualMethods = computed(() => props.enabledMethods.filter((method) => ['CASH', 'CARD', 'BANK_TRANSFER', 'OTHER'].includes(method)));
 
 const paymentMethod = ref('CASH');
 const amountPaid = ref(0);
@@ -74,7 +77,10 @@ watch(
   () => props.open,
   (open) => {
     if (open) {
-      paymentMethod.value = 'CASH';
+      const firstMethod = props.enabledMethods.includes('CASH')
+        ? 'CASH'
+        : props.enabledMethods.find((method) => method !== 'QRIS') || (props.enabledMethods.includes('QRIS') ? 'MIDTRANS' : 'CASH');
+      paymentMethod.value = firstMethod;
       amountPaid.value = 0;
       orderNotes.value = '';
     }
@@ -137,11 +143,16 @@ function submit() {
           <Select v-model="paymentMethod">
             <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="CASH">Cash</SelectItem>
-              <SelectItem value="CARD">Card</SelectItem>
-              <SelectItem value="BANK_TRANSFER">Bank Transfer</SelectItem>
-              <SelectItem value="EWALLET">{{ t(readOnlySale ? 'admin.payments.midtrans' : 'admin.payments.ewallet') }}</SelectItem>
-              <SelectItem v-if="!readOnlySale" value="MIDTRANS" :disabled="!gatewayAvailable">QRIS</SelectItem>
+              <SelectItem
+                v-for="method in manualMethods"
+                :key="method"
+                :value="method"
+              >
+                {{ t(`admin.payments.${paymentMethodLabelKey(method)}`) }}
+              </SelectItem>
+              <SelectItem v-if="enabledMethods.includes('QRIS') && gatewayAvailable" value="MIDTRANS">
+                {{ t('admin.payments.qris') }}
+              </SelectItem>
             </SelectContent>
           </Select>
         </div>

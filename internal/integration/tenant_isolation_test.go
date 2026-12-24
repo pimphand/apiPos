@@ -154,6 +154,18 @@ func TestTenantIsolation(t *testing.T) {
 		assert.ErrorIs(t, err, gorm.ErrRecordNotFound, "a tenant must not view another store's payment attempt")
 	})
 
+	t.Run("payment methods", func(t *testing.T) {
+		ctxA := auth.ContextWithClaims(ctx, &auth.Claims{StoreID: tenantA.store.ID.String(), RoleName: "admin"})
+		methods, err := repos.PaymentMethod.ListByStoreID(ctxA, tenantA.store.ID.String())
+		require.NoError(t, err)
+		require.Len(t, methods, 5)
+		assert.Equal(t, tenantA.store.ID, methods[0].StoreID)
+
+		methods, err = repos.PaymentMethod.ListByStoreID(ctxA, tenantB.store.ID.String())
+		require.NoError(t, err)
+		assert.Empty(t, methods, "tenant scope must hide another store's payment methods")
+	})
+
 	t.Run("report", func(t *testing.T) {
 		svc := report.NewService(repos)
 		start := time.Now().Add(-time.Hour).Format(time.RFC3339)
@@ -327,10 +339,27 @@ func newTestDB(t *testing.T, dsn string) *gorm.DB {
 		&gormdb.KDSTicket{},
 		&gormdb.Payment{},
 		&gormdb.PaymentGatewayAccount{},
+		&gormdb.StorePaymentMethod{},
 		&gormdb.PaymentAttempt{},
 		&gormdb.InventoryTransaction{},
 		&gormdb.CashierShift{},
 		&gormdb.ShiftItem{},
+		&gormdb.Supplier{},
+		&gormdb.SupplierPrice{},
+		&gormdb.PurchaseRequest{},
+		&gormdb.PurchaseRequestItem{},
+		&gormdb.PurchaseOrder{},
+		&gormdb.PurchaseOrderItem{},
+		&gormdb.GoodsReceipt{},
+		&gormdb.GoodsReceiptItem{},
+		&gormdb.SupplierInvoice{},
+		&gormdb.SupplierInvoiceItem{},
+		&gormdb.SupplierPayment{},
+		&gormdb.SupplierPaymentAllocation{},
+		&gormdb.AccountingPeriod{},
+		&gormdb.ChartOfAccount{},
+		&gormdb.JournalEntry{},
+		&gormdb.JournalLine{},
 	))
 
 	t.Cleanup(func() {
@@ -456,6 +485,14 @@ func seedTenant(t *testing.T, db *gorm.DB, role gormdb.Role, suffix string, amou
 	}
 
 	require.NoError(t, db.Create(&tenant.store).Error)
+	methods := []gormdb.StorePaymentMethod{
+		{ID: uuid.New(), StoreID: tenant.store.ID, Code: "CASH", Enabled: true},
+		{ID: uuid.New(), StoreID: tenant.store.ID, Code: "CARD", Enabled: true},
+		{ID: uuid.New(), StoreID: tenant.store.ID, Code: "BANK_TRANSFER", Enabled: true},
+		{ID: uuid.New(), StoreID: tenant.store.ID, Code: "QRIS", Enabled: false},
+		{ID: uuid.New(), StoreID: tenant.store.ID, Code: "OTHER", Enabled: true},
+	}
+	require.NoError(t, db.Create(&methods).Error)
 	require.NoError(t, db.Create(&tenant.user).Error)
 	require.NoError(t, db.Create(&tenant.category).Error)
 	require.NoError(t, db.Create(&tenant.product).Error)

@@ -344,7 +344,7 @@ func (p *PostingService) PostReversal(ctx context.Context, tx *gorm.DB, orig *go
 	origID := orig.ID
 	if err := tx.WithContext(ctx).Model(&gormdb.JournalEntry{}).
 		Where("id = ?", origID).Updates(map[string]interface{}{
-		"status":        JournalStatusReversed,
+		"status":         JournalStatusReversed,
 		"reversed_by_id": reversal.ID,
 	}).Error; err != nil {
 		return nil, apperror.Wrap(apperror.ErrInternal, "failed to mark journal reversed", err)
@@ -352,7 +352,8 @@ func (p *PostingService) PostReversal(ctx context.Context, tx *gorm.DB, orig *go
 	return reversal, nil
 }
 
-// PostPurchase posts inventory PURCHASE (stock-in). Amount = qty * product cost_price.
+// PostPurchase posts stock received into inventory against GRNI. Supplier
+// invoices and payments clear GRNI and Accounts Payable separately.
 func (p *PostingService) PostPurchase(ctx context.Context, tx *gorm.DB, invTx *gormdb.InventoryTransaction) (*gormdb.JournalEntry, error) {
 	var product gormdb.Product
 	if err := tx.WithContext(ctx).Where("id = ?", invTx.ProductID).First(&product).Error; err != nil {
@@ -370,7 +371,7 @@ func (p *PostingService) PostPurchase(ctx context.Context, tx *gorm.DB, invTx *g
 		Description:    "Inventory purchase",
 		Lines: []LineInput{
 			{AccountCode: CodeInventory, Debit: amount, Memo: "stock in"},
-			{AccountCode: CodePayables, Credit: amount, Memo: "payable"},
+			{AccountCode: CodeGRNI, Credit: amount, Memo: "goods received not invoiced"},
 		},
 	})
 }

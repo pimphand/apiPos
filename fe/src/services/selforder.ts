@@ -40,6 +40,7 @@ function normalizeTable(raw: Record<string, unknown>): PublicTableInfo {
     code: str(raw.code),
     name: str(raw.name),
     self_order_enabled: bool(raw.self_order_enabled ?? raw.selfOrderEnabled),
+    qris_available: bool(raw.qris_available ?? raw.qrisAvailable),
   };
 }
 

@@ -92,6 +92,7 @@ const menuGroups = computed(() => {
       items: [
         { label: t('sidebar.products'), icon: Package, href: '/admin/products', permission: 'products.read' },
         { label: t('sidebar.inventory'), icon: ClipboardList, href: '/admin/inventory', permission: 'inventory.read' },
+        { label: t('sidebar.purchasing'), icon: Package, href: '/admin/purchasing', permission: 'purchasing.read' },
       ],
     },
     {

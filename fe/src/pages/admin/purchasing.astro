@@ -1,0 +1,8 @@
+---
+import DashboardLayout from '@/layouts/DashboardLayout.astro';
+import PurchasingPage from '@/components/admin/PurchasingPage.vue';
+---
+
+<DashboardLayout title="Purchasing - POS Application">
+  <PurchasingPage client:only="vue" />
+</DashboardLayout>

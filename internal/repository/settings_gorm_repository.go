@@ -16,6 +16,7 @@ type SettingsRepository interface {
 	// Upsert inserts the settings row or updates it when a row for the same
 	// store already exists (store_id is the primary key).
 	Upsert(ctx context.Context, setting *gormdb.StoreSetting) error
+	UpsertWithPaymentMethods(ctx context.Context, setting *gormdb.StoreSetting, methods []gormdb.StorePaymentMethod) error
 }
 
 // SettingsRepo implements SettingsRepository using GORM
@@ -43,6 +44,14 @@ func (r *SettingsRepo) GetByStoreID(ctx context.Context, storeID string) (*gormd
 
 // Upsert inserts or updates the settings row for the store
 func (r *SettingsRepo) Upsert(ctx context.Context, setting *gormdb.StoreSetting) error {
+	return r.upsert(ctx, setting, nil)
+}
+
+func (r *SettingsRepo) UpsertWithPaymentMethods(ctx context.Context, setting *gormdb.StoreSetting, methods []gormdb.StorePaymentMethod) error {
+	return r.upsert(ctx, setting, methods)
+}
+
+func (r *SettingsRepo) upsert(ctx context.Context, setting *gormdb.StoreSetting, methods []gormdb.StorePaymentMethod) error {
 	cols := []string{
 		"tax_rate",
 		"receipt_header",
@@ -63,8 +72,22 @@ func (r *SettingsRepo) Upsert(ctx context.Context, setting *gormdb.StoreSetting)
 		"updated_by",
 		"updated_at",
 	}
-	return r.WithContext(ctx).Clauses(clause.OnConflict{
-		Columns:   []clause.Column{{Name: "store_id"}},
-		DoUpdates: clause.AssignmentColumns(cols),
-	}).Create(setting).Error
+	return r.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "store_id"}},
+			DoUpdates: clause.AssignmentColumns(cols),
+		}).Create(setting).Error; err != nil {
+			return err
+		}
+		if methods == nil {
+			return nil
+		}
+		if err := tx.Where("store_id = ?", setting.StoreID).Delete(&gormdb.StorePaymentMethod{}).Error; err != nil {
+			return err
+		}
+		if len(methods) == 0 {
+			return nil
+		}
+		return tx.Create(&methods).Error
+	})
 }

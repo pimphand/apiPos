@@ -18,6 +18,20 @@ import (
 // It matches the historical POS default so existing behaviour is unchanged.
 const DefaultTaxRate = 11.00
 
+var paymentMethodCodes = []string{"CASH", "CARD", "BANK_TRANSFER", "QRIS", "OTHER"}
+
+type PaymentMethodUpdate struct {
+	Code    string
+	Enabled bool
+}
+
+type PaymentMethodStatus struct {
+	Code            string
+	Enabled         bool
+	Available       bool
+	RequiresGateway bool
+}
+
 // UpdateParams carries the full desired settings state (upsert semantics).
 type UpdateParams struct {
 	TaxRate       float64
@@ -39,6 +53,7 @@ type UpdateParams struct {
 	// SelfOrderEnabled toggles self ordering (dine-in via QR table) for the
 	// store. When false, table QR codes resolve to FAILED_PRECONDITION.
 	SelfOrderEnabled bool
+	PaymentMethods   []PaymentMethodUpdate
 }
 
 // validFooterAligns lists the allowed receipt footer alignments.
@@ -117,6 +132,29 @@ func (s *Service) UpdateSettings(ctx context.Context, params UpdateParams) (*Sav
 	if err != nil {
 		return nil, err
 	}
+	var methodRows []gormdb.StorePaymentMethod
+	if params.PaymentMethods != nil {
+		if s.repos.PaymentMethod == nil {
+			return nil, apperror.Wrap(apperror.ErrInternal, "Payment method repository is unavailable", nil)
+		}
+		if err := validatePaymentMethodUpdates(params.PaymentMethods); err != nil {
+			return nil, err
+		}
+		for _, method := range params.PaymentMethods {
+			if method.Code == "QRIS" && method.Enabled {
+				ready, err := s.repos.PaymentMethod.HasActiveGateway(ctx, storeID)
+				if err != nil {
+					return nil, apperror.Wrap(apperror.ErrInternal, "Failed to check payment gateway", err)
+				}
+				if !ready {
+					return nil, apperror.Wrap(apperror.ErrFailedPrecondition, "Configure and activate a payment gateway before enabling QRIS", nil)
+				}
+			}
+			methodRows = append(methodRows, gormdb.StorePaymentMethod{
+				StoreID: uuid.MustParse(storeID), Code: method.Code, Enabled: method.Enabled,
+			})
+		}
+	}
 
 	now := gormdb.StoreSetting{
 		StoreID:            uuid.MustParse(storeID),
@@ -141,8 +179,14 @@ func (s *Service) UpdateSettings(ctx context.Context, params UpdateParams) (*Sav
 		now.UpdatedBy = &uid
 	}
 
-	if err := s.repos.Settings.Upsert(ctx, &now); err != nil {
-		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to save store settings", err)
+	var saveErr error
+	if params.PaymentMethods == nil {
+		saveErr = s.repos.Settings.Upsert(ctx, &now)
+	} else {
+		saveErr = s.repos.Settings.UpsertWithPaymentMethods(ctx, &now, methodRows)
+	}
+	if saveErr != nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to save store settings", saveErr)
 	}
 
 	saved, err := s.repos.Settings.GetByStoreID(ctx, claims.StoreID)
@@ -156,7 +200,14 @@ func (s *Service) UpdateSettings(ctx context.Context, params UpdateParams) (*Sav
 	if infoErr != nil {
 		info = nil
 	}
-	return &SaveResult{Settings: saved, StoreInfo: info}, nil
+	var methods []PaymentMethodStatus
+	if s.repos.PaymentMethod != nil {
+		methods, err = s.ListPaymentMethods(ctx)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return &SaveResult{Settings: saved, StoreInfo: info, PaymentMethods: methods}, nil
 }
 
 // StoreInfo returns the authenticated user's store identity block (name,
@@ -174,6 +225,62 @@ func (s *Service) StoreInfo(ctx context.Context) (*gormdb.Store, error) {
 		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to get store info", err)
 	}
 	return store, nil
+}
+
+// ListPaymentMethods returns the current store's payment methods and whether
+// each is usable now. QRIS requires an active gateway account.
+func (s *Service) ListPaymentMethods(ctx context.Context) ([]PaymentMethodStatus, error) {
+	if s.repos.PaymentMethod == nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "Payment method repository is unavailable", nil)
+	}
+	storeID, err := s.SettingsStoreID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.repos.PaymentMethod.ListByStoreID(ctx, storeID)
+	if err != nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to list payment methods", err)
+	}
+	gatewayReady, err := s.repos.PaymentMethod.HasActiveGateway(ctx, storeID)
+	if err != nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to check payment gateway", err)
+	}
+	enabled := make(map[string]bool, len(rows))
+	for _, row := range rows {
+		enabled[row.Code] = row.Enabled
+	}
+	result := make([]PaymentMethodStatus, 0, len(paymentMethodCodes))
+	for _, code := range paymentMethodCodes {
+		requiresGateway := code == "QRIS"
+		available := !requiresGateway || gatewayReady
+		result = append(result, PaymentMethodStatus{
+			Code: code, Enabled: enabled[code], Available: available, RequiresGateway: requiresGateway,
+		})
+	}
+	return result, nil
+}
+
+func validatePaymentMethodUpdates(updates []PaymentMethodUpdate) error {
+	if len(updates) != len(paymentMethodCodes) {
+		return apperror.Wrap(apperror.ErrInvalidRequest, "Submit all supported payment methods", nil)
+	}
+	known := make(map[string]bool, len(paymentMethodCodes))
+	for _, code := range paymentMethodCodes {
+		known[code] = true
+	}
+	seen := make(map[string]bool, len(updates))
+	anyEnabled := false
+	for _, update := range updates {
+		if !known[update.Code] || seen[update.Code] {
+			return apperror.Wrap(apperror.ErrInvalidRequest, "Payment method is invalid or duplicated", nil)
+		}
+		seen[update.Code] = true
+		anyEnabled = anyEnabled || update.Enabled
+	}
+	if !anyEnabled {
+		return apperror.Wrap(apperror.ErrInvalidRequest, "At least one payment method must be enabled", nil)
+	}
+	return nil
 }
 
 // UpdateStoreInfo saves the store's own address & phone. The store name is
@@ -211,8 +318,9 @@ func (s *Service) UpdateStoreInfo(ctx context.Context, address, phone string) (*
 
 // SaveResult bundles settings and store info so callers get both in one trip.
 type SaveResult struct {
-	Settings  *gormdb.StoreSetting
-	StoreInfo *gormdb.Store
+	Settings       *gormdb.StoreSetting
+	StoreInfo      *gormdb.Store
+	PaymentMethods []PaymentMethodStatus
 }
 
 // defaultSetting returns a settings row carrying the documented defaults.

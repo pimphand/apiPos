@@ -51,7 +51,7 @@ func TestTerminalPaymentAttemptsDoNotAcceptDelayedProviderUpdates(t *testing.T) 
 }
 
 func TestGatewayPaymentMethodGroupsQRISWithEWallet(t *testing.T) {
-	require.Equal(t, "EWALLET", paymentMethod("qris"))
+	require.Equal(t, "QRIS", paymentMethod("qris"))
 	require.Equal(t, "EWALLET", paymentMethod("gopay"))
 }
 

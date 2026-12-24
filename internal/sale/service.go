@@ -139,6 +139,18 @@ func (s *Service) CreateSale(ctx context.Context, req CreateSaleRequest) (*SaleD
 	if err := validatePayment(req.PaymentMethod, req.AmountPaid, grandTotal); err != nil {
 		return nil, err
 	}
+	if req.PaymentMethod != "" {
+		if req.PaymentMethod == "QRIS" {
+			return nil, apperror.Wrap(apperror.ErrFailedPrecondition, "QRIS payments must use the configured payment gateway", nil)
+		}
+		enabled, err := s.repos.PaymentMethod.IsEnabled(ctx, storeID.String(), req.PaymentMethod)
+		if err != nil {
+			return nil, apperror.Wrap(apperror.ErrInternal, "Failed to check payment method settings", err)
+		}
+		if !enabled {
+			return nil, apperror.Wrap(apperror.ErrFailedPrecondition, "Payment method is disabled for this store", nil)
+		}
+	}
 
 	// Generate invoice number
 	invoiceNumber := generateInvoiceNumber()

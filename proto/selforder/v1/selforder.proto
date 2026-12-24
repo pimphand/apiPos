@@ -94,6 +94,8 @@ message TableInfo {
   string name = 5;
   // Whether self ordering is enabled for this store.
   bool self_order_enabled = 6;
+  // Whether QRIS is enabled and backed by an active payment gateway.
+  bool qris_available = 7;
 }
 
 message TableInfoResponse {

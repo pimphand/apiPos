@@ -81,12 +81,16 @@ func (h *SettingsHandler) GetSettings(ctx context.Context, _ *settingsv1.GetSett
 	if err != nil {
 		return nil, apperror.MapError(err).GRPCStatus().Err()
 	}
+	methods, err := h.service.ListPaymentMethods(ctx)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
 
 	// Store info (name/address/phone) is auxiliary for the page and receipt;
 	// include it best-effort so the store name shows up on first load without
 	// requiring a save first.
 	info, infoErr := h.service.StoreInfo(ctx)
-	resp := &settingsv1.SettingsResponse{Settings: toProtoStoreSettings(s)}
+	resp := &settingsv1.SettingsResponse{Settings: toProtoStoreSettings(s, methods)}
 	if infoErr == nil && info != nil {
 		resp.StoreInfo = toProtoStoreInfo(info)
 	}
@@ -95,6 +99,15 @@ func (h *SettingsHandler) GetSettings(ctx context.Context, _ *settingsv1.GetSett
 
 // UpdateSettings saves the current store's settings
 func (h *SettingsHandler) UpdateSettings(ctx context.Context, req *settingsv1.UpdateSettingsRequest) (*settingsv1.SettingsResponse, error) {
+	var paymentMethods []settings.PaymentMethodUpdate
+	if len(req.PaymentMethods) > 0 {
+		paymentMethods = make([]settings.PaymentMethodUpdate, 0, len(req.PaymentMethods))
+		for _, method := range req.PaymentMethods {
+			if method != nil {
+				paymentMethods = append(paymentMethods, settings.PaymentMethodUpdate{Code: method.Code, Enabled: method.Enabled})
+			}
+		}
+	}
 	res, err := h.service.UpdateSettings(ctx, settings.UpdateParams{
 		TaxRate:            req.TaxRate,
 		ReceiptHeader:      req.ReceiptHeader,
@@ -112,6 +125,7 @@ func (h *SettingsHandler) UpdateSettings(ctx context.Context, req *settingsv1.Up
 		ShowChange:         req.ShowChange,
 		ShowKitchenPrint:   req.ShowKitchenPrint,
 		SelfOrderEnabled:   req.SelfOrderEnabled,
+		PaymentMethods:     paymentMethods,
 	})
 	if err != nil {
 		return nil, apperror.MapError(err).GRPCStatus().Err()
@@ -123,7 +137,7 @@ func (h *SettingsHandler) UpdateSettings(ctx context.Context, req *settingsv1.Up
 		"receipt_footer": res.Settings.ReceiptFooter,
 	})
 
-	resp := &settingsv1.SettingsResponse{Settings: toProtoStoreSettings(res.Settings)}
+	resp := &settingsv1.SettingsResponse{Settings: toProtoStoreSettings(res.Settings, res.PaymentMethods)}
 	if res.StoreInfo != nil {
 		resp.StoreInfo = toProtoStoreInfo(res.StoreInfo)
 	}
@@ -155,7 +169,7 @@ func toProtoStoreInfo(s *gormdb.Store) *settingsv1.StoreInfo {
 }
 
 // toProtoStoreSettings converts a GORM StoreSetting model to proto StoreSettings
-func toProtoStoreSettings(s *gormdb.StoreSetting) *settingsv1.StoreSettings {
+func toProtoStoreSettings(s *gormdb.StoreSetting, methods []settings.PaymentMethodStatus) *settingsv1.StoreSettings {
 	footerAlign := s.ReceiptFooterAlign
 	if footerAlign == "" {
 		footerAlign = "center"
@@ -168,7 +182,7 @@ func toProtoStoreSettings(s *gormdb.StoreSetting) *settingsv1.StoreSettings {
 	if !s.UpdatedAt.IsZero() {
 		updatedAt = s.UpdatedAt.Format("2006-01-02T15:04:05Z07:00")
 	}
-	return &settingsv1.StoreSettings{
+	result := &settingsv1.StoreSettings{
 		StoreId:            s.StoreID.String(),
 		TaxRate:            s.TaxRate,
 		ReceiptHeader:      s.ReceiptHeader,
@@ -189,4 +203,10 @@ func toProtoStoreSettings(s *gormdb.StoreSetting) *settingsv1.StoreSettings {
 		UpdatedBy:          updatedBy,
 		UpdatedAt:          updatedAt,
 	}
+	for _, method := range methods {
+		result.PaymentMethods = append(result.PaymentMethods, &settingsv1.StorePaymentMethodStatus{
+			Code: method.Code, Enabled: method.Enabled, Available: method.Available, RequiresGateway: method.RequiresGateway,
+		})
+	}
+	return result
 }

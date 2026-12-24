@@ -116,6 +116,7 @@ watch(isReady, (r) => { if (r) load(); }, { immediate: true });
                 <SelectItem value="CASH">{{ t('admin.payments.cash') }}</SelectItem>
                 <SelectItem value="CARD">{{ t('admin.payments.card') }}</SelectItem>
                 <SelectItem value="BANK_TRANSFER">{{ t('admin.payments.bankTransfer') }}</SelectItem>
+                <SelectItem value="QRIS">{{ t('admin.payments.qris') }}</SelectItem>
                 <SelectItem value="EWALLET">{{ t('admin.payments.ewallet') }}</SelectItem>
                 <SelectItem value="OTHER">{{ t('admin.payments.other') }}</SelectItem>
               </SelectContent>

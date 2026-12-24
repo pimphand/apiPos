@@ -1,0 +1,17 @@
+DELETE FROM role_permissions WHERE permission_id IN (SELECT id FROM permissions WHERE name LIKE 'suppliers.%' OR name LIKE 'purchasing.%');
+DELETE FROM permissions WHERE name LIKE 'suppliers.%' OR name LIKE 'purchasing.%';
+DELETE FROM chart_of_accounts WHERE code IN ('2115','1140') AND NOT EXISTS (SELECT 1 FROM journal_lines WHERE account_id = chart_of_accounts.id);
+DROP TABLE supplier_payment_allocations;
+DROP TABLE supplier_payments;
+DROP TABLE supplier_invoice_items;
+DROP TABLE supplier_invoices;
+DROP TABLE goods_receipt_items;
+DROP TABLE goods_receipts;
+DROP TABLE purchase_order_items;
+DROP TABLE purchase_orders;
+DROP TABLE purchase_request_items;
+DROP TABLE purchase_requests;
+DROP TABLE supplier_prices;
+DROP TABLE suppliers;
+DROP INDEX uq_product_skus_store_id_id;
+DROP INDEX uq_users_store_id_id;

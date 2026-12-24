@@ -104,6 +104,7 @@ func (h *SelfOrderHandler) ResolveTable(ctx context.Context, req *selforderv1.Re
 			Code:             info.Table.Code,
 			Name:             info.Table.Name,
 			SelfOrderEnabled: info.Setting != nil && info.Setting.SelfOrderEnabled,
+			QrisAvailable:    info.QRISAvailable,
 		},
 	}, nil
 }

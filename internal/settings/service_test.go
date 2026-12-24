@@ -37,6 +37,32 @@ func (f *fakeSettingsRepo) Upsert(ctx context.Context, setting *gormdb.StoreSett
 	return nil
 }
 
+func (f *fakeSettingsRepo) UpsertWithPaymentMethods(ctx context.Context, setting *gormdb.StoreSetting, _ []gormdb.StorePaymentMethod) error {
+	return f.Upsert(ctx, setting)
+}
+
+type fakePaymentMethodRepo struct {
+	rows         []gormdb.StorePaymentMethod
+	gatewayReady bool
+}
+
+func (f *fakePaymentMethodRepo) ListByStoreID(context.Context, string) ([]gormdb.StorePaymentMethod, error) {
+	return append([]gormdb.StorePaymentMethod(nil), f.rows...), nil
+}
+
+func (f *fakePaymentMethodRepo) IsEnabled(_ context.Context, _, code string) (bool, error) {
+	for _, method := range f.rows {
+		if method.Code == code {
+			return method.Enabled, nil
+		}
+	}
+	return false, nil
+}
+
+func (f *fakePaymentMethodRepo) HasActiveGateway(context.Context, string) (bool, error) {
+	return f.gatewayReady, nil
+}
+
 func newFake() *fakeSettingsRepo {
 	return &fakeSettingsRepo{rows: map[string]*gormdb.StoreSetting{}}
 }
@@ -148,6 +174,33 @@ func TestUpdateSettings_InvalidTaxRate(t *testing.T) {
 	assert.Error(t, err)
 	assert.Equal(t, codes.InvalidArgument, grpcCode(err))
 	assert.True(t, strings.Contains(err.Error(), "between 0 and 100"))
+}
+
+func TestUpdateSettings_RejectsQRISWithoutActiveGateway(t *testing.T) {
+	methods := []PaymentMethodUpdate{
+		{Code: "CASH", Enabled: true},
+		{Code: "CARD", Enabled: true},
+		{Code: "BANK_TRANSFER", Enabled: true},
+		{Code: "QRIS", Enabled: true},
+		{Code: "OTHER", Enabled: true},
+	}
+	repos := &repository.Repositories{
+		Settings:      newFake(),
+		PaymentMethod: &fakePaymentMethodRepo{},
+	}
+	svc := NewService(repos)
+	_, err := svc.UpdateSettings(claimsCtx("admin"), UpdateParams{TaxRate: 11, PaymentMethods: methods})
+	assert.Error(t, err)
+	assert.Equal(t, codes.FailedPrecondition, grpcCode(err))
+}
+
+func TestUpdateSettings_RequiresEnabledPaymentMethod(t *testing.T) {
+	methods := []PaymentMethodUpdate{
+		{Code: "CASH"}, {Code: "CARD"}, {Code: "BANK_TRANSFER"}, {Code: "QRIS"}, {Code: "OTHER"},
+	}
+	repos := &repository.Repositories{Settings: newFake(), PaymentMethod: &fakePaymentMethodRepo{}}
+	_, err := NewService(repos).UpdateSettings(claimsCtx("admin"), UpdateParams{PaymentMethods: methods})
+	assert.Equal(t, codes.InvalidArgument, grpcCode(err))
 }
 
 func TestUpdateSettings_AdminUpsertsAndReadsBack(t *testing.T) {

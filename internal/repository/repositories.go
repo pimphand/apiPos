@@ -20,6 +20,7 @@ type Repositories struct {
 	Customer       CustomerRepository
 	Sale           SaleRepository
 	Payment        PaymentRepository
+	PaymentMethod  PaymentMethodRepository
 	Inventory      InventoryRepository
 	Cashier        CashierRepository
 	Report         ReportRepository
@@ -54,6 +55,7 @@ func New(db *gorm.DB) *Repositories {
 		Customer:       NewCustomerRepository(db),
 		Sale:           NewSaleRepository(db),
 		Payment:        NewPaymentRepository(db),
+		PaymentMethod:  NewPaymentMethodRepository(db),
 		Inventory:      NewInventoryRepository(db),
 		Cashier:        NewCashierRepository(db),
 		Report:         NewReportRepository(db),

@@ -32,6 +32,7 @@ import (
 	permissionv1 "apiPos/gen/permission/v1"
 	productv1 "apiPos/gen/product/v1"
 	productskuv1 "apiPos/gen/productsku/v1"
+	purchasingv1 "apiPos/gen/purchasing/v1"
 	reportv1 "apiPos/gen/report/v1"
 	rolev1 "apiPos/gen/role/v1"
 	salev1 "apiPos/gen/sale/v1"
@@ -58,6 +59,7 @@ import (
 	"apiPos/internal/permission"
 	"apiPos/internal/product"
 	"apiPos/internal/productsku"
+	"apiPos/internal/purchasing"
 	"apiPos/internal/realtime"
 	"apiPos/internal/report"
 	"apiPos/internal/repository"
@@ -100,6 +102,7 @@ type Server struct {
 	settingsService       *settings.Service
 	selfOrderService      *selforder.Service
 	tableService          *table.Service
+	purchasingService     *purchasing.Service
 	realtimeHub           *realtime.Hub
 }
 
@@ -129,6 +132,7 @@ func New(cfg *config.Config, db *gormdb.DB) *Server {
 	settingsService := settings.NewService(repos)
 	selfOrderService := selforder.NewService(repos)
 	tableService := table.NewService(repos)
+	purchasingService := purchasing.NewService(repos.DB(), accountingPosting)
 
 	return &Server{
 		config:                cfg,
@@ -157,6 +161,7 @@ func New(cfg *config.Config, db *gormdb.DB) *Server {
 		settingsService:       settingsService,
 		selfOrderService:      selfOrderService,
 		tableService:          tableService,
+		purchasingService:     purchasingService,
 		realtimeHub:           realtime.Default(),
 	}
 }
@@ -365,6 +370,9 @@ func (s *Server) startHTTP() error {
 	if err := kdsv1.RegisterKDSServiceHandlerFromEndpoint(ctx, mux, fmt.Sprintf("localhost:%d", s.config.GRPC.Port), opts); err != nil {
 		return fmt.Errorf("failed to register KDS gateway: %w", err)
 	}
+	if err := purchasingv1.RegisterPurchasingServiceHandlerFromEndpoint(ctx, mux, fmt.Sprintf("localhost:%d", s.config.GRPC.Port), opts); err != nil {
+		return fmt.Errorf("failed to register purchasing gateway: %w", err)
+	}
 
 	importHandler := handler.NewProductImportHandler(s.productService, s.categoryService, s.repositories, s.authService, handler.NewActivityLogger(s.activityLogService))
 
@@ -459,6 +467,7 @@ func (s *Server) registerServices() {
 	healthServer.SetServingStatus("selforder.v1.SelfOrderService", healthpb.HealthCheckResponse_SERVING)
 	healthServer.SetServingStatus("table.v1.TableService", healthpb.HealthCheckResponse_SERVING)
 	healthServer.SetServingStatus("kds.v1.KDSService", healthpb.HealthCheckResponse_SERVING)
+	healthServer.SetServingStatus("purchasing.v1.PurchasingService", healthpb.HealthCheckResponse_SERVING)
 
 	logs := handler.NewActivityLogger(s.activityLogService)
 
@@ -518,6 +527,9 @@ func (s *Server) registerServices() {
 
 	kdsHandler := handler.NewKDSHandler(kds.NewService(s.repositories.DB()), logs)
 	kdsv1.RegisterKDSServiceServer(s.grpcServer, kdsHandler)
+
+	purchasingHandler := handler.NewPurchasingHandler(s.purchasingService, logs)
+	purchasingv1.RegisterPurchasingServiceServer(s.grpcServer, purchasingHandler)
 
 	accountingHandler := handler.NewAccountingHandler(s.accountingReport, s.accountingAdmin, s.accountingExport, s.accountingPosting, s.repositories)
 	accountingv1.RegisterAccountingServiceServer(s.grpcServer, accountingHandler)
@@ -764,6 +776,43 @@ func endpointPermissions() map[string]string {
 		"/table.v1.TableService/UpdateTable":      "tables.update",
 		"/table.v1.TableService/DeleteTable":      "tables.delete",
 		"/table.v1.TableService/RotateTableToken": "tables.update",
+
+		// ── Supplier purchasing ───────────────────────────────────
+		"/purchasing.v1.PurchasingService/CreateSupplier":            "suppliers.create",
+		"/purchasing.v1.PurchasingService/UpdateSupplier":            "suppliers.update",
+		"/purchasing.v1.PurchasingService/GetSupplier":               "suppliers.read",
+		"/purchasing.v1.PurchasingService/ListSuppliers":             "suppliers.read",
+		"/purchasing.v1.PurchasingService/UpsertSupplierPrice":       "suppliers.update",
+		"/purchasing.v1.PurchasingService/ListSupplierPrices":        "suppliers.read",
+		"/purchasing.v1.PurchasingService/CreatePurchaseRequest":     "purchasing.request",
+		"/purchasing.v1.PurchasingService/UpdatePurchaseRequest":     "purchasing.request",
+		"/purchasing.v1.PurchasingService/SubmitPurchaseRequest":     "purchasing.request",
+		"/purchasing.v1.PurchasingService/ApprovePurchaseRequest":    "purchasing.approve",
+		"/purchasing.v1.PurchasingService/RejectPurchaseRequest":     "purchasing.approve",
+		"/purchasing.v1.PurchasingService/GetPurchaseRequest":        "purchasing.read",
+		"/purchasing.v1.PurchasingService/ListPurchaseRequests":      "purchasing.read",
+		"/purchasing.v1.PurchasingService/CreatePurchaseOrder":       "purchasing.order",
+		"/purchasing.v1.PurchasingService/GetPurchaseOrder":          "purchasing.read",
+		"/purchasing.v1.PurchasingService/ListPurchaseOrders":        "purchasing.read",
+		"/purchasing.v1.PurchasingService/CancelPurchaseOrder":       "purchasing.order",
+		"/purchasing.v1.PurchasingService/CreateGoodsReceipt":        "purchasing.receive",
+		"/purchasing.v1.PurchasingService/UpdateGoodsReceipt":        "purchasing.receive",
+		"/purchasing.v1.PurchasingService/PostGoodsReceipt":          "purchasing.receive",
+		"/purchasing.v1.PurchasingService/GetGoodsReceipt":           "purchasing.read",
+		"/purchasing.v1.PurchasingService/ListGoodsReceipts":         "purchasing.read",
+		"/purchasing.v1.PurchasingService/CreateSupplierInvoice":     "purchasing.invoice",
+		"/purchasing.v1.PurchasingService/UpdateSupplierInvoice":     "purchasing.invoice",
+		"/purchasing.v1.PurchasingService/PostSupplierInvoice":       "purchasing.invoice",
+		"/purchasing.v1.PurchasingService/GetSupplierInvoice":        "purchasing.read",
+		"/purchasing.v1.PurchasingService/ListSupplierInvoices":      "purchasing.read",
+		"/purchasing.v1.PurchasingService/CreateSupplierPayment":     "purchasing.pay",
+		"/purchasing.v1.PurchasingService/AllocateSupplierPayment":   "purchasing.pay",
+		"/purchasing.v1.PurchasingService/GetSupplierPayment":        "purchasing.read",
+		"/purchasing.v1.PurchasingService/ListSupplierPayments":      "purchasing.read",
+		"/purchasing.v1.PurchasingService/GetSupplierBalances":       "purchasing.read",
+		"/purchasing.v1.PurchasingService/GetPurchasingSummary":      "purchasing.read",
+		"/purchasing.v1.PurchasingService/GetDueInvoices":            "purchasing.read",
+		"/purchasing.v1.PurchasingService/GetSupplierPurchaseReport": "purchasing.read",
 	}
 }
 

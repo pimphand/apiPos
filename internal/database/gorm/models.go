@@ -134,31 +134,31 @@ func (Product) TableName() string {
 
 // ProductSKU represents the product_skus table
 type ProductSKU struct {
-	ID           uuid.UUID      `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	ProductID    uuid.UUID      `gorm:"type:uuid;not null" json:"product_id"`
-	StoreID      uuid.UUID      `gorm:"type:uuid;not null;index:idx_product_skus_store_id;default:00000000-0000-0000-0000-000000000001" json:"store_id"`
-	SKU          string         `gorm:"type:varchar(100);not null" json:"sku"`
-	Barcode      string         `gorm:"type:varchar(100)" json:"barcode"`
-	Variant      string         `gorm:"type:varchar(255)" json:"variant"`
-	Color        string         `gorm:"type:varchar(100)" json:"color"`
-	Size         string         `gorm:"type:varchar(50)" json:"size"`
-	Unit         string         `gorm:"type:varchar(50);default:'pcs'" json:"unit"`
-	StockTrackingMode string    `gorm:"type:varchar(20);not null;default:'DIRECT'" json:"stock_tracking_mode"`
-	IsIngredient      bool      `gorm:"not null;default:false" json:"is_ingredient"`
-	CostPrice    float64        `gorm:"type:numeric(15,2);default:0" json:"cost_price"`
-	SellingPrice float64        `gorm:"type:numeric(15,2);default:0" json:"selling_price"`
-	Stock        int32          `gorm:"default:0" json:"stock"`
-	MinimumStock int32          `gorm:"default:0" json:"minimum_stock"`
-	Weight       float64        `gorm:"type:numeric(10,2)" json:"weight"`
-	Volume       float64        `gorm:"type:numeric(10,2)" json:"volume"`
-	ExpiryDate   *time.Time     `gorm:"type:timestamptz" json:"expiry_date"`
-	BatchNumber  string         `gorm:"type:varchar(100)" json:"batch_number"`
-	Location     string         `gorm:"type:varchar(100)" json:"location"`
-	ImageURL     string         `gorm:"type:varchar(500)" json:"image_url"`
-	IsActive     bool           `gorm:"default:true" json:"is_active"`
-	Metadata     map[string]any `gorm:"type:jsonb" json:"metadata"`
-	CreatedAt    time.Time      `gorm:"autoCreateTime" json:"created_at"`
-	UpdatedAt    time.Time      `gorm:"autoUpdateTime" json:"updated_at"`
+	ID                uuid.UUID      `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	ProductID         uuid.UUID      `gorm:"type:uuid;not null" json:"product_id"`
+	StoreID           uuid.UUID      `gorm:"type:uuid;not null;index:idx_product_skus_store_id;default:00000000-0000-0000-0000-000000000001" json:"store_id"`
+	SKU               string         `gorm:"type:varchar(100);not null" json:"sku"`
+	Barcode           string         `gorm:"type:varchar(100)" json:"barcode"`
+	Variant           string         `gorm:"type:varchar(255)" json:"variant"`
+	Color             string         `gorm:"type:varchar(100)" json:"color"`
+	Size              string         `gorm:"type:varchar(50)" json:"size"`
+	Unit              string         `gorm:"type:varchar(50);default:'pcs'" json:"unit"`
+	StockTrackingMode string         `gorm:"type:varchar(20);not null;default:'DIRECT'" json:"stock_tracking_mode"`
+	IsIngredient      bool           `gorm:"not null;default:false" json:"is_ingredient"`
+	CostPrice         float64        `gorm:"type:numeric(15,2);default:0" json:"cost_price"`
+	SellingPrice      float64        `gorm:"type:numeric(15,2);default:0" json:"selling_price"`
+	Stock             int32          `gorm:"default:0" json:"stock"`
+	MinimumStock      int32          `gorm:"default:0" json:"minimum_stock"`
+	Weight            float64        `gorm:"type:numeric(10,2)" json:"weight"`
+	Volume            float64        `gorm:"type:numeric(10,2)" json:"volume"`
+	ExpiryDate        *time.Time     `gorm:"type:timestamptz" json:"expiry_date"`
+	BatchNumber       string         `gorm:"type:varchar(100)" json:"batch_number"`
+	Location          string         `gorm:"type:varchar(100)" json:"location"`
+	ImageURL          string         `gorm:"type:varchar(500)" json:"image_url"`
+	IsActive          bool           `gorm:"default:true" json:"is_active"`
+	Metadata          map[string]any `gorm:"type:jsonb" json:"metadata"`
+	CreatedAt         time.Time      `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt         time.Time      `gorm:"autoUpdateTime" json:"updated_at"`
 
 	// Relations
 	Product Product `gorm:"foreignKey:ProductID" json:"product,omitempty"`
@@ -193,30 +193,30 @@ func (Customer) TableName() string {
 
 // Sale represents the sales table
 type Sale struct {
-	ID            uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	InvoiceNumber string     `gorm:"type:varchar(50);uniqueIndex;not null" json:"invoice_number"`
-	StoreID       uuid.UUID  `gorm:"type:uuid;not null" json:"store_id"`
+	ID            uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	InvoiceNumber string    `gorm:"type:varchar(50);uniqueIndex;not null" json:"invoice_number"`
+	StoreID       uuid.UUID `gorm:"type:uuid;not null" json:"store_id"`
 	// CashierID is NULL for self-order sales (no cashier at the table — customer
 	// action). It is kept as a plain uuid.UUID and the self-order flow writes
 	// NULL via tx.Omit("CashierID"), the same pattern used for CustomerID.
-	CashierID     uuid.UUID  `gorm:"type:uuid" json:"cashier_id"`
-	CustomerID    uuid.UUID  `gorm:"type:uuid" json:"customer_id"`
-	Subtotal      float64    `gorm:"type:numeric(15,2);default:0" json:"subtotal"`
-	Discount      float64    `gorm:"type:numeric(15,2);default:0" json:"discount"`
-	Tax           float64    `gorm:"type:numeric(15,2);default:0" json:"tax"`
-	GrandTotal    float64    `gorm:"type:numeric(15,2);default:0" json:"grand_total"`
-	Status        string     `gorm:"type:varchar(20);default:PENDING" json:"status"`
-	OrderSource   string     `gorm:"type:varchar(20);default:CASHIER" json:"order_source"`
-	OrderStatus   string     `gorm:"type:varchar(20);default:COMPLETED" json:"order_status"`
-	CashierPaymentRequested bool `gorm:"not null;default:false" json:"cashier_payment_requested"`
-	TableID       *uuid.UUID `gorm:"type:uuid;index:idx_sales_table_id" json:"table_id"`
-	TableNo       string     `gorm:"type:varchar(20)" json:"table_no"`
-	OrderToken    *uuid.UUID `gorm:"type:uuid;uniqueIndex" json:"order_token"`
-	Notes         *string    `gorm:"type:text" json:"notes"`
-	CheckoutID    *uuid.UUID `gorm:"type:uuid" json:"-"`
-	ShiftID       *uuid.UUID `gorm:"type:uuid;index:idx_sales_shift_id" json:"shift_id"`
-	CreatedAt     time.Time  `gorm:"autoCreateTime" json:"created_at"`
-	UpdatedAt     time.Time  `gorm:"autoUpdateTime" json:"updated_at"`
+	CashierID               uuid.UUID  `gorm:"type:uuid" json:"cashier_id"`
+	CustomerID              uuid.UUID  `gorm:"type:uuid" json:"customer_id"`
+	Subtotal                float64    `gorm:"type:numeric(15,2);default:0" json:"subtotal"`
+	Discount                float64    `gorm:"type:numeric(15,2);default:0" json:"discount"`
+	Tax                     float64    `gorm:"type:numeric(15,2);default:0" json:"tax"`
+	GrandTotal              float64    `gorm:"type:numeric(15,2);default:0" json:"grand_total"`
+	Status                  string     `gorm:"type:varchar(20);default:PENDING" json:"status"`
+	OrderSource             string     `gorm:"type:varchar(20);default:CASHIER" json:"order_source"`
+	OrderStatus             string     `gorm:"type:varchar(20);default:COMPLETED" json:"order_status"`
+	CashierPaymentRequested bool       `gorm:"not null;default:false" json:"cashier_payment_requested"`
+	TableID                 *uuid.UUID `gorm:"type:uuid;index:idx_sales_table_id" json:"table_id"`
+	TableNo                 string     `gorm:"type:varchar(20)" json:"table_no"`
+	OrderToken              *uuid.UUID `gorm:"type:uuid;uniqueIndex" json:"order_token"`
+	Notes                   *string    `gorm:"type:text" json:"notes"`
+	CheckoutID              *uuid.UUID `gorm:"type:uuid" json:"-"`
+	ShiftID                 *uuid.UUID `gorm:"type:uuid;index:idx_sales_shift_id" json:"shift_id"`
+	CreatedAt               time.Time  `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt               time.Time  `gorm:"autoUpdateTime" json:"updated_at"`
 
 	// Relations
 	Store    Store    `gorm:"foreignKey:StoreID" json:"store,omitempty"`
@@ -296,21 +296,35 @@ func (Payment) TableName() string {
 // PaymentGatewayAccount stores one encrypted Midtrans credential set per
 // store and environment. Only safe hints are exposed by gateway APIs.
 type PaymentGatewayAccount struct {
-	ID                   uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	StoreID              uuid.UUID `gorm:"type:uuid;not null;uniqueIndex:idx_payment_gateway_accounts_store_provider_env,priority:1;index:idx_payment_gateway_accounts_store_active" json:"store_id"`
-	Provider             string    `gorm:"type:varchar(20);not null;uniqueIndex:idx_payment_gateway_accounts_store_provider_env,priority:2" json:"provider"`
-	Environment          string    `gorm:"type:varchar(20);not null;uniqueIndex:idx_payment_gateway_accounts_store_provider_env,priority:3" json:"environment"`
-	Enabled              bool      `gorm:"not null;default:true" json:"enabled"`
-	Active               bool      `gorm:"not null;default:false;index:idx_payment_gateway_accounts_store_active" json:"active"`
-	EncryptedCredentials []byte    `gorm:"type:bytea;not null" json:"-"`
-	ServerKeyHint        string    `gorm:"type:varchar(8);not null;default:''" json:"server_key_hint"`
-	ClientKeyHint        string    `gorm:"type:varchar(8);not null;default:''" json:"client_key_hint"`
-	SignatureKeyHint     string    `gorm:"type:varchar(8);not null;default:''" json:"signature_key_hint"`
-	CreatedAt            time.Time `gorm:"autoCreateTime" json:"created_at"`
-	UpdatedAt            time.Time `gorm:"autoUpdateTime" json:"updated_at"`
+	ID                   uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID              uuid.UUID  `gorm:"type:uuid;not null;uniqueIndex:idx_payment_gateway_accounts_store_provider_env,priority:1;index:idx_payment_gateway_accounts_store_active" json:"store_id"`
+	Provider             string     `gorm:"type:varchar(20);not null;uniqueIndex:idx_payment_gateway_accounts_store_provider_env,priority:2" json:"provider"`
+	Environment          string     `gorm:"type:varchar(20);not null;uniqueIndex:idx_payment_gateway_accounts_store_provider_env,priority:3" json:"environment"`
+	Enabled              bool       `gorm:"not null;default:true" json:"enabled"`
+	Active               bool       `gorm:"not null;default:false;index:idx_payment_gateway_accounts_store_active" json:"active"`
+	ConnectionVerifiedAt *time.Time `gorm:"type:timestamptz" json:"-"`
+	EncryptedCredentials []byte     `gorm:"type:bytea;not null" json:"-"`
+	ServerKeyHint        string     `gorm:"type:varchar(8);not null;default:''" json:"server_key_hint"`
+	ClientKeyHint        string     `gorm:"type:varchar(8);not null;default:''" json:"client_key_hint"`
+	SignatureKeyHint     string     `gorm:"type:varchar(8);not null;default:''" json:"signature_key_hint"`
+	CreatedAt            time.Time  `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt            time.Time  `gorm:"autoUpdateTime" json:"updated_at"`
 }
 
 func (PaymentGatewayAccount) TableName() string { return "payment_gateway_accounts" }
+
+// StorePaymentMethod controls which payment methods a store can use.
+// QRIS is available only when the store has an active payment gateway.
+type StorePaymentMethod struct {
+	ID        uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID   uuid.UUID `gorm:"type:uuid;not null;index:idx_store_payment_methods_store;uniqueIndex:idx_store_payment_methods_store_code,priority:1" json:"store_id"`
+	Code      string    `gorm:"type:varchar(30);not null;uniqueIndex:idx_store_payment_methods_store_code,priority:2" json:"code"`
+	Enabled   bool      `gorm:"not null;default:true" json:"enabled"`
+	CreatedAt time.Time `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt time.Time `gorm:"autoUpdateTime" json:"updated_at"`
+}
+
+func (StorePaymentMethod) TableName() string { return "store_payment_methods" }
 
 // PaymentAttempt tracks a provider checkout before money is received. A
 // terminal attempt never regresses when duplicate or delayed notifications land.
@@ -337,21 +351,21 @@ func (PaymentAttempt) TableName() string { return "payment_attempts" }
 
 // InventoryTransaction represents the inventory_transactions table
 type InventoryTransaction struct {
-	ID            uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	ProductID     uuid.UUID `gorm:"type:uuid;not null" json:"product_id"`
+	ID            uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	ProductID     uuid.UUID  `gorm:"type:uuid;not null" json:"product_id"`
 	ProductSKUID  *uuid.UUID `gorm:"column:product_sku_id;type:uuid;index" json:"product_sku_id,omitempty"`
-	StoreID       uuid.UUID `gorm:"type:uuid;not null" json:"store_id"`
-	Type          string    `gorm:"type:varchar(20);not null" json:"type"`
-	Quantity      int32     `gorm:"not null" json:"quantity"`
-	ReferenceType string    `gorm:"type:varchar(50)" json:"reference_type"`
-	ReferenceID   uuid.UUID `gorm:"type:uuid" json:"reference_id"`
-	BeforeStock   int32     `gorm:"not null" json:"before_stock"`
-	AfterStock    int32     `gorm:"not null" json:"after_stock"`
+	StoreID       uuid.UUID  `gorm:"type:uuid;not null" json:"store_id"`
+	Type          string     `gorm:"type:varchar(20);not null" json:"type"`
+	Quantity      int32      `gorm:"not null" json:"quantity"`
+	ReferenceType string     `gorm:"type:varchar(50)" json:"reference_type"`
+	ReferenceID   uuid.UUID  `gorm:"type:uuid" json:"reference_id"`
+	BeforeStock   int32      `gorm:"not null" json:"before_stock"`
+	AfterStock    int32      `gorm:"not null" json:"after_stock"`
 	// CreatedBy is NULL for customer/system actions (e.g. self-order submit /
 	// expired-order cleanup). Kept as plain uuid.UUID; NULL is written via
 	// tx.Omit("CreatedBy") like Sale.CashierID/CustomerID.
-	CreatedBy     uuid.UUID `gorm:"type:uuid" json:"created_by"`
-	CreatedAt     time.Time `gorm:"autoCreateTime" json:"created_at"`
+	CreatedBy uuid.UUID `gorm:"type:uuid" json:"created_by"`
+	CreatedAt time.Time `gorm:"autoCreateTime" json:"created_at"`
 
 	// Relations
 	Product Product `gorm:"foreignKey:ProductID" json:"product,omitempty"`
@@ -569,16 +583,16 @@ func (StoreSetting) TableName() string {
 // AccountingPeriod represents the accounting_periods table.
 // One row per fiscal month per store; status OPEN|CLOSED.
 type AccountingPeriod struct {
-	ID         uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	StoreID    uuid.UUID `gorm:"type:uuid;not null;index:idx_periods_store_dates;uniqueIndex:idx_periods_store_name,priority:1" json:"store_id"`
-	PeriodName string    `gorm:"type:varchar(20);not null;uniqueIndex:idx_periods_store_name,priority:2" json:"period_name"`
-	StartDate  time.Time `gorm:"type:date;not null" json:"start_date"`
-	EndDate    time.Time `gorm:"type:date;not null" json:"end_date"`
-	Status     string    `gorm:"type:varchar(10);default:'OPEN'" json:"status"`
+	ID         uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID    uuid.UUID  `gorm:"type:uuid;not null;index:idx_periods_store_dates;uniqueIndex:idx_periods_store_name,priority:1" json:"store_id"`
+	PeriodName string     `gorm:"type:varchar(20);not null;uniqueIndex:idx_periods_store_name,priority:2" json:"period_name"`
+	StartDate  time.Time  `gorm:"type:date;not null" json:"start_date"`
+	EndDate    time.Time  `gorm:"type:date;not null" json:"end_date"`
+	Status     string     `gorm:"type:varchar(10);default:'OPEN'" json:"status"`
 	ClosedAt   *time.Time `gorm:"type:timestamptz" json:"closed_at"`
 	ClosedBy   *uuid.UUID `gorm:"type:uuid" json:"closed_by"`
-	CreatedAt  time.Time `gorm:"autoCreateTime" json:"created_at"`
-	UpdatedAt  time.Time `gorm:"autoUpdateTime" json:"updated_at"`
+	CreatedAt  time.Time  `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt  time.Time  `gorm:"autoUpdateTime" json:"updated_at"`
 
 	Store Store `gorm:"foreignKey:StoreID" json:"store,omitempty"`
 }
@@ -612,23 +626,23 @@ func (ChartOfAccount) TableName() string {
 // JournalEntry represents the journal_entries table (double-entry header).
 // POSTED entries are the only ones included in official reports (via general_ledger view).
 type JournalEntry struct {
-	ID             uuid.UUID      `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	StoreID        uuid.UUID      `gorm:"type:uuid;not null;index:idx_je_store_date;uniqueIndex:idx_je_store_idempotency,priority:1" json:"store_id"`
-	PeriodID       uuid.UUID      `gorm:"type:uuid;not null;index:idx_je_period" json:"period_id"`
-	EntryNumber    string         `gorm:"type:varchar(30);not null" json:"entry_number"`
-	EntryDate      time.Time      `gorm:"type:date;not null;index:idx_je_store_date" json:"entry_date"`
-	EntryType      string         `gorm:"type:varchar(20);not null" json:"entry_type"`
-	SourceType     string         `gorm:"type:varchar(30);index:idx_je_source" json:"source_type"`
-	SourceID       *uuid.UUID     `gorm:"type:uuid;index:idx_je_source" json:"source_id"`
-	IdempotencyKey string         `gorm:"type:varchar(100);not null;uniqueIndex:idx_je_store_idempotency,priority:2" json:"idempotency_key"`
-	Description    string         `gorm:"type:text;not null;default:''" json:"description"`
-	Status         string         `gorm:"type:varchar(10);default:'DRAFT';index:idx_je_period" json:"status"`
-	ReversalOfID   *uuid.UUID     `gorm:"type:uuid" json:"reversal_of_id"`
-	ReversedByID   *uuid.UUID     `gorm:"type:uuid" json:"reversed_by_id"`
-	CreatedBy      *uuid.UUID     `gorm:"type:uuid" json:"created_by"`
-	PostedAt       *time.Time     `gorm:"type:timestamptz" json:"posted_at"`
-	CreatedAt      time.Time      `gorm:"autoCreateTime" json:"created_at"`
-	UpdatedAt      time.Time      `gorm:"autoUpdateTime" json:"updated_at"`
+	ID             uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID        uuid.UUID  `gorm:"type:uuid;not null;index:idx_je_store_date;uniqueIndex:idx_je_store_idempotency,priority:1" json:"store_id"`
+	PeriodID       uuid.UUID  `gorm:"type:uuid;not null;index:idx_je_period" json:"period_id"`
+	EntryNumber    string     `gorm:"type:varchar(30);not null" json:"entry_number"`
+	EntryDate      time.Time  `gorm:"type:date;not null;index:idx_je_store_date" json:"entry_date"`
+	EntryType      string     `gorm:"type:varchar(20);not null" json:"entry_type"`
+	SourceType     string     `gorm:"type:varchar(30);index:idx_je_source" json:"source_type"`
+	SourceID       *uuid.UUID `gorm:"type:uuid;index:idx_je_source" json:"source_id"`
+	IdempotencyKey string     `gorm:"type:varchar(100);not null;uniqueIndex:idx_je_store_idempotency,priority:2" json:"idempotency_key"`
+	Description    string     `gorm:"type:text;not null;default:''" json:"description"`
+	Status         string     `gorm:"type:varchar(10);default:'DRAFT';index:idx_je_period" json:"status"`
+	ReversalOfID   *uuid.UUID `gorm:"type:uuid" json:"reversal_of_id"`
+	ReversedByID   *uuid.UUID `gorm:"type:uuid" json:"reversed_by_id"`
+	CreatedBy      *uuid.UUID `gorm:"type:uuid" json:"created_by"`
+	PostedAt       *time.Time `gorm:"type:timestamptz" json:"posted_at"`
+	CreatedAt      time.Time  `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt      time.Time  `gorm:"autoUpdateTime" json:"updated_at"`
 
 	Period AccountingPeriod `gorm:"foreignKey:PeriodID" json:"period,omitempty"`
 	Store  Store            `gorm:"foreignKey:StoreID" json:"store,omitempty"`
@@ -642,14 +656,14 @@ func (JournalEntry) TableName() string {
 
 // JournalLine represents the journal_lines table (double-entry line).
 type JournalLine struct {
-	ID        uuid.UUID         `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	StoreID   uuid.UUID         `gorm:"type:uuid;not null;index:idx_jl_account_date" json:"store_id"`
-	EntryID   uuid.UUID         `gorm:"type:uuid;not null;index:idx_jl_entry" json:"entry_id"`
-	AccountID uuid.UUID         `gorm:"type:uuid;not null;index:idx_jl_account_date" json:"account_id"`
-	Debit     decimal.Decimal   `gorm:"type:numeric(15,2);not null;default:0" json:"debit"`
-	Credit    decimal.Decimal   `gorm:"type:numeric(15,2);not null;default:0" json:"credit"`
-	Memo      string            `gorm:"type:varchar(255)" json:"memo"`
-	CreatedAt time.Time         `gorm:"autoCreateTime" json:"created_at"`
+	ID        uuid.UUID       `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID   uuid.UUID       `gorm:"type:uuid;not null;index:idx_jl_account_date" json:"store_id"`
+	EntryID   uuid.UUID       `gorm:"type:uuid;not null;index:idx_jl_entry" json:"entry_id"`
+	AccountID uuid.UUID       `gorm:"type:uuid;not null;index:idx_jl_account_date" json:"account_id"`
+	Debit     decimal.Decimal `gorm:"type:numeric(15,2);not null;default:0" json:"debit"`
+	Credit    decimal.Decimal `gorm:"type:numeric(15,2);not null;default:0" json:"credit"`
+	Memo      string          `gorm:"type:varchar(255)" json:"memo"`
+	CreatedAt time.Time       `gorm:"autoCreateTime" json:"created_at"`
 
 	Account ChartOfAccount `gorm:"foreignKey:AccountID" json:"account,omitempty"`
 }
@@ -661,19 +675,207 @@ func (JournalLine) TableName() string {
 
 // GeneralLedgerEntry is a read-only projection of the general_ledger view.
 type GeneralLedgerEntry struct {
-	StoreID    uuid.UUID       `gorm:"column:store_id;type:uuid" json:"store_id"`
-	AccountID  uuid.UUID       `gorm:"column:account_id;type:uuid" json:"account_id"`
-	EntryDate  time.Time       `gorm:"column:entry_date;type:date" json:"entry_date"`
+	StoreID     uuid.UUID       `gorm:"column:store_id;type:uuid" json:"store_id"`
+	AccountID   uuid.UUID       `gorm:"column:account_id;type:uuid" json:"account_id"`
+	EntryDate   time.Time       `gorm:"column:entry_date;type:date" json:"entry_date"`
 	EntryNumber string          `gorm:"column:entry_number;type:varchar(30)" json:"entry_number"`
-	SourceType string          `gorm:"column:source_type;type:varchar(30)" json:"source_type"`
-	SourceID   *uuid.UUID      `gorm:"column:source_id;type:uuid" json:"source_id"`
-	Debit      decimal.Decimal `gorm:"column:debit;type:numeric(15,2)" json:"debit"`
-	Credit     decimal.Decimal `gorm:"column:credit;type:numeric(15,2)" json:"credit"`
-	Memo       string          `gorm:"column:memo;type:varchar(255)" json:"memo"`
-	EntryID    uuid.UUID       `gorm:"column:entry_id;type:uuid" json:"entry_id"`
+	SourceType  string          `gorm:"column:source_type;type:varchar(30)" json:"source_type"`
+	SourceID    *uuid.UUID      `gorm:"column:source_id;type:uuid" json:"source_id"`
+	Debit       decimal.Decimal `gorm:"column:debit;type:numeric(15,2)" json:"debit"`
+	Credit      decimal.Decimal `gorm:"column:credit;type:numeric(15,2)" json:"credit"`
+	Memo        string          `gorm:"column:memo;type:varchar(255)" json:"memo"`
+	EntryID     uuid.UUID       `gorm:"column:entry_id;type:uuid" json:"entry_id"`
 }
 
 // TableName returns the table name for GeneralLedgerEntry
 func (GeneralLedgerEntry) TableName() string {
 	return "general_ledger"
 }
+
+// Supplier is a store-scoped purchasing vendor.
+type Supplier struct {
+	ID        uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID   uuid.UUID `gorm:"type:uuid;not null;index:idx_suppliers_store_id" json:"store_id"`
+	Code      string    `gorm:"type:varchar(50);not null" json:"code"`
+	Name      string    `gorm:"type:varchar(150);not null" json:"name"`
+	Email     string    `gorm:"type:varchar(150)" json:"email"`
+	Phone     string    `gorm:"type:varchar(50)" json:"phone"`
+	Address   string    `gorm:"type:text" json:"address"`
+	TaxNumber string    `gorm:"type:varchar(100)" json:"tax_number"`
+	IsActive  bool      `gorm:"not null;default:true" json:"is_active"`
+	CreatedAt time.Time `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt time.Time `gorm:"autoUpdateTime" json:"updated_at"`
+}
+
+func (Supplier) TableName() string { return "suppliers" }
+
+// SupplierPrice is the current supplier quote; PO item rows snapshot its terms.
+type SupplierPrice struct {
+	ID                        uuid.UUID       `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID                   uuid.UUID       `gorm:"type:uuid;not null;index:idx_supplier_prices_store_id" json:"store_id"`
+	SupplierID                uuid.UUID       `gorm:"type:uuid;not null" json:"supplier_id"`
+	ProductSKUID              uuid.UUID       `gorm:"type:uuid;not null" json:"product_sku_id"`
+	SupplierItemCode          string          `gorm:"type:varchar(100)" json:"supplier_item_code"`
+	PurchaseUnit              string          `gorm:"type:varchar(50);not null" json:"purchase_unit"`
+	StockUnitsPerPurchaseUnit int32           `gorm:"not null" json:"stock_units_per_purchase_unit"`
+	UnitPrice                 decimal.Decimal `gorm:"type:numeric(15,2);not null" json:"unit_price"`
+	UpdatedAt                 time.Time       `gorm:"autoUpdateTime" json:"updated_at"`
+}
+
+func (SupplierPrice) TableName() string { return "supplier_prices" }
+
+type PurchaseRequest struct {
+	ID              uuid.UUID             `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID         uuid.UUID             `gorm:"type:uuid;not null;index:idx_purchase_requests_store_id" json:"store_id"`
+	RequestNumber   string                `gorm:"type:varchar(40);not null" json:"request_number"`
+	SupplierID      *uuid.UUID            `gorm:"type:uuid" json:"supplier_id,omitempty"`
+	RequestedBy     uuid.UUID             `gorm:"type:uuid;not null" json:"requested_by"`
+	Status          string                `gorm:"type:varchar(20);not null;default:DRAFT" json:"status"`
+	Note            string                `gorm:"type:text" json:"note"`
+	SubmittedAt     *time.Time            `gorm:"type:timestamptz" json:"submitted_at,omitempty"`
+	ApprovedBy      *uuid.UUID            `gorm:"type:uuid" json:"approved_by,omitempty"`
+	ApprovedAt      *time.Time            `gorm:"type:timestamptz" json:"approved_at,omitempty"`
+	RejectionReason string                `gorm:"type:text" json:"rejection_reason"`
+	CreatedAt       time.Time             `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt       time.Time             `gorm:"autoUpdateTime" json:"updated_at"`
+	Items           []PurchaseRequestItem `gorm:"foreignKey:PurchaseRequestID" json:"items,omitempty"`
+}
+
+func (PurchaseRequest) TableName() string { return "purchase_requests" }
+
+type PurchaseRequestItem struct {
+	ID                uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID           uuid.UUID `gorm:"type:uuid;not null;index:idx_purchase_request_items_store_id" json:"store_id"`
+	PurchaseRequestID uuid.UUID `gorm:"type:uuid;not null" json:"purchase_request_id"`
+	ProductSKUID      uuid.UUID `gorm:"type:uuid;not null" json:"product_sku_id"`
+	RequestedStockQty int32     `gorm:"not null" json:"requested_stock_qty"`
+	Note              string    `gorm:"type:text" json:"note"`
+	CreatedAt         time.Time `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt         time.Time `gorm:"autoUpdateTime" json:"updated_at"`
+}
+
+func (PurchaseRequestItem) TableName() string { return "purchase_request_items" }
+
+type PurchaseOrder struct {
+	ID                uuid.UUID           `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID           uuid.UUID           `gorm:"type:uuid;not null;index:idx_purchase_orders_store_id" json:"store_id"`
+	PurchaseRequestID uuid.UUID           `gorm:"type:uuid;not null" json:"purchase_request_id"`
+	SupplierID        uuid.UUID           `gorm:"type:uuid;not null" json:"supplier_id"`
+	PONumber          string              `gorm:"type:varchar(40);not null" json:"po_number"`
+	Status            string              `gorm:"type:varchar(24);not null;default:ORDERED" json:"status"`
+	OrderedAt         time.Time           `gorm:"type:timestamptz;not null" json:"ordered_at"`
+	Note              string              `gorm:"type:text" json:"note"`
+	CreatedBy         uuid.UUID           `gorm:"type:uuid;not null" json:"created_by"`
+	CreatedAt         time.Time           `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt         time.Time           `gorm:"autoUpdateTime" json:"updated_at"`
+	Items             []PurchaseOrderItem `gorm:"foreignKey:PurchaseOrderID" json:"items,omitempty"`
+}
+
+func (PurchaseOrder) TableName() string { return "purchase_orders" }
+
+type PurchaseOrderItem struct {
+	ID                        uuid.UUID       `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID                   uuid.UUID       `gorm:"type:uuid;not null;index:idx_purchase_order_items_store_id" json:"store_id"`
+	PurchaseOrderID           uuid.UUID       `gorm:"type:uuid;not null" json:"purchase_order_id"`
+	ProductSKUID              uuid.UUID       `gorm:"type:uuid;not null" json:"product_sku_id"`
+	OrderQty                  int32           `gorm:"not null" json:"order_qty"`
+	PurchaseUnit              string          `gorm:"type:varchar(50);not null" json:"purchase_unit"`
+	StockUnitsPerPurchaseUnit int32           `gorm:"not null" json:"stock_units_per_purchase_unit"`
+	UnitPrice                 decimal.Decimal `gorm:"type:numeric(15,2);not null" json:"unit_price"`
+	CreatedAt                 time.Time       `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt                 time.Time       `gorm:"autoUpdateTime" json:"updated_at"`
+}
+
+func (PurchaseOrderItem) TableName() string { return "purchase_order_items" }
+
+type GoodsReceipt struct {
+	ID              uuid.UUID          `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID         uuid.UUID          `gorm:"type:uuid;not null;index:idx_goods_receipts_store_id" json:"store_id"`
+	PurchaseOrderID uuid.UUID          `gorm:"type:uuid;not null" json:"purchase_order_id"`
+	ReceiptNumber   string             `gorm:"type:varchar(40);not null" json:"receipt_number"`
+	Status          string             `gorm:"type:varchar(12);not null;default:DRAFT" json:"status"`
+	ReceivedBy      uuid.UUID          `gorm:"type:uuid;not null" json:"received_by"`
+	ReceivedAt      time.Time          `gorm:"type:timestamptz;not null" json:"received_at"`
+	Note            string             `gorm:"type:text" json:"note"`
+	CreatedAt       time.Time          `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt       time.Time          `gorm:"autoUpdateTime" json:"updated_at"`
+	Items           []GoodsReceiptItem `gorm:"foreignKey:GoodsReceiptID" json:"items,omitempty"`
+}
+
+func (GoodsReceipt) TableName() string { return "goods_receipts" }
+
+type GoodsReceiptItem struct {
+	ID                  uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID             uuid.UUID  `gorm:"type:uuid;not null;index:idx_goods_receipt_items_store_id" json:"store_id"`
+	GoodsReceiptID      uuid.UUID  `gorm:"type:uuid;not null" json:"goods_receipt_id"`
+	PurchaseOrderItemID uuid.UUID  `gorm:"type:uuid;not null" json:"purchase_order_item_id"`
+	ReceivedQty         int32      `gorm:"not null" json:"received_qty"`
+	AcceptedQty         int32      `gorm:"not null" json:"accepted_qty"`
+	DamagedQty          int32      `gorm:"not null" json:"damaged_qty"`
+	BatchNumber         string     `gorm:"type:varchar(100)" json:"batch_number"`
+	ExpiryDate          *time.Time `gorm:"type:date" json:"expiry_date,omitempty"`
+	CreatedAt           time.Time  `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt           time.Time  `gorm:"autoUpdateTime" json:"updated_at"`
+}
+
+func (GoodsReceiptItem) TableName() string { return "goods_receipt_items" }
+
+type SupplierInvoice struct {
+	ID            uuid.UUID             `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID       uuid.UUID             `gorm:"type:uuid;not null;index:idx_supplier_invoices_store_id" json:"store_id"`
+	SupplierID    uuid.UUID             `gorm:"type:uuid;not null" json:"supplier_id"`
+	InvoiceNumber string                `gorm:"type:varchar(100);not null" json:"invoice_number"`
+	InvoiceDate   time.Time             `gorm:"type:date;not null" json:"invoice_date"`
+	DueDate       *time.Time            `gorm:"type:date" json:"due_date,omitempty"`
+	Subtotal      decimal.Decimal       `gorm:"type:numeric(15,2);not null" json:"subtotal"`
+	TaxAmount     decimal.Decimal       `gorm:"type:numeric(15,2);not null;default:0" json:"tax_amount"`
+	TotalAmount   decimal.Decimal       `gorm:"type:numeric(15,2);not null" json:"total_amount"`
+	Status        string                `gorm:"type:varchar(10);not null;default:DRAFT" json:"status"`
+	PostedBy      *uuid.UUID            `gorm:"type:uuid" json:"posted_by,omitempty"`
+	PostedAt      *time.Time            `gorm:"type:timestamptz" json:"posted_at,omitempty"`
+	CreatedAt     time.Time             `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt     time.Time             `gorm:"autoUpdateTime" json:"updated_at"`
+	Items         []SupplierInvoiceItem `gorm:"foreignKey:SupplierInvoiceID" json:"items,omitempty"`
+}
+
+func (SupplierInvoice) TableName() string { return "supplier_invoices" }
+
+type SupplierInvoiceItem struct {
+	ID                 uuid.UUID       `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID            uuid.UUID       `gorm:"type:uuid;not null;index:idx_supplier_invoice_items_store_id" json:"store_id"`
+	SupplierInvoiceID  uuid.UUID       `gorm:"type:uuid;not null" json:"supplier_invoice_id"`
+	GoodsReceiptItemID uuid.UUID       `gorm:"type:uuid;not null" json:"goods_receipt_item_id"`
+	InvoiceQty         int32           `gorm:"not null" json:"invoice_qty"`
+	UnitPrice          decimal.Decimal `gorm:"type:numeric(15,2);not null" json:"unit_price"`
+	CreatedAt          time.Time       `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt          time.Time       `gorm:"autoUpdateTime" json:"updated_at"`
+}
+
+func (SupplierInvoiceItem) TableName() string { return "supplier_invoice_items" }
+
+type SupplierPayment struct {
+	ID            uuid.UUID                   `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID       uuid.UUID                   `gorm:"type:uuid;not null;index:idx_supplier_payments_store_id" json:"store_id"`
+	SupplierID    uuid.UUID                   `gorm:"type:uuid;not null" json:"supplier_id"`
+	PaymentMethod string                      `gorm:"type:varchar(30);not null" json:"payment_method"`
+	Amount        decimal.Decimal             `gorm:"type:numeric(15,2);not null" json:"amount"`
+	Reference     string                      `gorm:"type:varchar(150)" json:"reference"`
+	PaidAt        time.Time                   `gorm:"type:timestamptz;not null" json:"paid_at"`
+	CreatedBy     uuid.UUID                   `gorm:"type:uuid;not null" json:"created_by"`
+	Note          string                      `gorm:"type:text" json:"note"`
+	CreatedAt     time.Time                   `gorm:"autoCreateTime" json:"created_at"`
+	Allocations   []SupplierPaymentAllocation `gorm:"foreignKey:SupplierPaymentID" json:"allocations,omitempty"`
+}
+
+func (SupplierPayment) TableName() string { return "supplier_payments" }
+
+type SupplierPaymentAllocation struct {
+	ID                uuid.UUID       `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID           uuid.UUID       `gorm:"type:uuid;not null;index:idx_supplier_payment_allocations_store_id" json:"store_id"`
+	SupplierPaymentID uuid.UUID       `gorm:"type:uuid;not null" json:"supplier_payment_id"`
+	SupplierInvoiceID uuid.UUID       `gorm:"type:uuid;not null" json:"supplier_invoice_id"`
+	Amount            decimal.Decimal `gorm:"type:numeric(15,2);not null" json:"amount"`
+	CreatedAt         time.Time       `gorm:"autoCreateTime" json:"created_at"`
+}
+
+func (SupplierPaymentAllocation) TableName() string { return "supplier_payment_allocations" }

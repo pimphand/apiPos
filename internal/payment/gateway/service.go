@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -95,7 +96,7 @@ func (s *Service) ListAccounts(ctx context.Context) ([]AccountStatus, error) {
 			if account, ok := byKey[provider+":"+environment]; ok {
 				status.Configured = len(account.EncryptedCredentials) > 0
 				status.Enabled = account.Enabled
-				status.Active = account.Active
+				status.Active = account.Active && account.ConnectionVerifiedAt != nil
 				status.ServerKeyHint = account.ServerKeyHint
 				status.ClientKeyHint = account.ClientKeyHint
 				status.SignatureKeyHint = account.SignatureKeyHint
@@ -134,7 +135,7 @@ func (s *Service) SaveAccount(ctx context.Context, provider, environment string,
 	}
 	err = s.repos.DB().WithContext(ctx).Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "store_id"}, {Name: "provider"}, {Name: "environment"}},
-		DoUpdates: clause.AssignmentColumns([]string{"encrypted_credentials", "server_key_hint", "client_key_hint", "signature_key_hint", "enabled", "updated_at"}),
+		DoUpdates: clause.AssignmentColumns([]string{"encrypted_credentials", "server_key_hint", "client_key_hint", "signature_key_hint", "enabled", "active", "connection_verified_at", "updated_at"}),
 	}).Create(&account).Error
 	if err != nil {
 		return apperror.Wrap(apperror.ErrInternal, "Failed to save payment gateway credentials", err)
@@ -153,6 +154,30 @@ func (s *Service) ActivateAccount(ctx context.Context, provider, environment str
 	if provider != ProviderMidtrans || !validEnvironment(environment) {
 		return apperror.Wrap(apperror.ErrInvalidRequest, "Unsupported payment gateway or environment", nil)
 	}
+	if s.keyErr != nil {
+		return apperror.Wrap(apperror.ErrFailedPrecondition, "Payment credential encryption is not configured", nil)
+	}
+	var probedAccount gormdb.PaymentGatewayAccount
+	if err := s.repos.DB().WithContext(ctx).
+		Where("store_id = ? AND provider = ? AND environment = ? AND enabled = TRUE", storeID, provider, environment).
+		First(&probedAccount).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return apperror.Wrap(apperror.ErrFailedPrecondition, "Configure this provider before activating it", nil)
+		}
+		return apperror.Wrap(apperror.ErrInternal, "Failed to load payment gateway credentials", err)
+	}
+	credentials, err := decryptCredentials(s.key, probedAccount.EncryptedCredentials)
+	if err != nil {
+		return apperror.Wrap(apperror.ErrFailedPrecondition, "Payment gateway credentials could not be read", nil)
+	}
+	providerAdapter := s.providers[provider]
+	if providerAdapter == nil {
+		return apperror.Wrap(apperror.ErrFailedPrecondition, "Payment provider adapter is unavailable", nil)
+	}
+	if err := verifyProviderConnection(ctx, providerAdapter, credentials, environment); err != nil {
+		return err
+	}
+
 	err = s.repos.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var store gormdb.Store
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", storeID).First(&store).Error; err != nil {
@@ -167,13 +192,37 @@ func (s *Service) ActivateAccount(ctx context.Context, provider, environment str
 			}
 			return err
 		}
+		if !bytes.Equal(account.EncryptedCredentials, probedAccount.EncryptedCredentials) {
+			return apperror.Wrap(apperror.ErrFailedPrecondition, "Payment gateway credentials changed during verification; activate again", nil)
+		}
 		if err := tx.Model(&gormdb.PaymentGatewayAccount{}).Where("store_id = ?", storeID).Update("active", false).Error; err != nil {
 			return err
 		}
-		return tx.Model(&account).Update("active", true).Error
+		return tx.Model(&account).Updates(map[string]any{
+			"active": true, "connection_verified_at": time.Now(),
+		}).Error
 	})
 	if err != nil {
+		var appErr *apperror.AppError
+		if errors.As(err, &appErr) {
+			return err
+		}
 		return apperror.Wrap(apperror.ErrInternal, "Failed to activate payment gateway", err)
+	}
+	return nil
+}
+
+func verifyProviderConnection(ctx context.Context, provider Provider, credentials Credentials, environment string) error {
+	orderID := "CONNECTION-CHECK-" + uuid.NewString()
+	status, err := provider.GetStatus(ctx, credentials, environment, orderID)
+	if errors.Is(err, ErrTransactionNotFound) {
+		return nil
+	}
+	if err != nil {
+		return apperror.Wrap(apperror.ErrFailedPrecondition, "Payment gateway authentication or connection check failed", nil)
+	}
+	if status == nil || status.OrderID != orderID || !matchesMerchant(credentials, status) {
+		return apperror.Wrap(apperror.ErrFailedPrecondition, "Payment gateway returned an unexpected connection check result", nil)
 	}
 	return nil
 }
@@ -264,9 +313,7 @@ func (s *Service) initiate(ctx context.Context, saleID string, storeID uuid.UUID
 		FinishURL: s.callbackURL("success", attempt, &sale, public),
 		ErrorURL:  s.callbackURL("failure", attempt, &sale, public),
 	}
-	if public {
-		input.EnabledPayments = []string{"other_qris"}
-	}
+	input.EnabledPayments = []string{"other_qris"}
 	result, err := provider.CreateCheckout(ctx, credentials, attempt.Environment, input)
 	if err != nil {
 		var ambiguous *AmbiguousError
@@ -321,6 +368,13 @@ func (s *Service) startOrReuseAttempt(ctx context.Context, sale *gormdb.Sale, am
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
 			return err
 		}
+		var method gormdb.StorePaymentMethod
+		if err := tx.Where("store_id = ? AND code = ? AND enabled = TRUE", sale.StoreID, "QRIS").First(&method).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return apperror.Wrap(apperror.ErrFailedPrecondition, "QRIS is disabled for this store", nil)
+			}
+			return err
+		}
 		var expiresAt *time.Time
 		if lockedSale.OrderSource == "SELF_ORDER" {
 			if selforder.PaymentExpiredAt(lockedSale.CreatedAt, time.Now()) {
@@ -330,7 +384,7 @@ func (s *Service) startOrReuseAttempt(ctx context.Context, sale *gormdb.Sale, am
 			expiresAt = &expires
 		}
 		var account gormdb.PaymentGatewayAccount
-		if err := tx.Where("store_id = ? AND active = TRUE AND enabled = TRUE", sale.StoreID).First(&account).Error; err != nil {
+		if err := tx.Where("store_id = ? AND active = TRUE AND enabled = TRUE AND connection_verified_at IS NOT NULL", sale.StoreID).First(&account).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return apperror.Wrap(apperror.ErrFailedPrecondition, "Online payment is not configured for this store", nil)
 			}
@@ -692,11 +746,13 @@ func normalizeStatus(status *ProviderStatus) (string, error) {
 
 func paymentMethod(providerMethod string) string {
 	switch strings.ToLower(providerMethod) {
+	case "qris":
+		return "QRIS"
 	case "credit_card":
 		return "CARD"
 	case "bank_transfer", "echannel", "permata", "bca_va":
 		return "BANK_TRANSFER"
-	case "gopay", "shopeepay", "qris", "dana", "ovo", "linkaja":
+	case "gopay", "shopeepay", "dana", "ovo", "linkaja":
 		return "EWALLET"
 	default:
 		return "OTHER"

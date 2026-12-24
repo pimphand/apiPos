@@ -97,6 +97,10 @@
     {
       "name": "Kitchen Display System",
       "description": "Store-scoped bar, kitchen, and ready-to-serve queues"
+    },
+    {
+      "name": "Purchasing",
+      "description": "Suppliers, purchase requests, purchase orders, receiving, supplier invoices, payments, and balances."
     }
   ],
   "host": "localhost:8080",
@@ -2028,43 +2032,110 @@
     },
     "/api/v1/product-skus/{sku_id}/recipe": {
       "get": {
-        "tags": ["Product SKUs"],
+        "tags": [
+          "Product SKUs"
+        ],
         "summary": "Get SKU Recipe",
         "description": "Get recipe ingredients and the number of menu items currently available from ingredient stock.",
         "operationId": "productsku_get_recipe",
-        "security": [{"BearerAuth": []}],
-        "parameters": [{"name": "sku_id", "in": "path", "type": "string", "required": true}],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sku_id",
+            "in": "path",
+            "type": "string",
+            "required": true
+          }
+        ],
         "responses": {
-          "200": {"description": "SKU recipe", "schema": {"$ref": "#/definitions/RecipeResponse"}},
-          "404": {"$ref": "#/definitions/ErrorResponse"}
+          "200": {
+            "description": "SKU recipe",
+            "schema": {
+              "$ref": "#/definitions/RecipeResponse"
+            }
+          },
+          "404": {
+            "$ref": "#/definitions/ErrorResponse"
+          }
         }
       },
       "put": {
-        "tags": ["Product SKUs"],
+        "tags": [
+          "Product SKUs"
+        ],
         "summary": "Replace SKU Recipe",
         "description": "Replace all ingredients and quantities for one output SKU. Quantities use the ingredient SKU's base unit.",
         "operationId": "productsku_replace_recipe",
-        "security": [{"BearerAuth": []}],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "parameters": [
-          {"name": "sku_id", "in": "path", "type": "string", "required": true},
-          {"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/ReplaceRecipeRequest"}}
+          {
+            "name": "sku_id",
+            "in": "path",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ReplaceRecipeRequest"
+            }
+          }
         ],
         "responses": {
-          "200": {"description": "Updated SKU recipe", "schema": {"$ref": "#/definitions/RecipeResponse"}},
-          "400": {"$ref": "#/definitions/ErrorResponse"},
-          "404": {"$ref": "#/definitions/ErrorResponse"}
+          "200": {
+            "description": "Updated SKU recipe",
+            "schema": {
+              "$ref": "#/definitions/RecipeResponse"
+            }
+          },
+          "400": {
+            "$ref": "#/definitions/ErrorResponse"
+          },
+          "404": {
+            "$ref": "#/definitions/ErrorResponse"
+          }
         }
       },
       "delete": {
-        "tags": ["Product SKUs"],
+        "tags": [
+          "Product SKUs"
+        ],
         "summary": "Delete SKU Recipe",
         "description": "Remove recipe tracking and set the SKU's direct stock to its currently available recipe count.",
         "operationId": "productsku_delete_recipe",
-        "security": [{"BearerAuth": []}],
-        "parameters": [{"name": "sku_id", "in": "path", "type": "string", "required": true}],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sku_id",
+            "in": "path",
+            "type": "string",
+            "required": true
+          }
+        ],
         "responses": {
-          "200": {"description": "Recipe removed", "schema": {"$ref": "#/definitions/RecipeResponse"}},
-          "404": {"$ref": "#/definitions/ErrorResponse"}
+          "200": {
+            "description": "Recipe removed",
+            "schema": {
+              "$ref": "#/definitions/RecipeResponse"
+            }
+          },
+          "404": {
+            "$ref": "#/definitions/ErrorResponse"
+          }
         }
       }
     },
@@ -2707,19 +2778,45 @@
     },
     "/api/v1/sales/self-orders/active": {
       "get": {
-        "tags": ["Sales"],
+        "tags": [
+          "Sales"
+        ],
         "summary": "List Active Self-Orders",
         "description": "List pending self-orders from any date and paid self-orders from the current day in Jakarta time. The store is resolved from the authenticated user.",
         "operationId": "sale_list_active_self_orders",
-        "security": [{"BearerAuth": []}],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "parameters": [
-          {"name": "page", "in": "query", "type": "integer", "default": 1},
-          {"name": "per_page", "in": "query", "type": "integer", "default": 20, "maximum": 100}
+          {
+            "name": "page",
+            "in": "query",
+            "type": "integer",
+            "default": 1
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "type": "integer",
+            "default": 20,
+            "maximum": 100
+          }
         ],
         "responses": {
-          "200": {"description": "Active self-orders", "schema": {"$ref": "#/definitions/ListActiveSelfOrderSalesResponse"}},
-          "401": {"$ref": "#/definitions/ErrorResponse"},
-          "403": {"$ref": "#/definitions/ErrorResponse"}
+          "200": {
+            "description": "Active self-orders",
+            "schema": {
+              "$ref": "#/definitions/ListActiveSelfOrderSalesResponse"
+            }
+          },
+          "401": {
+            "$ref": "#/definitions/ErrorResponse"
+          },
+          "403": {
+            "$ref": "#/definitions/ErrorResponse"
+          }
         }
       }
     },
@@ -4174,25 +4271,42 @@
     },
     "/api/v1/realtime/ticket": {
       "post": {
-        "tags": ["Realtime"],
+        "tags": [
+          "Realtime"
+        ],
         "summary": "Issue WebSocket ticket",
         "description": "Issue a single-use ticket valid for up to 30 seconds. Offer pos-realtime and ticket.<ticket> in Sec-WebSocket-Protocol when connecting to /ws.",
         "operationId": "realtime_issue_ticket",
-        "security": [{"BearerAuth": []}],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Ticket issued",
             "schema": {
               "type": "object",
-              "required": ["ticket"],
+              "required": [
+                "ticket"
+              ],
               "properties": {
-                "ticket": {"type": "string", "example": "opaque-single-use-ticket"}
+                "ticket": {
+                  "type": "string",
+                  "example": "opaque-single-use-ticket"
+                }
               }
             }
           },
-          "401": {"$ref": "#/definitions/ErrorResponse"},
-          "429": {"$ref": "#/definitions/ErrorResponse"},
-          "500": {"$ref": "#/definitions/ErrorResponse"}
+          "401": {
+            "$ref": "#/definitions/ErrorResponse"
+          },
+          "429": {
+            "$ref": "#/definitions/ErrorResponse"
+          },
+          "500": {
+            "$ref": "#/definitions/ErrorResponse"
+          }
         }
       }
     },
@@ -4239,20 +4353,47 @@
     },
     "/api/v1/public/orders/{orderToken}/cashier-payment": {
       "post": {
-        "tags": ["Self Order"],
+        "tags": [
+          "Self Order"
+        ],
         "summary": "Request Payment at Cashier",
         "description": "Mark a pending public self-order as awaiting payment at the counter. The order remains PENDING until an authorized cashier records the payment.",
         "operationId": "selforder_request_cashier_payment",
         "parameters": [
-          {"name": "orderToken", "in": "path", "required": true, "type": "string"},
-          {"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/SelfOrderServiceRequestCashierPaymentBody"}}
+          {
+            "name": "orderToken",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/SelfOrderServiceRequestCashierPaymentBody"
+            }
+          }
         ],
         "responses": {
-          "200": {"description": "Cashier payment requested", "schema": {"$ref": "#/definitions/v1OrderResponse"}},
-          "400": {"$ref": "#/definitions/ErrorResponse"},
-          "404": {"$ref": "#/definitions/ErrorResponse"},
-          "409": {"$ref": "#/definitions/ErrorResponse"},
-          "429": {"$ref": "#/definitions/ErrorResponse"}
+          "200": {
+            "description": "Cashier payment requested",
+            "schema": {
+              "$ref": "#/definitions/v1OrderResponse"
+            }
+          },
+          "400": {
+            "$ref": "#/definitions/ErrorResponse"
+          },
+          "404": {
+            "$ref": "#/definitions/ErrorResponse"
+          },
+          "409": {
+            "$ref": "#/definitions/ErrorResponse"
+          },
+          "429": {
+            "$ref": "#/definitions/ErrorResponse"
+          }
         }
       }
     },
@@ -4312,12 +4453,20 @@
     },
     "/api/v1/ingredients/import": {
       "post": {
-        "tags": ["Ingredients"],
+        "tags": [
+          "Ingredients"
+        ],
         "summary": "Import Ingredients from CSV/Excel",
         "description": "Upload the CSV or XLSX ingredient template to create direct-stock ingredient SKUs. Units must be g, ml, or pcs. Optional cost_price_basis may be 1 or 1000 (default 1); cost_price is converted to the price for one selected unit before recipe costing.",
         "operationId": "ingredient_import",
-        "security": [{"BearerAuth": []}],
-        "consumes": ["multipart/form-data"],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "consumes": [
+          "multipart/form-data"
+        ],
         "parameters": [
           {
             "in": "formData",
@@ -4328,284 +4477,2309 @@
           }
         ],
         "responses": {
-          "200": {"description": "Import result summary", "schema": {"$ref": "#/definitions/v1ImportResult"}},
-          "400": {"description": "Invalid file or row values"},
-          "401": {"description": "Unauthenticated"},
-          "403": {"description": "Missing products.create permission"},
-          "500": {"description": "Failed to check permissions"}
+          "200": {
+            "description": "Import result summary",
+            "schema": {
+              "$ref": "#/definitions/v1ImportResult"
+            }
+          },
+          "400": {
+            "description": "Invalid file or row values"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Missing products.create permission"
+          },
+          "500": {
+            "description": "Failed to check permissions"
+          }
         }
       }
     },
     "/api/v1/ingredients/import-sample": {
       "get": {
-        "tags": ["Ingredients"],
+        "tags": [
+          "Ingredients"
+        ],
         "summary": "Download Ingredient Import Template",
         "description": "Download a sample CSV with name, sku, category, cost_price, cost_price_basis, stock, minimum_stock, and unit columns. Basis 1000 means cost_price is the amount for 1,000 selected units; stock uses that same unit.",
         "operationId": "ingredient_import_sample",
-        "produces": ["text/csv"],
+        "produces": [
+          "text/csv"
+        ],
         "responses": {
-          "200": {"description": "CSV file download", "schema": {"type": "file"}}
+          "200": {
+            "description": "CSV file download",
+            "schema": {
+              "type": "file"
+            }
+          }
         }
       }
     },
     "/api/v1/ingredients/export": {
       "get": {
-        "tags": ["Ingredients"],
+        "tags": [
+          "Ingredients"
+        ],
         "summary": "Export Ingredients",
         "description": "Download all ingredient SKUs for the authenticated store as CSV.",
         "operationId": "ingredient_export",
-        "security": [{"BearerAuth": []}],
-        "produces": ["text/csv"],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "produces": [
+          "text/csv"
+        ],
         "responses": {
-          "200": {"description": "CSV file download", "schema": {"type": "file"}},
-          "401": {"description": "Unauthenticated"},
-          "403": {"description": "Missing products.read permission"},
-          "500": {"description": "Failed to check permissions or export ingredients"}
+          "200": {
+            "description": "CSV file download",
+            "schema": {
+              "type": "file"
+            }
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Missing products.read permission"
+          },
+          "500": {
+            "description": "Failed to check permissions or export ingredients"
+          }
         }
       }
     },
     "/api/v1/recipes/import": {
       "post": {
-        "tags": ["Recipes"],
+        "tags": [
+          "Recipes"
+        ],
         "summary": "Import Recipes from CSV or XLSX",
         "description": "Each row defines one ingredient quantity. Rows sharing product_sku form one recipe product; ingredient cost is calculated from unit cost multiplied by quantity.",
         "operationId": "recipe_import",
-        "security": [{"BearerAuth": []}],
-        "consumes": ["multipart/form-data"],
-        "parameters": [{"in": "formData", "name": "file", "type": "file", "required": true, "description": "CSV or XLSX file (max 10 MB)"}],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "consumes": [
+          "multipart/form-data"
+        ],
+        "parameters": [
+          {
+            "in": "formData",
+            "name": "file",
+            "type": "file",
+            "required": true,
+            "description": "CSV or XLSX file (max 10 MB)"
+          }
+        ],
         "responses": {
-          "200": {"description": "Import result summary", "schema": {"$ref": "#/definitions/v1ImportResult"}},
-          "400": {"description": "Invalid file or recipe row values"},
-          "401": {"description": "Unauthenticated"},
-          "403": {"description": "Missing products.create permission"}
+          "200": {
+            "description": "Import result summary",
+            "schema": {
+              "$ref": "#/definitions/v1ImportResult"
+            }
+          },
+          "400": {
+            "description": "Invalid file or recipe row values"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Missing products.create permission"
+          }
         }
       }
     },
     "/api/v1/recipes/import-sample": {
       "get": {
-        "tags": ["Recipes"],
+        "tags": [
+          "Recipes"
+        ],
         "summary": "Download Recipe Import Template",
         "description": "Download a CSV template with one row per recipe ingredient.",
         "operationId": "recipe_import_sample",
-        "produces": ["text/csv"],
-        "responses": {"200": {"description": "CSV file download", "schema": {"type": "file"}}}
+        "produces": [
+          "text/csv"
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV file download",
+            "schema": {
+              "type": "file"
+            }
+          }
+        }
       }
     },
     "/api/v1/settings/payment-gateways": {
       "get": {
-        "tags": ["Settings"],
+        "tags": [
+          "Settings"
+        ],
         "summary": "List Payment Gateway Settings",
         "description": "Lists supported providers and safe configuration state for the authenticated store. Secret values are never returned.",
         "operationId": "settings_payment_gateways_list",
-        "security": [{"BearerAuth": []}],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "responses": {
-          "200": {"description": "Provider configurations", "schema": {"$ref": "#/definitions/PaymentGatewayAccountsResponse"}},
-          "401": {"$ref": "#/definitions/ErrorResponse"}
+          "200": {
+            "description": "Provider configurations",
+            "schema": {
+              "$ref": "#/definitions/PaymentGatewayAccountsResponse"
+            }
+          },
+          "401": {
+            "$ref": "#/definitions/ErrorResponse"
+          }
         }
       }
     },
     "/api/v1/settings/payment-gateways/{provider}/{environment}": {
       "put": {
-        "tags": ["Settings"],
+        "tags": [
+          "Settings"
+        ],
         "summary": "Save Payment Gateway Credentials",
         "description": "Stores Midtrans sandbox or production credentials encrypted on the server. The response contains masked hints only.",
         "operationId": "settings_payment_gateways_save",
-        "security": [{"BearerAuth": []}],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "parameters": [
-          {"name": "provider", "in": "path", "required": true, "type": "string", "enum": ["MIDTRANS"]},
-          {"name": "environment", "in": "path", "required": true, "type": "string", "enum": ["SANDBOX", "PRODUCTION"]},
-          {"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/SavePaymentGatewayAccountRequest"}}
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "enum": [
+              "MIDTRANS"
+            ]
+          },
+          {
+            "name": "environment",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "enum": [
+              "SANDBOX",
+              "PRODUCTION"
+            ]
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/SavePaymentGatewayAccountRequest"
+            }
+          }
         ],
         "responses": {
-          "200": {"description": "Updated provider configurations", "schema": {"$ref": "#/definitions/PaymentGatewayAccountsResponse"}},
-          "400": {"$ref": "#/definitions/ErrorResponse"},
-          "403": {"$ref": "#/definitions/ErrorResponse"}
+          "200": {
+            "description": "Updated provider configurations",
+            "schema": {
+              "$ref": "#/definitions/PaymentGatewayAccountsResponse"
+            }
+          },
+          "400": {
+            "$ref": "#/definitions/ErrorResponse"
+          },
+          "403": {
+            "$ref": "#/definitions/ErrorResponse"
+          }
         }
       }
     },
     "/api/v1/settings/payment-gateways/{provider}/{environment}/activate": {
       "post": {
-        "tags": ["Settings"],
+        "tags": [
+          "Settings"
+        ],
         "summary": "Activate Payment Gateway",
         "description": "Activates one configured provider environment for new checkouts. Existing attempts retain their provider and environment.",
         "operationId": "settings_payment_gateways_activate",
-        "security": [{"BearerAuth": []}],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "parameters": [
-          {"name": "provider", "in": "path", "required": true, "type": "string"},
-          {"name": "environment", "in": "path", "required": true, "type": "string"}
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "environment",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
         ],
         "responses": {
-          "200": {"description": "Updated provider configurations", "schema": {"$ref": "#/definitions/PaymentGatewayAccountsResponse"}},
-          "400": {"$ref": "#/definitions/ErrorResponse"},
-          "403": {"$ref": "#/definitions/ErrorResponse"}
+          "200": {
+            "description": "Updated provider configurations",
+            "schema": {
+              "$ref": "#/definitions/PaymentGatewayAccountsResponse"
+            }
+          },
+          "400": {
+            "$ref": "#/definitions/ErrorResponse"
+          },
+          "403": {
+            "$ref": "#/definitions/ErrorResponse"
+          }
         }
       }
     },
     "/api/v1/payments/gateway/checkout": {
       "post": {
-        "tags": ["Payments"],
+        "tags": [
+          "Payments"
+        ],
         "summary": "Start Online Payment",
         "description": "Creates or resumes a provider checkout for a pending sale. Amount, store, and provider order ID are loaded server-side.",
         "operationId": "payment_gateway_checkout_create",
-        "security": [{"BearerAuth": []}],
-        "parameters": [{"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/CreateGatewayCheckoutRequest"}}],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CreateGatewayCheckoutRequest"
+            }
+          }
+        ],
         "responses": {
-          "200": {"description": "Customer checkout action", "schema": {"$ref": "#/definitions/GatewayCheckoutResponse"}},
-          "400": {"$ref": "#/definitions/ErrorResponse"},
-          "403": {"$ref": "#/definitions/ErrorResponse"}
+          "200": {
+            "description": "Customer checkout action",
+            "schema": {
+              "$ref": "#/definitions/GatewayCheckoutResponse"
+            }
+          },
+          "400": {
+            "$ref": "#/definitions/ErrorResponse"
+          },
+          "403": {
+            "$ref": "#/definitions/ErrorResponse"
+          }
         }
       }
     },
     "/api/v1/payments/gateway/attempts/{attemptId}": {
       "get": {
-        "tags": ["Payments"],
+        "tags": [
+          "Payments"
+        ],
         "summary": "Check Online Payment Status",
         "description": "Queries the provider server-to-server. Browser callbacks are never accepted as proof of payment.",
         "operationId": "payment_gateway_checkout_status",
-        "security": [{"BearerAuth": []}],
-        "parameters": [{"name": "attemptId", "in": "path", "required": true, "type": "string"}],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "attemptId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
         "responses": {
-          "200": {"description": "Current payment attempt status", "schema": {"$ref": "#/definitions/GatewayCheckoutResponse"}},
-          "404": {"$ref": "#/definitions/ErrorResponse"}
+          "200": {
+            "description": "Current payment attempt status",
+            "schema": {
+              "$ref": "#/definitions/GatewayCheckoutResponse"
+            }
+          },
+          "404": {
+            "$ref": "#/definitions/ErrorResponse"
+          }
         }
       }
     },
     "/api/v1/public/orders/{orderToken}/checkout": {
       "post": {
-        "tags": ["Self Order"],
+        "tags": [
+          "Self Order"
+        ],
         "summary": "Start Self-Order Online Payment",
         "description": "Starts a Midtrans checkout using the order token as authorization. The server loads the amount and tenant from the order.",
         "operationId": "selforder_gateway_checkout_create",
-        "parameters": [{"name": "orderToken", "in": "path", "required": true, "type": "string"}],
+        "parameters": [
+          {
+            "name": "orderToken",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
         "responses": {
-          "200": {"description": "Customer checkout action", "schema": {"$ref": "#/definitions/PublicGatewayCheckoutResponse"}},
-          "400": {"$ref": "#/definitions/ErrorResponse"},
-          "404": {"$ref": "#/definitions/ErrorResponse"}
+          "200": {
+            "description": "Customer checkout action",
+            "schema": {
+              "$ref": "#/definitions/PublicGatewayCheckoutResponse"
+            }
+          },
+          "400": {
+            "$ref": "#/definitions/ErrorResponse"
+          },
+          "404": {
+            "$ref": "#/definitions/ErrorResponse"
+          }
         }
       }
     },
     "/api/v1/public/orders/{orderToken}/payment-status": {
       "get": {
-        "tags": ["Self Order"],
+        "tags": [
+          "Self Order"
+        ],
         "summary": "Check Self-Order Online Payment Status",
         "description": "Uses the order token to query provider status server-to-server.",
         "operationId": "selforder_gateway_checkout_status",
-        "parameters": [{"name": "orderToken", "in": "path", "required": true, "type": "string"}],
+        "parameters": [
+          {
+            "name": "orderToken",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
         "responses": {
-          "200": {"description": "Current payment attempt status", "schema": {"$ref": "#/definitions/PublicGatewayCheckoutResponse"}},
-          "404": {"$ref": "#/definitions/ErrorResponse"}
+          "200": {
+            "description": "Current payment attempt status",
+            "schema": {
+              "$ref": "#/definitions/PublicGatewayCheckoutResponse"
+            }
+          },
+          "404": {
+            "$ref": "#/definitions/ErrorResponse"
+          }
         }
       }
     },
     "/api/v1/public/orders/{orderToken}/receipt": {
       "get": {
-        "tags": ["Self Order"],
+        "tags": [
+          "Self Order"
+        ],
         "summary": "Get Paid Self-Order Receipt",
         "description": "Returns an online receipt after the order is paid. The order token authorizes access to this public receipt.",
         "operationId": "selforder_public_receipt_get",
-        "parameters": [{"name": "orderToken", "in": "path", "required": true, "type": "string"}],
+        "parameters": [
+          {
+            "name": "orderToken",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
         "responses": {
-          "200": {"description": "Paid order receipt", "schema": {"$ref": "#/definitions/PublicOrderReceiptResponse"}},
-          "404": {"$ref": "#/definitions/ErrorResponse"},
-          "412": {"$ref": "#/definitions/ErrorResponse"}
+          "200": {
+            "description": "Paid order receipt",
+            "schema": {
+              "$ref": "#/definitions/PublicOrderReceiptResponse"
+            }
+          },
+          "404": {
+            "$ref": "#/definitions/ErrorResponse"
+          },
+          "412": {
+            "$ref": "#/definitions/ErrorResponse"
+          }
         }
       }
     },
     "/api/v1/payment-gateways/midtrans/notifications": {
       "post": {
-        "tags": ["Payments"],
+        "tags": [
+          "Payments"
+        ],
         "summary": "Receive Midtrans Notification",
         "description": "Public provider webhook. The backend verifies signature_key and confirms current provider status before finalizing the sale.",
         "operationId": "payment_gateway_midtrans_notification",
-        "parameters": [{"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/MidtransNotification"}}],
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/MidtransNotification"
+            }
+          }
+        ],
         "responses": {
-          "200": {"description": "Notification accepted", "schema": {"$ref": "#/definitions/PaymentGatewayNotificationResponse"}},
-          "400": {"$ref": "#/definitions/ErrorResponse"},
-          "401": {"description": "Invalid signature"},
-          "500": {"description": "Provider status could not be checked; Midtrans may retry"}
+          "200": {
+            "description": "Notification accepted",
+            "schema": {
+              "$ref": "#/definitions/PaymentGatewayNotificationResponse"
+            }
+          },
+          "400": {
+            "$ref": "#/definitions/ErrorResponse"
+          },
+          "401": {
+            "description": "Invalid signature"
+          },
+          "500": {
+            "description": "Provider status could not be checked; Midtrans may retry"
+          }
         }
       }
     },
     "/api/v1/kds/tickets": {
       "get": {
-        "tags": ["Kitchen Display System"],
+        "tags": [
+          "Kitchen Display System"
+        ],
         "summary": "List KDS tickets",
         "description": "List the authenticated store's station tickets or orders ready to serve. Responses omit customer, payment, and price data. store_name must match the authenticated user's store and never selects another tenant.",
         "operationId": "kds_list_tickets",
-        "security": [{"BearerAuth": []}],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "parameters": [
-          {"name": "store_name", "in": "query", "type": "string"},
-          {"name": "station", "in": "query", "type": "string", "enum": ["BAR", "KITCHEN", "READY_TO_SERVE"]},
-          {"name": "status", "in": "query", "type": "string", "enum": ["QUEUED", "PREPARING", "READY"]},
-          {"name": "page", "in": "query", "type": "integer", "default": 1},
-          {"name": "per_page", "in": "query", "type": "integer", "default": 20, "maximum": 100}
+          {
+            "name": "store_name",
+            "in": "query",
+            "type": "string"
+          },
+          {
+            "name": "station",
+            "in": "query",
+            "type": "string",
+            "enum": [
+              "BAR",
+              "KITCHEN",
+              "READY_TO_SERVE"
+            ]
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "PREPARING",
+              "READY"
+            ]
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "type": "integer",
+            "default": 1
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "type": "integer",
+            "default": 20,
+            "maximum": 100
+          }
         ],
         "responses": {
-          "200": {"description": "Store-scoped queue", "schema": {"$ref": "#/definitions/KDSListTicketsResponse"}},
-          "400": {"$ref": "#/definitions/ErrorResponse"},
-          "401": {"$ref": "#/definitions/ErrorResponse"},
-          "403": {"$ref": "#/definitions/ErrorResponse"}
+          "200": {
+            "description": "Store-scoped queue",
+            "schema": {
+              "$ref": "#/definitions/KDSListTicketsResponse"
+            }
+          },
+          "400": {
+            "$ref": "#/definitions/ErrorResponse"
+          },
+          "401": {
+            "$ref": "#/definitions/ErrorResponse"
+          },
+          "403": {
+            "$ref": "#/definitions/ErrorResponse"
+          }
         }
       }
     },
     "/api/v1/kds/tickets/{ticketId}/status": {
       "patch": {
-        "tags": ["Kitchen Display System"],
+        "tags": [
+          "Kitchen Display System"
+        ],
         "summary": "Update KDS ticket status",
         "description": "Move a ticket from QUEUED to PREPARING or from PREPARING to READY.",
         "operationId": "kds_update_ticket_status",
-        "security": [{"BearerAuth": []}],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "parameters": [
-          {"name": "ticketId", "in": "path", "required": true, "type": "string", "format": "uuid"},
-          {"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/KDSUpdateTicketStatusRequest"}}
+          {
+            "name": "ticketId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/KDSUpdateTicketStatusRequest"
+            }
+          }
         ],
         "responses": {
-          "200": {"description": "Ticket status updated", "schema": {"$ref": "#/definitions/KDSActionResponse"}},
-          "400": {"$ref": "#/definitions/ErrorResponse"},
-          "401": {"$ref": "#/definitions/ErrorResponse"},
-          "403": {"$ref": "#/definitions/ErrorResponse"},
-          "404": {"$ref": "#/definitions/ErrorResponse"},
-          "412": {"$ref": "#/definitions/ErrorResponse"}
+          "200": {
+            "description": "Ticket status updated",
+            "schema": {
+              "$ref": "#/definitions/KDSActionResponse"
+            }
+          },
+          "400": {
+            "$ref": "#/definitions/ErrorResponse"
+          },
+          "401": {
+            "$ref": "#/definitions/ErrorResponse"
+          },
+          "403": {
+            "$ref": "#/definitions/ErrorResponse"
+          },
+          "404": {
+            "$ref": "#/definitions/ErrorResponse"
+          },
+          "412": {
+            "$ref": "#/definitions/ErrorResponse"
+          }
         }
       }
     },
     "/api/v1/kds/tickets/{ticketId}/priority": {
       "patch": {
-        "tags": ["Kitchen Display System"],
+        "tags": [
+          "Kitchen Display System"
+        ],
         "summary": "Set KDS ticket priority",
         "description": "Set or clear manual priority for an active station ticket.",
         "operationId": "kds_set_ticket_priority",
-        "security": [{"BearerAuth": []}],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "parameters": [
-          {"name": "ticketId", "in": "path", "required": true, "type": "string", "format": "uuid"},
-          {"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/KDSSetTicketPriorityRequest"}}
+          {
+            "name": "ticketId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/KDSSetTicketPriorityRequest"
+            }
+          }
         ],
         "responses": {
-          "200": {"description": "Priority updated", "schema": {"$ref": "#/definitions/KDSActionResponse"}},
-          "401": {"$ref": "#/definitions/ErrorResponse"},
-          "403": {"$ref": "#/definitions/ErrorResponse"},
-          "404": {"$ref": "#/definitions/ErrorResponse"}
+          "200": {
+            "description": "Priority updated",
+            "schema": {
+              "$ref": "#/definitions/KDSActionResponse"
+            }
+          },
+          "401": {
+            "$ref": "#/definitions/ErrorResponse"
+          },
+          "403": {
+            "$ref": "#/definitions/ErrorResponse"
+          },
+          "404": {
+            "$ref": "#/definitions/ErrorResponse"
+          }
         }
       }
     },
     "/api/v1/kds/tickets/{ticketId}/served": {
       "post": {
-        "tags": ["Kitchen Display System"],
+        "tags": [
+          "Kitchen Display System"
+        ],
         "summary": "Mark order served",
         "description": "Complete an order after all station tickets are ready.",
         "operationId": "kds_mark_order_served",
-        "security": [{"BearerAuth": []}],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "parameters": [
-          {"name": "ticketId", "in": "path", "required": true, "type": "string", "format": "uuid"},
-          {"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/KDSMarkOrderServedRequest"}}
+          {
+            "name": "ticketId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/KDSMarkOrderServedRequest"
+            }
+          }
         ],
         "responses": {
-          "200": {"description": "Order marked served", "schema": {"$ref": "#/definitions/KDSActionResponse"}},
-          "401": {"$ref": "#/definitions/ErrorResponse"},
-          "403": {"$ref": "#/definitions/ErrorResponse"},
-          "404": {"$ref": "#/definitions/ErrorResponse"},
-          "412": {"$ref": "#/definitions/ErrorResponse"}
+          "200": {
+            "description": "Order marked served",
+            "schema": {
+              "$ref": "#/definitions/KDSActionResponse"
+            }
+          },
+          "401": {
+            "$ref": "#/definitions/ErrorResponse"
+          },
+          "403": {
+            "$ref": "#/definitions/ErrorResponse"
+          },
+          "404": {
+            "$ref": "#/definitions/ErrorResponse"
+          },
+          "412": {
+            "$ref": "#/definitions/ErrorResponse"
+          }
         }
+      }
+    },
+    "/api/v1/goods-receipts": {
+      "get": {
+        "operationId": "PurchasingService_ListGoodsReceipts",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListGoodsReceiptsResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "purchase_order_id",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List Goods Receipts",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      },
+      "post": {
+        "operationId": "PurchasingService_CreateGoodsReceipt",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GoodsReceiptResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "receipt",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1GoodsReceiptInput"
+            }
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Create Goods Receipt",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      }
+    },
+    "/api/v1/goods-receipts/{id}": {
+      "get": {
+        "operationId": "PurchasingService_GetGoodsReceipt",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GoodsReceiptResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Get Goods Receipt",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      },
+      "put": {
+        "operationId": "PurchasingService_UpdateGoodsReceipt",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GoodsReceiptResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "receipt",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1GoodsReceiptInput"
+            }
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Update Goods Receipt",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      }
+    },
+    "/api/v1/goods-receipts/{id}/post": {
+      "post": {
+        "operationId": "PurchasingService_PostGoodsReceipt",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GoodsReceiptResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Post Goods Receipt",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      }
+    },
+    "/api/v1/purchase-orders": {
+      "get": {
+        "operationId": "PurchasingService_ListPurchaseOrders",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListPurchaseOrdersResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "supplier_id",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List Purchase Orders",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      },
+      "post": {
+        "operationId": "PurchasingService_CreatePurchaseOrder",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PurchaseOrderResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreatePurchaseOrderRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Create Purchase Order",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      }
+    },
+    "/api/v1/purchase-orders/{id}": {
+      "get": {
+        "operationId": "PurchasingService_GetPurchaseOrder",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PurchaseOrderResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Get Purchase Order",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      }
+    },
+    "/api/v1/purchase-orders/{id}/cancel": {
+      "post": {
+        "operationId": "PurchasingService_CancelPurchaseOrder",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PurchaseOrderResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Cancel Purchase Order",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      }
+    },
+    "/api/v1/purchase-requests": {
+      "get": {
+        "operationId": "PurchasingService_ListPurchaseRequests",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListPurchaseRequestsResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "supplier_id",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List Purchase Requests",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      },
+      "post": {
+        "operationId": "PurchasingService_CreatePurchaseRequest",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PurchaseRequestResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "request",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1PurchaseRequestInput"
+            }
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Create Purchase Request",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      }
+    },
+    "/api/v1/purchase-requests/{id}": {
+      "get": {
+        "operationId": "PurchasingService_GetPurchaseRequest",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PurchaseRequestResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Get Purchase Request",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      },
+      "put": {
+        "operationId": "PurchasingService_UpdatePurchaseRequest",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PurchaseRequestResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "request",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1PurchaseRequestInput"
+            }
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Update Purchase Request",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      }
+    },
+    "/api/v1/purchase-requests/{id}/approve": {
+      "post": {
+        "operationId": "PurchasingService_ApprovePurchaseRequest",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PurchaseRequestResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Approve Purchase Request",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      }
+    },
+    "/api/v1/purchase-requests/{id}/reject": {
+      "post": {
+        "operationId": "PurchasingService_RejectPurchaseRequest",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PurchaseRequestResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PurchasingServiceRejectPurchaseRequestBody"
+            }
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Reject Purchase Request",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      }
+    },
+    "/api/v1/purchase-requests/{id}/submit": {
+      "post": {
+        "operationId": "PurchasingService_SubmitPurchaseRequest",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PurchaseRequestResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Submit Purchase Request",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      }
+    },
+    "/api/v1/reports/purchasing/by-supplier": {
+      "get": {
+        "operationId": "PurchasingService_GetSupplierPurchaseReport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SupplierPurchaseReportResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "supplier_id",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Get Supplier Purchase Report",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      }
+    },
+    "/api/v1/reports/purchasing/invoices-due": {
+      "get": {
+        "operationId": "PurchasingService_GetDueInvoices",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DueInvoicesResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "supplier_id",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Get Due Invoices",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      }
+    },
+    "/api/v1/reports/purchasing/summary": {
+      "get": {
+        "operationId": "PurchasingService_GetPurchasingSummary",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PurchasingSummaryResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "supplier_id",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Get Purchasing Summary",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      }
+    },
+    "/api/v1/reports/purchasing/supplier-balances": {
+      "get": {
+        "operationId": "PurchasingService_GetSupplierBalances",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SupplierBalancesResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "supplier_id",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Get Supplier Balances",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      }
+    },
+    "/api/v1/supplier-invoices": {
+      "get": {
+        "operationId": "PurchasingService_ListSupplierInvoices",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListSupplierInvoicesResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "supplier_id",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List Supplier Invoices",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      },
+      "post": {
+        "operationId": "PurchasingService_CreateSupplierInvoice",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SupplierInvoiceResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "invoice",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1SupplierInvoiceInput"
+            }
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Create Supplier Invoice",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      }
+    },
+    "/api/v1/supplier-invoices/{id}": {
+      "get": {
+        "operationId": "PurchasingService_GetSupplierInvoice",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SupplierInvoiceResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Get Supplier Invoice",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      },
+      "put": {
+        "operationId": "PurchasingService_UpdateSupplierInvoice",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SupplierInvoiceResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "invoice",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1SupplierInvoiceInput"
+            }
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Update Supplier Invoice",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      }
+    },
+    "/api/v1/supplier-invoices/{id}/post": {
+      "post": {
+        "operationId": "PurchasingService_PostSupplierInvoice",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SupplierInvoiceResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Post Supplier Invoice",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      }
+    },
+    "/api/v1/supplier-payments": {
+      "get": {
+        "operationId": "PurchasingService_ListSupplierPayments",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListSupplierPaymentsResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "supplier_id",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List Supplier Payments",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      },
+      "post": {
+        "operationId": "PurchasingService_CreateSupplierPayment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SupplierPaymentResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateSupplierPaymentRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Create Supplier Payment",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      }
+    },
+    "/api/v1/supplier-payments/{id}": {
+      "get": {
+        "operationId": "PurchasingService_GetSupplierPayment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SupplierPaymentResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Get Supplier Payment",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      }
+    },
+    "/api/v1/supplier-payments/{id}/allocations": {
+      "post": {
+        "operationId": "PurchasingService_AllocateSupplierPayment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SupplierPaymentResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PurchasingServiceAllocateSupplierPaymentBody"
+            }
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Allocate Supplier Payment",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      }
+    },
+    "/api/v1/suppliers": {
+      "get": {
+        "operationId": "PurchasingService_ListSuppliers",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListSuppliersResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "is_active",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List Suppliers",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      },
+      "post": {
+        "operationId": "PurchasingService_CreateSupplier",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SupplierResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "supplier",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1SupplierInput"
+            }
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Create Supplier",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      }
+    },
+    "/api/v1/suppliers/{id}": {
+      "get": {
+        "operationId": "PurchasingService_GetSupplier",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SupplierResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Get Supplier",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      },
+      "put": {
+        "operationId": "PurchasingService_UpdateSupplier",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SupplierResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "supplier",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1SupplierInput"
+            }
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Update Supplier",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      }
+    },
+    "/api/v1/suppliers/{supplier_id}/prices": {
+      "get": {
+        "operationId": "PurchasingService_ListSupplierPrices",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListSupplierPricesResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "supplier_id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List Supplier Prices",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
+      }
+    },
+    "/api/v1/suppliers/{supplier_id}/prices/{product_sku_id}": {
+      "put": {
+        "operationId": "PurchasingService_UpsertSupplierPrice",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SupplierPriceResponse"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "supplier_id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "product_sku_id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PurchasingServiceUpsertSupplierPriceBody"
+            }
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Upsert Supplier Price",
+        "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
       }
     }
   },
@@ -4613,163 +6787,489 @@
     "KDSListTicketsResponse": {
       "type": "object",
       "properties": {
-        "tickets": {"type": "array", "items": {"$ref": "#/definitions/KDSQueueTicket"}},
-        "total_count": {"type": "integer", "format": "int64"},
-        "page": {"type": "integer", "format": "int32"},
-        "per_page": {"type": "integer", "format": "int32"},
-        "store_name": {"type": "string"}
+        "tickets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/KDSQueueTicket"
+          }
+        },
+        "total_count": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "per_page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "store_name": {
+          "type": "string"
+        }
       }
     },
     "KDSQueueTicket": {
       "type": "object",
       "properties": {
-        "ticket_id": {"type": "string", "format": "uuid"},
-        "display_code": {"type": "string"},
-        "station": {"type": "string", "enum": ["BAR", "KITCHEN", "READY_TO_SERVE"]},
-        "status": {"type": "string", "enum": ["QUEUED", "PREPARING", "READY"]},
-        "is_priority": {"type": "boolean"},
-        "created_at": {"type": "string", "format": "date-time"},
-        "started_at": {"type": "string", "format": "date-time"},
-        "ready_at": {"type": "string", "format": "date-time"},
-        "table_no": {"type": "string"},
-        "notes": {"type": "string"},
-        "items": {"type": "array", "items": {"$ref": "#/definitions/KDSItem"}}
+        "ticket_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "display_code": {
+          "type": "string"
+        },
+        "station": {
+          "type": "string",
+          "enum": [
+            "BAR",
+            "KITCHEN",
+            "READY_TO_SERVE"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "QUEUED",
+            "PREPARING",
+            "READY"
+          ]
+        },
+        "is_priority": {
+          "type": "boolean"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "started_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ready_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "table_no": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/KDSItem"
+          }
+        }
       }
     },
     "KDSItem": {
       "type": "object",
       "properties": {
-        "name": {"type": "string"},
-        "quantity": {"type": "integer", "format": "int32"},
-        "variant": {"type": "string"}
+        "name": {
+          "type": "string"
+        },
+        "quantity": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "variant": {
+          "type": "string"
+        }
       }
     },
     "KDSUpdateTicketStatusRequest": {
       "type": "object",
-      "required": ["status"],
-      "properties": {"status": {"type": "string", "enum": ["PREPARING", "READY"]}}
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "PREPARING",
+            "READY"
+          ]
+        }
+      }
     },
     "KDSSetTicketPriorityRequest": {
       "type": "object",
-      "required": ["is_priority"],
-      "properties": {"is_priority": {"type": "boolean"}}
+      "required": [
+        "is_priority"
+      ],
+      "properties": {
+        "is_priority": {
+          "type": "boolean"
+        }
+      }
     },
-    "KDSMarkOrderServedRequest": {"type": "object"},
+    "KDSMarkOrderServedRequest": {
+      "type": "object"
+    },
     "KDSActionResponse": {
       "type": "object",
-      "properties": {"success": {"type": "boolean"}, "status": {"type": "string"}}
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        }
+      }
     },
     "CreateGatewayCheckoutRequest": {
       "type": "object",
-      "required": ["sale_id"],
-      "properties": {"sale_id": {"type": "string", "format": "uuid", "example": "550e8400-e29b-41d4-a716-446655440000"}}
+      "required": [
+        "sale_id"
+      ],
+      "properties": {
+        "sale_id": {
+          "type": "string",
+          "format": "uuid",
+          "example": "550e8400-e29b-41d4-a716-446655440000"
+        }
+      }
     },
     "GatewayCheckoutResponse": {
       "type": "object",
       "properties": {
-        "attempt_id": {"type": "string", "format": "uuid", "example": "6bc8ec0c-75fd-45c2-9e63-f9a9bcc04319"},
-        "sale_id": {"type": "string", "format": "uuid", "example": "550e8400-e29b-41d4-a716-446655440000"},
-        "provider": {"type": "string", "example": "MIDTRANS"},
-        "environment": {"type": "string", "example": "SANDBOX"},
-        "status": {"type": "string", "example": "PENDING"},
-        "amount": {"type": "number", "format": "double", "example": 110000},
-        "currency": {"type": "string", "example": "IDR"},
-        "client_key": {"type": "string", "example": "SB-Mid-client-example"},
-        "snap_js_url": {"type": "string", "format": "uri", "example": "https://app.sandbox.midtrans.com/snap/snap.js"},
-        "snap_token": {"type": "string", "example": "opaque-customer-checkout-token"},
-        "redirect_url": {"type": "string", "format": "uri", "example": "https://app.sandbox.midtrans.com/snap/v2/vtweb/example"},
-        "expires_at": {"type": "string", "format": "date-time", "example": "2026-12-22T10:00:00Z"}
+        "attempt_id": {
+          "type": "string",
+          "format": "uuid",
+          "example": "6bc8ec0c-75fd-45c2-9e63-f9a9bcc04319"
+        },
+        "sale_id": {
+          "type": "string",
+          "format": "uuid",
+          "example": "550e8400-e29b-41d4-a716-446655440000"
+        },
+        "provider": {
+          "type": "string",
+          "example": "MIDTRANS"
+        },
+        "environment": {
+          "type": "string",
+          "example": "SANDBOX"
+        },
+        "status": {
+          "type": "string",
+          "example": "PENDING"
+        },
+        "amount": {
+          "type": "number",
+          "format": "double",
+          "example": 110000
+        },
+        "currency": {
+          "type": "string",
+          "example": "IDR"
+        },
+        "client_key": {
+          "type": "string",
+          "example": "SB-Mid-client-example"
+        },
+        "snap_js_url": {
+          "type": "string",
+          "format": "uri",
+          "example": "https://app.sandbox.midtrans.com/snap/snap.js"
+        },
+        "snap_token": {
+          "type": "string",
+          "example": "opaque-customer-checkout-token"
+        },
+        "redirect_url": {
+          "type": "string",
+          "format": "uri",
+          "example": "https://app.sandbox.midtrans.com/snap/v2/vtweb/example"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time",
+          "example": "2026-12-22T10:00:00Z"
+        }
       }
     },
     "PublicGatewayCheckoutResponse": {
       "type": "object",
       "properties": {
-        "attempt_id": {"type": "string", "format": "uuid", "example": "6bc8ec0c-75fd-45c2-9e63-f9a9bcc04319"},
-        "provider": {"type": "string", "example": "MIDTRANS"},
-        "environment": {"type": "string", "example": "SANDBOX"},
-        "status": {"type": "string", "example": "PENDING"},
-        "amount": {"type": "number", "format": "double", "example": 110000},
-        "currency": {"type": "string", "example": "IDR"},
-        "client_key": {"type": "string", "example": "SB-Mid-client-example"},
-        "snap_js_url": {"type": "string", "format": "uri", "example": "https://app.sandbox.midtrans.com/snap/snap.js"},
-        "snap_token": {"type": "string", "example": "opaque-customer-checkout-token"},
-        "redirect_url": {"type": "string", "format": "uri", "example": "https://app.sandbox.midtrans.com/snap/v2/vtweb/example"},
-        "expires_at": {"type": "string", "format": "date-time", "example": "2026-12-22T10:00:00Z"}
+        "attempt_id": {
+          "type": "string",
+          "format": "uuid",
+          "example": "6bc8ec0c-75fd-45c2-9e63-f9a9bcc04319"
+        },
+        "provider": {
+          "type": "string",
+          "example": "MIDTRANS"
+        },
+        "environment": {
+          "type": "string",
+          "example": "SANDBOX"
+        },
+        "status": {
+          "type": "string",
+          "example": "PENDING"
+        },
+        "amount": {
+          "type": "number",
+          "format": "double",
+          "example": 110000
+        },
+        "currency": {
+          "type": "string",
+          "example": "IDR"
+        },
+        "client_key": {
+          "type": "string",
+          "example": "SB-Mid-client-example"
+        },
+        "snap_js_url": {
+          "type": "string",
+          "format": "uri",
+          "example": "https://app.sandbox.midtrans.com/snap/snap.js"
+        },
+        "snap_token": {
+          "type": "string",
+          "example": "opaque-customer-checkout-token"
+        },
+        "redirect_url": {
+          "type": "string",
+          "format": "uri",
+          "example": "https://app.sandbox.midtrans.com/snap/v2/vtweb/example"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time",
+          "example": "2026-12-22T10:00:00Z"
+        }
       }
     },
     "PublicOrderReceiptResponse": {
       "type": "object",
       "properties": {
-        "invoice_number": {"type": "string", "example": "INV-20261222-0001"},
-        "store_name": {"type": "string", "example": "Kedai Kopi"},
-        "store_address": {"type": "string", "example": "Jl. Merdeka 1"},
-        "store_phone": {"type": "string", "example": "+62 812 0000 0000"},
-        "customer_name": {"type": "string", "example": "Pelanggan"},
-        "created_at": {"type": "string", "format": "date-time", "example": "2026-12-22T10:00:00Z"},
-        "subtotal": {"type": "number", "format": "double", "example": 100000},
-        "discount": {"type": "number", "format": "double", "example": 0},
-        "tax": {"type": "number", "format": "double", "example": 11000},
-        "grand_total": {"type": "number", "format": "double", "example": 111000},
-        "payment_method": {"type": "string", "example": "EWALLET"},
-        "paid_amount": {"type": "number", "format": "double", "example": 111000},
-        "items": {"type": "array", "items": {"$ref": "#/definitions/PublicReceiptItem"}}
+        "invoice_number": {
+          "type": "string",
+          "example": "INV-20261222-0001"
+        },
+        "store_name": {
+          "type": "string",
+          "example": "Kedai Kopi"
+        },
+        "store_address": {
+          "type": "string",
+          "example": "Jl. Merdeka 1"
+        },
+        "store_phone": {
+          "type": "string",
+          "example": "+62 812 0000 0000"
+        },
+        "customer_name": {
+          "type": "string",
+          "example": "Pelanggan"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "example": "2026-12-22T10:00:00Z"
+        },
+        "subtotal": {
+          "type": "number",
+          "format": "double",
+          "example": 100000
+        },
+        "discount": {
+          "type": "number",
+          "format": "double",
+          "example": 0
+        },
+        "tax": {
+          "type": "number",
+          "format": "double",
+          "example": 11000
+        },
+        "grand_total": {
+          "type": "number",
+          "format": "double",
+          "example": 111000
+        },
+        "payment_method": {
+          "type": "string",
+          "example": "EWALLET"
+        },
+        "paid_amount": {
+          "type": "number",
+          "format": "double",
+          "example": 111000
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PublicReceiptItem"
+          }
+        }
       }
     },
     "PublicReceiptItem": {
       "type": "object",
       "properties": {
-        "product_name": {"type": "string", "example": "Kopi susu"},
-        "sku_code": {"type": "string", "example": "KOPI-SUSU"},
-        "quantity": {"type": "integer", "format": "int32", "example": 2},
-        "unit_price": {"type": "number", "format": "double", "example": 50000},
-        "discount": {"type": "number", "format": "double", "example": 0},
-        "subtotal": {"type": "number", "format": "double", "example": 100000}
+        "product_name": {
+          "type": "string",
+          "example": "Kopi susu"
+        },
+        "sku_code": {
+          "type": "string",
+          "example": "KOPI-SUSU"
+        },
+        "quantity": {
+          "type": "integer",
+          "format": "int32",
+          "example": 2
+        },
+        "unit_price": {
+          "type": "number",
+          "format": "double",
+          "example": 50000
+        },
+        "discount": {
+          "type": "number",
+          "format": "double",
+          "example": 0
+        },
+        "subtotal": {
+          "type": "number",
+          "format": "double",
+          "example": 100000
+        }
       }
     },
     "SavePaymentGatewayAccountRequest": {
       "type": "object",
-      "required": ["merchant_id", "server_key", "client_key", "signature_secret_key"],
+      "required": [
+        "merchant_id",
+        "server_key",
+        "client_key",
+        "signature_secret_key"
+      ],
       "properties": {
-        "merchant_id": {"type": "string", "example": "G123456789"},
-        "server_key": {"type": "string", "example": "SB-Mid-server-example"},
-        "client_key": {"type": "string", "example": "SB-Mid-client-example"},
-        "signature_secret_key": {"type": "string", "example": "server-side-signature-secret"}
+        "merchant_id": {
+          "type": "string",
+          "example": "G123456789"
+        },
+        "server_key": {
+          "type": "string",
+          "example": "SB-Mid-server-example"
+        },
+        "client_key": {
+          "type": "string",
+          "example": "SB-Mid-client-example"
+        },
+        "signature_secret_key": {
+          "type": "string",
+          "example": "server-side-signature-secret"
+        }
       }
     },
     "PaymentGatewayAccountsResponse": {
       "type": "object",
-      "properties": {"accounts": {"type": "array", "items": {"$ref": "#/definitions/PaymentGatewayAccountStatus"}}}
+      "properties": {
+        "accounts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PaymentGatewayAccountStatus"
+          }
+        }
+      }
     },
     "PaymentGatewayAccountStatus": {
       "type": "object",
       "properties": {
-        "provider": {"type": "string", "example": "MIDTRANS"},
-        "environment": {"type": "string", "example": "SANDBOX"},
-        "available": {"type": "boolean", "example": true},
-        "configured": {"type": "boolean", "example": true},
-        "enabled": {"type": "boolean", "example": true},
-        "active": {"type": "boolean", "example": true},
-        "server_key_hint": {"type": "string", "example": "••••1234"},
-        "client_key_hint": {"type": "string", "example": "••••5678"},
-        "signature_key_hint": {"type": "string", "example": "••••abcd"}
+        "provider": {
+          "type": "string",
+          "example": "MIDTRANS"
+        },
+        "environment": {
+          "type": "string",
+          "example": "SANDBOX"
+        },
+        "available": {
+          "type": "boolean",
+          "example": true
+        },
+        "configured": {
+          "type": "boolean",
+          "example": true
+        },
+        "enabled": {
+          "type": "boolean",
+          "example": true
+        },
+        "active": {
+          "type": "boolean",
+          "example": true
+        },
+        "server_key_hint": {
+          "type": "string",
+          "example": "••••1234"
+        },
+        "client_key_hint": {
+          "type": "string",
+          "example": "••••5678"
+        },
+        "signature_key_hint": {
+          "type": "string",
+          "example": "••••abcd"
+        }
       }
     },
     "MidtransNotification": {
       "type": "object",
-      "required": ["order_id", "status_code", "gross_amount", "signature_key"],
+      "required": [
+        "order_id",
+        "status_code",
+        "gross_amount",
+        "signature_key"
+      ],
       "properties": {
-        "order_id": {"type": "string", "example": "POS-6bc8ec0c-75fd-45c2-9e63-f9a9bcc04319"},
-        "transaction_id": {"type": "string", "example": "midtrans-transaction-id"},
-        "status_code": {"type": "string", "example": "200"},
-        "transaction_status": {"type": "string", "example": "settlement"},
-        "gross_amount": {"type": "string", "example": "110000.00"},
-        "currency": {"type": "string", "example": "IDR"},
-        "signature_key": {"type": "string", "example": "sha512-signature"}
+        "order_id": {
+          "type": "string",
+          "example": "POS-6bc8ec0c-75fd-45c2-9e63-f9a9bcc04319"
+        },
+        "transaction_id": {
+          "type": "string",
+          "example": "midtrans-transaction-id"
+        },
+        "status_code": {
+          "type": "string",
+          "example": "200"
+        },
+        "transaction_status": {
+          "type": "string",
+          "example": "settlement"
+        },
+        "gross_amount": {
+          "type": "string",
+          "example": "110000.00"
+        },
+        "currency": {
+          "type": "string",
+          "example": "IDR"
+        },
+        "signature_key": {
+          "type": "string",
+          "example": "sha512-signature"
+        }
       }
     },
     "PaymentGatewayNotificationResponse": {
       "type": "object",
-      "properties": {"status": {"type": "string", "example": "ok"}}
+      "properties": {
+        "status": {
+          "type": "string",
+          "example": "ok"
+        }
+      }
     },
     "ErrorResponse": {
       "type": "object",
@@ -5159,7 +7659,10 @@
         },
         "kds_station": {
           "type": "string",
-          "enum": ["BAR", "KITCHEN"],
+          "enum": [
+            "BAR",
+            "KITCHEN"
+          ],
           "description": "Preparation station assigned to this product; defaults to KITCHEN."
         },
         "description": {
@@ -5256,7 +7759,10 @@
         },
         "kds_station": {
           "type": "string",
-          "enum": ["BAR", "KITCHEN"],
+          "enum": [
+            "BAR",
+            "KITCHEN"
+          ],
           "description": "Preparation station assigned to this product."
         },
         "description": {
@@ -5393,7 +7899,10 @@
         },
         "stock_tracking_mode": {
           "type": "string",
-          "enum": ["DIRECT", "RECIPE"],
+          "enum": [
+            "DIRECT",
+            "RECIPE"
+          ],
           "description": "Recipe-tracked stock is calculated from ingredients"
         },
         "is_ingredient": {
@@ -5428,7 +7937,10 @@
         },
         "kds_station": {
           "type": "string",
-          "enum": ["BAR", "KITCHEN"]
+          "enum": [
+            "BAR",
+            "KITCHEN"
+          ]
         },
         "description": {
           "type": "string"
@@ -5805,7 +8317,10 @@
         },
         "stock_tracking_mode": {
           "type": "string",
-          "enum": ["DIRECT", "RECIPE"]
+          "enum": [
+            "DIRECT",
+            "RECIPE"
+          ]
         },
         "is_ingredient": {
           "type": "boolean"
@@ -6063,46 +8578,99 @@
     },
     "ReplaceRecipeRequest": {
       "type": "object",
-      "required": ["ingredients"],
+      "required": [
+        "ingredients"
+      ],
       "properties": {
         "ingredients": {
           "type": "array",
-          "items": {"$ref": "#/definitions/RecipeIngredientInput"}
+          "items": {
+            "$ref": "#/definitions/RecipeIngredientInput"
+          }
         }
       },
       "example": {
         "ingredients": [
-          {"ingredient_sku_id": "a8b6a705-c43f-4789-8841-418f850ea5c0", "quantity": 100},
-          {"ingredient_sku_id": "941b1fba-679c-40d8-bf20-fdd50db90a64", "quantity": 50}
+          {
+            "ingredient_sku_id": "a8b6a705-c43f-4789-8841-418f850ea5c0",
+            "quantity": 100
+          },
+          {
+            "ingredient_sku_id": "941b1fba-679c-40d8-bf20-fdd50db90a64",
+            "quantity": 50
+          }
         ]
       }
     },
     "RecipeIngredientInput": {
       "type": "object",
-      "required": ["ingredient_sku_id", "quantity"],
+      "required": [
+        "ingredient_sku_id",
+        "quantity"
+      ],
       "properties": {
-        "ingredient_sku_id": {"type": "string", "example": "a8b6a705-c43f-4789-8841-418f850ea5c0"},
-        "quantity": {"type": "integer", "format": "int32", "minimum": 1, "example": 100}
+        "ingredient_sku_id": {
+          "type": "string",
+          "example": "a8b6a705-c43f-4789-8841-418f850ea5c0"
+        },
+        "quantity": {
+          "type": "integer",
+          "format": "int32",
+          "minimum": 1,
+          "example": 100
+        }
       }
     },
     "RecipeResponse": {
       "type": "object",
       "properties": {
-        "sku_id": {"type": "string"},
-        "ingredients": {"type": "array", "items": {"$ref": "#/definitions/RecipeIngredient"}},
-        "available_stock": {"type": "integer", "format": "int32", "description": "Minimum whole number of menu items supported by current ingredient stocks."}
+        "sku_id": {
+          "type": "string"
+        },
+        "ingredients": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/RecipeIngredient"
+          }
+        },
+        "available_stock": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Minimum whole number of menu items supported by current ingredient stocks."
+        }
       }
     },
     "RecipeIngredient": {
       "type": "object",
       "properties": {
-        "ingredient_sku_id": {"type": "string"},
-        "product_name": {"type": "string"},
-        "sku": {"type": "string"},
-        "variant": {"type": "string"},
-        "unit": {"type": "string", "enum": ["g", "ml", "pcs"]},
-        "quantity": {"type": "integer", "format": "int32"},
-        "stock": {"type": "integer", "format": "int32"}
+        "ingredient_sku_id": {
+          "type": "string"
+        },
+        "product_name": {
+          "type": "string"
+        },
+        "sku": {
+          "type": "string"
+        },
+        "variant": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "g",
+            "ml",
+            "pcs"
+          ]
+        },
+        "quantity": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "stock": {
+          "type": "integer",
+          "format": "int32"
+        }
       }
     },
     "CreateTransactionRequest": {
@@ -6816,23 +9384,57 @@
     "ActiveSelfOrderSale": {
       "type": "object",
       "properties": {
-        "id": {"type": "string"},
-        "invoice_number": {"type": "string"},
-        "table_no": {"type": "string"},
-        "customer_name": {"type": "string"},
-        "total_quantity": {"type": "integer", "format": "int64"},
-        "status": {"type": "string", "description": "PENDING or PAID"},
-        "cashier_payment_requested": {"type": "boolean", "example": true},
-        "created_at": {"type": "string", "format": "date-time"}
+        "id": {
+          "type": "string"
+        },
+        "invoice_number": {
+          "type": "string"
+        },
+        "table_no": {
+          "type": "string"
+        },
+        "customer_name": {
+          "type": "string"
+        },
+        "total_quantity": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "status": {
+          "type": "string",
+          "description": "PENDING or PAID"
+        },
+        "cashier_payment_requested": {
+          "type": "boolean",
+          "example": true
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
       }
     },
     "ListActiveSelfOrderSalesResponse": {
       "type": "object",
       "properties": {
-        "sales": {"type": "array", "items": {"$ref": "#/definitions/ActiveSelfOrderSale"}},
-        "total_count": {"type": "integer", "format": "int64"},
-        "page": {"type": "integer", "format": "int32"},
-        "per_page": {"type": "integer", "format": "int32"}
+        "sales": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ActiveSelfOrderSale"
+          }
+        },
+        "total_count": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "per_page": {
+          "type": "integer",
+          "format": "int32"
+        }
       }
     },
     "CancelSaleRequest": {
@@ -7545,6 +10147,105 @@
         }
       }
     },
+    "v1StorePaymentMethodStatus": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "example": "QRIS"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "requiresGateway": {
+          "type": "boolean"
+        }
+      }
+    },
+    "v1StorePaymentMethodUpdate": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "example": "QRIS"
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      }
+    },
+    "v1StoreSettings": {
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string"
+        },
+        "taxRate": {
+          "type": "number",
+          "format": "double"
+        },
+        "receiptHeader": {
+          "type": "string"
+        },
+        "receiptFooter": {
+          "type": "string"
+        },
+        "receiptFooterAlign": {
+          "type": "string"
+        },
+        "showStoreName": {
+          "type": "boolean"
+        },
+        "showStoreContact": {
+          "type": "boolean"
+        },
+        "showCashier": {
+          "type": "boolean"
+        },
+        "showCustomer": {
+          "type": "boolean"
+        },
+        "showItemSku": {
+          "type": "boolean"
+        },
+        "showItemBarcode": {
+          "type": "boolean"
+        },
+        "showDiscount": {
+          "type": "boolean"
+        },
+        "showTax": {
+          "type": "boolean"
+        },
+        "showPayment": {
+          "type": "boolean"
+        },
+        "showChange": {
+          "type": "boolean"
+        },
+        "showKitchenPrint": {
+          "type": "boolean"
+        },
+        "selfOrderEnabled": {
+          "type": "boolean"
+        },
+        "paymentMethods": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/v1StorePaymentMethodStatus"
+          }
+        },
+        "updatedBy": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      }
+    },
     "v1UpdateSettingsRequest": {
       "type": "object",
       "properties": {
@@ -7588,6 +10289,13 @@
         },
         "showChange": {
           "type": "boolean"
+        },
+        "paymentMethods": {
+          "type": "array",
+          "description": "When omitted, payment method settings are left unchanged.",
+          "items": {
+            "$ref": "#/definitions/v1StorePaymentMethodUpdate"
+          }
         }
       }
     },
@@ -7596,17 +10304,20 @@
       "properties": {
         "code": {
           "type": "integer",
-          "format": "int32"
+          "format": "int32",
+          "example": 1
         },
         "message": {
-          "type": "string"
+          "type": "string",
+          "example": "example"
         },
         "details": {
           "type": "array",
           "items": {
             "type": "object",
             "$ref": "#/definitions/protobufAny"
-          }
+          },
+          "example": []
         }
       }
     },
@@ -7819,6 +10530,10 @@
         "self_order_enabled": {
           "type": "boolean",
           "description": "Whether self ordering is enabled for this store."
+        },
+        "qris_available": {
+          "type": "boolean",
+          "description": "Whether QRIS is enabled and backed by an active payment gateway."
         }
       }
     },
@@ -8054,6 +10769,1235 @@
     },
     "SelfOrderServiceRequestCashierPaymentBody": {
       "type": "object"
+    },
+    "v1PurchaseOrderItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "product_sku_id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "order_qty": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        },
+        "purchase_unit": {
+          "type": "string",
+          "example": "example"
+        },
+        "stock_units_per_purchase_unit": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        },
+        "unit_price": {
+          "type": "number",
+          "format": "double",
+          "example": 100.0
+        }
+      }
+    },
+    "v1SupplierPaymentAllocation": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "supplier_invoice_id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "amount": {
+          "type": "number",
+          "format": "double",
+          "example": 100.0
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "example": "example"
+        }
+      }
+    },
+    "v1DueInvoice": {
+      "type": "object",
+      "properties": {
+        "invoice_id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "supplier_id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "supplier_name": {
+          "type": "string",
+          "example": "example"
+        },
+        "invoice_number": {
+          "type": "string",
+          "example": "example"
+        },
+        "due_date": {
+          "type": "string",
+          "example": "2000-01-01"
+        },
+        "total_amount": {
+          "type": "number",
+          "format": "double",
+          "example": 100.0
+        },
+        "paid_amount": {
+          "type": "number",
+          "format": "double",
+          "example": 100.0
+        },
+        "balance": {
+          "type": "number",
+          "format": "double",
+          "example": 100.0
+        }
+      }
+    },
+    "v1GoodsReceiptInput": {
+      "type": "object",
+      "properties": {
+        "purchase_order_id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "receipt_number": {
+          "type": "string",
+          "example": "example"
+        },
+        "note": {
+          "type": "string",
+          "example": "example"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1GoodsReceiptItem"
+          },
+          "example": []
+        }
+      }
+    },
+    "v1ListPurchaseRequestsResponse": {
+      "type": "object",
+      "properties": {
+        "requests": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PurchaseRequest"
+          },
+          "example": []
+        },
+        "total_count": {
+          "type": "string",
+          "format": "int64",
+          "example": "example"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        },
+        "per_page": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        }
+      }
+    },
+    "v1PurchaseRequestResponse": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "$ref": "#/definitions/v1PurchaseRequest"
+        }
+      }
+    },
+    "v1CreatePurchaseOrderRequest": {
+      "type": "object",
+      "properties": {
+        "purchase_request_id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "supplier_id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "po_number": {
+          "type": "string",
+          "example": "example"
+        },
+        "note": {
+          "type": "string",
+          "example": "example"
+        }
+      }
+    },
+    "v1SupplierBalancesResponse": {
+      "type": "object",
+      "properties": {
+        "balances": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SupplierBalance"
+          },
+          "example": []
+        },
+        "total_count": {
+          "type": "string",
+          "format": "int64",
+          "example": "example"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        },
+        "per_page": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        },
+        "store_subledger_total": {
+          "type": "number",
+          "format": "double",
+          "example": 100.0
+        },
+        "store_gl_payables_balance": {
+          "type": "number",
+          "format": "double",
+          "example": 100.0
+        },
+        "reconciliation_difference": {
+          "type": "number",
+          "format": "double",
+          "example": 100.0
+        }
+      }
+    },
+    "v1PurchaseRequestInput": {
+      "type": "object",
+      "properties": {
+        "supplier_id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "note": {
+          "type": "string",
+          "example": "example"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PurchaseRequestItem"
+          },
+          "example": []
+        }
+      }
+    },
+    "v1SupplierPurchaseReport": {
+      "type": "object",
+      "properties": {
+        "supplier_id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "supplier_name": {
+          "type": "string",
+          "example": "example"
+        },
+        "ordered_units": {
+          "type": "string",
+          "format": "int64",
+          "example": "example"
+        },
+        "received_units": {
+          "type": "string",
+          "format": "int64",
+          "example": "example"
+        },
+        "damaged_units": {
+          "type": "string",
+          "format": "int64",
+          "example": "example"
+        },
+        "outstanding_units": {
+          "type": "string",
+          "format": "int64",
+          "example": "example"
+        },
+        "ordered_amount": {
+          "type": "number",
+          "format": "double",
+          "example": 100.0
+        }
+      }
+    },
+    "v1SupplierPurchaseReportResponse": {
+      "type": "object",
+      "properties": {
+        "suppliers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SupplierPurchaseReport"
+          },
+          "example": []
+        },
+        "total_count": {
+          "type": "string",
+          "format": "int64",
+          "example": "example"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        },
+        "per_page": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        }
+      }
+    },
+    "v1GoodsReceiptItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "purchase_order_item_id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "received_qty": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        },
+        "accepted_qty": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        },
+        "damaged_qty": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        },
+        "batch_number": {
+          "type": "string",
+          "example": "example"
+        },
+        "expiry_date": {
+          "type": "string",
+          "example": "2000-01-01"
+        }
+      }
+    },
+    "v1DueInvoicesResponse": {
+      "type": "object",
+      "properties": {
+        "invoices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1DueInvoice"
+          },
+          "example": []
+        },
+        "total_count": {
+          "type": "string",
+          "format": "int64",
+          "example": "example"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        },
+        "per_page": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        }
+      }
+    },
+    "v1SupplierBalance": {
+      "type": "object",
+      "properties": {
+        "supplier_id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "supplier_name": {
+          "type": "string",
+          "example": "example"
+        },
+        "invoiced": {
+          "type": "number",
+          "format": "double",
+          "example": 100.0
+        },
+        "paid": {
+          "type": "number",
+          "format": "double",
+          "example": 100.0
+        },
+        "outstanding": {
+          "type": "number",
+          "format": "double",
+          "example": 100.0
+        },
+        "unallocated_credit": {
+          "type": "number",
+          "format": "double",
+          "example": 100.0
+        }
+      }
+    },
+    "v1PurchaseOrderResponse": {
+      "type": "object",
+      "properties": {
+        "order": {
+          "$ref": "#/definitions/v1PurchaseOrder"
+        }
+      }
+    },
+    "v1SupplierInvoiceResponse": {
+      "type": "object",
+      "properties": {
+        "invoice": {
+          "$ref": "#/definitions/v1SupplierInvoice"
+        }
+      }
+    },
+    "v1ListSuppliersResponse": {
+      "type": "object",
+      "properties": {
+        "suppliers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1Supplier"
+          },
+          "example": []
+        },
+        "total_count": {
+          "type": "string",
+          "format": "int64",
+          "example": "example"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        },
+        "per_page": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        }
+      }
+    },
+    "v1PurchaseRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "request_number": {
+          "type": "string",
+          "example": "example"
+        },
+        "supplier_id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "requested_by": {
+          "type": "string",
+          "example": "example"
+        },
+        "status": {
+          "type": "string",
+          "example": "DRAFT"
+        },
+        "note": {
+          "type": "string",
+          "example": "example"
+        },
+        "submitted_at": {
+          "type": "string",
+          "format": "date-time",
+          "example": "example"
+        },
+        "approved_by": {
+          "type": "string",
+          "example": "example"
+        },
+        "approved_at": {
+          "type": "string",
+          "format": "date-time",
+          "example": "example"
+        },
+        "rejection_reason": {
+          "type": "string",
+          "example": "example"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PurchaseRequestItem"
+          },
+          "example": []
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "example": "example"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time",
+          "example": "2000-01-01"
+        }
+      }
+    },
+    "v1GoodsReceiptResponse": {
+      "type": "object",
+      "properties": {
+        "receipt": {
+          "$ref": "#/definitions/v1GoodsReceipt"
+        }
+      }
+    },
+    "v1ListSupplierPricesResponse": {
+      "type": "object",
+      "properties": {
+        "prices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SupplierPrice"
+          },
+          "example": []
+        },
+        "total_count": {
+          "type": "string",
+          "format": "int64",
+          "example": "example"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        },
+        "per_page": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        }
+      }
+    },
+    "PurchasingServiceUpsertSupplierPriceBody": {
+      "type": "object",
+      "properties": {
+        "supplier_item_code": {
+          "type": "string",
+          "example": "example"
+        },
+        "purchase_unit": {
+          "type": "string",
+          "example": "example"
+        },
+        "stock_units_per_purchase_unit": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        },
+        "unit_price": {
+          "type": "number",
+          "format": "double",
+          "example": 100.0
+        }
+      }
+    },
+    "v1SupplierInvoice": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "supplier_id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "invoice_number": {
+          "type": "string",
+          "example": "example"
+        },
+        "invoice_date": {
+          "type": "string",
+          "example": "2000-01-01"
+        },
+        "due_date": {
+          "type": "string",
+          "example": "2000-01-01"
+        },
+        "subtotal": {
+          "type": "number",
+          "format": "double",
+          "example": 100.0
+        },
+        "tax_amount": {
+          "type": "number",
+          "format": "double",
+          "example": 100.0
+        },
+        "total_amount": {
+          "type": "number",
+          "format": "double",
+          "example": 100.0
+        },
+        "status": {
+          "type": "string",
+          "example": "DRAFT"
+        },
+        "payment_status": {
+          "type": "string",
+          "example": "DRAFT"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SupplierInvoiceItem"
+          },
+          "example": []
+        },
+        "posted_at": {
+          "type": "string",
+          "format": "date-time",
+          "example": "example"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "example": "example"
+        }
+      }
+    },
+    "v1PurchasingSummary": {
+      "type": "object",
+      "properties": {
+        "ordered_amount": {
+          "type": "number",
+          "format": "double",
+          "example": 100.0
+        },
+        "ordered_units": {
+          "type": "string",
+          "format": "int64",
+          "example": "example"
+        },
+        "received_units": {
+          "type": "string",
+          "format": "int64",
+          "example": "example"
+        },
+        "damaged_units": {
+          "type": "string",
+          "format": "int64",
+          "example": "example"
+        },
+        "outstanding_units": {
+          "type": "string",
+          "format": "int64",
+          "example": "example"
+        },
+        "invoiced_amount": {
+          "type": "number",
+          "format": "double",
+          "example": 100.0
+        },
+        "paid_amount": {
+          "type": "number",
+          "format": "double",
+          "example": 100.0
+        }
+      }
+    },
+    "v1SupplierInput": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "example": "example"
+        },
+        "name": {
+          "type": "string",
+          "example": "example"
+        },
+        "email": {
+          "type": "string",
+          "example": "example"
+        },
+        "phone": {
+          "type": "string",
+          "example": "example"
+        },
+        "address": {
+          "type": "string",
+          "example": "example"
+        },
+        "tax_number": {
+          "type": "string",
+          "example": "example"
+        },
+        "is_active": {
+          "type": "boolean",
+          "example": true
+        }
+      }
+    },
+    "v1PurchasingSummaryResponse": {
+      "type": "object",
+      "properties": {
+        "summary": {
+          "$ref": "#/definitions/v1PurchasingSummary"
+        }
+      }
+    },
+    "v1PurchaseOrder": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "purchase_request_id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "supplier_id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "po_number": {
+          "type": "string",
+          "example": "example"
+        },
+        "status": {
+          "type": "string",
+          "example": "DRAFT"
+        },
+        "ordered_at": {
+          "type": "string",
+          "format": "date-time",
+          "example": "example"
+        },
+        "note": {
+          "type": "string",
+          "example": "example"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PurchaseOrderItem"
+          },
+          "example": []
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "example": "example"
+        }
+      }
+    },
+    "v1SupplierInvoiceItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "goods_receipt_item_id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "invoice_qty": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        },
+        "unit_price": {
+          "type": "number",
+          "format": "double",
+          "example": 100.0
+        }
+      }
+    },
+    "v1CreateSupplierPaymentRequest": {
+      "type": "object",
+      "properties": {
+        "supplier_id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "payment_method": {
+          "type": "string",
+          "example": "example"
+        },
+        "amount": {
+          "type": "number",
+          "format": "double",
+          "example": 100.0
+        },
+        "reference": {
+          "type": "string",
+          "example": "example"
+        },
+        "paid_at": {
+          "type": "string",
+          "example": "example"
+        },
+        "note": {
+          "type": "string",
+          "example": "example"
+        }
+      }
+    },
+    "PurchasingServiceRejectPurchaseRequestBody": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "example": "example"
+        }
+      }
+    },
+    "v1SupplierResponse": {
+      "type": "object",
+      "properties": {
+        "supplier": {
+          "$ref": "#/definitions/v1Supplier"
+        }
+      }
+    },
+    "v1SupplierInvoiceInput": {
+      "type": "object",
+      "properties": {
+        "supplier_id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "invoice_number": {
+          "type": "string",
+          "example": "example"
+        },
+        "invoice_date": {
+          "type": "string",
+          "example": "2000-01-01"
+        },
+        "due_date": {
+          "type": "string",
+          "example": "2000-01-01"
+        },
+        "tax_amount": {
+          "type": "number",
+          "format": "double",
+          "example": 100.0
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SupplierInvoiceItem"
+          },
+          "example": []
+        }
+      }
+    },
+    "v1Supplier": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "code": {
+          "type": "string",
+          "example": "example"
+        },
+        "name": {
+          "type": "string",
+          "example": "example"
+        },
+        "email": {
+          "type": "string",
+          "example": "example"
+        },
+        "phone": {
+          "type": "string",
+          "example": "example"
+        },
+        "address": {
+          "type": "string",
+          "example": "example"
+        },
+        "tax_number": {
+          "type": "string",
+          "example": "example"
+        },
+        "is_active": {
+          "type": "boolean",
+          "example": true
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "example": "example"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time",
+          "example": "2000-01-01"
+        }
+      }
+    },
+    "protobufAny": {
+      "type": "object",
+      "properties": {
+        "@type": {
+          "type": "string",
+          "example": "example"
+        }
+      },
+      "additionalProperties": true
+    },
+    "v1ListPurchaseOrdersResponse": {
+      "type": "object",
+      "properties": {
+        "orders": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PurchaseOrder"
+          },
+          "example": []
+        },
+        "total_count": {
+          "type": "string",
+          "format": "int64",
+          "example": "example"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        },
+        "per_page": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        }
+      }
+    },
+    "v1ListSupplierInvoicesResponse": {
+      "type": "object",
+      "properties": {
+        "invoices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SupplierInvoice"
+          },
+          "example": []
+        },
+        "total_count": {
+          "type": "string",
+          "format": "int64",
+          "example": "example"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        },
+        "per_page": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        }
+      }
+    },
+    "v1GoodsReceipt": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "purchase_order_id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "receipt_number": {
+          "type": "string",
+          "example": "example"
+        },
+        "status": {
+          "type": "string",
+          "example": "DRAFT"
+        },
+        "received_by": {
+          "type": "string",
+          "example": "example"
+        },
+        "received_at": {
+          "type": "string",
+          "format": "date-time",
+          "example": "example"
+        },
+        "note": {
+          "type": "string",
+          "example": "example"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1GoodsReceiptItem"
+          },
+          "example": []
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "example": "example"
+        }
+      }
+    },
+    "v1ListGoodsReceiptsResponse": {
+      "type": "object",
+      "properties": {
+        "receipts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1GoodsReceipt"
+          },
+          "example": []
+        },
+        "total_count": {
+          "type": "string",
+          "format": "int64",
+          "example": "example"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        },
+        "per_page": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        }
+      }
+    },
+    "v1SupplierPayment": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "supplier_id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "payment_method": {
+          "type": "string",
+          "example": "example"
+        },
+        "amount": {
+          "type": "number",
+          "format": "double",
+          "example": 100.0
+        },
+        "reference": {
+          "type": "string",
+          "example": "example"
+        },
+        "paid_at": {
+          "type": "string",
+          "format": "date-time",
+          "example": "example"
+        },
+        "created_by": {
+          "type": "string",
+          "example": "example"
+        },
+        "note": {
+          "type": "string",
+          "example": "example"
+        },
+        "allocations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SupplierPaymentAllocation"
+          },
+          "example": []
+        },
+        "unallocated_amount": {
+          "type": "number",
+          "format": "double",
+          "example": 100.0
+        }
+      }
+    },
+    "v1SupplierPriceResponse": {
+      "type": "object",
+      "properties": {
+        "price": {
+          "$ref": "#/definitions/v1SupplierPrice"
+        }
+      }
+    },
+    "v1ListSupplierPaymentsResponse": {
+      "type": "object",
+      "properties": {
+        "payments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SupplierPayment"
+          },
+          "example": []
+        },
+        "total_count": {
+          "type": "string",
+          "format": "int64",
+          "example": "example"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        },
+        "per_page": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        }
+      }
+    },
+    "v1PurchaseRequestItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "product_sku_id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "requested_stock_qty": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        },
+        "note": {
+          "type": "string",
+          "example": "example"
+        }
+      }
+    },
+    "v1SupplierPrice": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "supplier_id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "product_sku_id": {
+          "type": "string",
+          "example": "00000000-0000-0000-0000-000000000001"
+        },
+        "supplier_item_code": {
+          "type": "string",
+          "example": "example"
+        },
+        "purchase_unit": {
+          "type": "string",
+          "example": "example"
+        },
+        "stock_units_per_purchase_unit": {
+          "type": "integer",
+          "format": "int32",
+          "example": 1
+        },
+        "unit_price": {
+          "type": "number",
+          "format": "double",
+          "example": 100.0
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time",
+          "example": "2000-01-01"
+        }
+      }
+    },
+    "v1SupplierPaymentResponse": {
+      "type": "object",
+      "properties": {
+        "payment": {
+          "$ref": "#/definitions/v1SupplierPayment"
+        }
+      }
+    },
+    "PurchasingServiceAllocateSupplierPaymentBody": {
+      "type": "object",
+      "properties": {
+        "allocations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SupplierPaymentAllocation"
+          },
+          "example": []
+        }
+      }
     }
   },
   "securityDefinitions": {

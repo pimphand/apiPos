@@ -1,5 +1,5 @@
 import http from '@/lib/http';
-import type { StoreSettings, StoreInfo } from '@/types';
+import type { StorePaymentMethodSetting, StoreSettings, StoreInfo } from '@/types';
 
 function bool(v: unknown): boolean {
   if (v == null) return false;
@@ -15,6 +15,20 @@ function num(v: unknown): number {
 
 function str(v: unknown): string {
   return v == null ? '' : String(v);
+}
+
+function normalizePaymentMethods(raw: unknown): StorePaymentMethodSetting[] {
+  const methods = Array.isArray(raw) ? raw as Record<string, unknown>[] : [];
+  const byCode = new Map(methods.map((method) => [str(method.code), method]));
+  return (['CASH', 'CARD', 'BANK_TRANSFER', 'QRIS', 'OTHER'] as const).map((code) => {
+    const method = byCode.get(code);
+    return {
+      code,
+      enabled: method ? bool(method.enabled) : code !== 'QRIS',
+      available: method ? bool(method.available) : code !== 'QRIS',
+      requires_gateway: method ? bool(method.requires_gateway ?? method.requiresGateway) : code === 'QRIS',
+    };
+  });
 }
 
 function normalizeSettings(raw: Record<string, unknown> | null | undefined): StoreSettings {
@@ -46,6 +60,7 @@ function normalizeSettings(raw: Record<string, unknown> | null | undefined): Sto
     show_change: bool(r.show_change ?? r.showChange),
     show_kitchen_print: bool(r.show_kitchen_print ?? r.showKitchenPrint),
     self_order_enabled: bool(r.self_order_enabled ?? r.selfOrderEnabled),
+    payment_methods: normalizePaymentMethods(r.payment_methods ?? r.paymentMethods),
     updated_by: str(r.updated_by ?? r.updatedBy),
     updated_at: str(r.updated_at ?? r.updatedAt),
   };
@@ -74,7 +89,11 @@ export const settingsService = {
 
   /** PUT /api/v1/settings — save (upsert) the store settings. */
   async update(data: Partial<StoreSettings>): Promise<{ settings: StoreSettings; store_info: StoreInfo }> {
-    const response = await http.put<Record<string, unknown>>('/v1/settings', data);
+    const payload = {
+      ...data,
+      payment_methods: data.payment_methods?.map(({ code, enabled }) => ({ code, enabled })),
+    };
+    const response = await http.put<Record<string, unknown>>('/v1/settings', payload);
     const body = (response.data ?? {}) as Record<string, unknown>;
     const settingsRaw = (body.settings ?? body) as Record<string, unknown>;
     const infoRaw = (body.store_info ?? {}) as Record<string, unknown>;

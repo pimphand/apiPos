@@ -411,7 +411,7 @@ export interface OfflineCacheStore {
 export interface Payment {
   id: string;
   sale_id: string;
-  payment_method: 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'EWALLET' | 'OTHER';
+  payment_method: 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'QRIS' | 'EWALLET' | 'OTHER';
   amount: number;
   reference: string;
   paid_at: string;
@@ -803,8 +803,16 @@ export interface StoreSettings {
   show_kitchen_print: boolean;
   /** Whether self ordering (dine-in via QR table) is enabled for the store. */
   self_order_enabled: boolean;
+  payment_methods: StorePaymentMethodSetting[];
   updated_by: string;
   updated_at: string;
+}
+
+export interface StorePaymentMethodSetting {
+  code: 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'QRIS' | 'OTHER';
+  enabled: boolean;
+  available: boolean;
+  requires_gateway: boolean;
 }
 
 // Order channel / jenis channel di POS
@@ -861,6 +869,7 @@ export interface PublicTableInfo {
   code: string;
   name: string;
   self_order_enabled: boolean;
+  qris_available: boolean;
 }
 
 export interface PublicCategory {

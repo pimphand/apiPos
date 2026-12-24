@@ -32,7 +32,7 @@ var allowedPaymentMethods = map[string]bool{
 	"CASH":          true,
 	"CARD":          true,
 	"BANK_TRANSFER": true,
-	"EWALLET":       true,
+	"QRIS":          true,
 }
 
 // SelfOrderCashierPaymentTimeout is the payment deadline unless checkout starts online.
@@ -57,9 +57,10 @@ func NewService(repos *repository.Repositories) *Service {
 
 // TableInfo is the resolved table + store for the public flow.
 type TableInfo struct {
-	Table   *gormdb.Table
-	Store   *gormdb.Store
-	Setting *gormdb.StoreSetting
+	Table        *gormdb.Table
+	Store        *gormdb.Store
+	Setting      *gormdb.StoreSetting
+	QRISAvailable bool
 }
 
 // ResolveTable looks up a table by its globally-unique QR token and verifies
@@ -118,7 +119,15 @@ func (s *Service) tableInfo(ctx context.Context, table *gormdb.Table) (*TableInf
 		return nil, apperror.Wrap(apperror.ErrNotFound, "Store not found", err)
 	}
 	setting, _ := s.repos.Settings.GetByStoreID(ctx, store.ID.String())
-	return &TableInfo{Table: table, Store: &store, Setting: setting}, nil
+	qrisEnabled, err := s.repos.PaymentMethod.IsEnabled(ctx, store.ID.String(), "QRIS")
+	if err != nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to check QRIS settings", err)
+	}
+	gatewayReady, err := s.repos.PaymentMethod.HasActiveGateway(ctx, store.ID.String())
+	if err != nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to check payment gateway", err)
+	}
+	return &TableInfo{Table: table, Store: &store, Setting: setting, QRISAvailable: qrisEnabled && gatewayReady}, nil
 }
 
 // PublicProduct is a menu product with safe fields only.

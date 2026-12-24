@@ -11,7 +11,7 @@ import { useUiStore } from '@/stores/ui';
 import { useLocaleStore } from '@/stores/locale';
 import { usePageGuard } from '@/composables/usePageGuard';
 import { apiMessage } from '@/lib/apiError';
-import type { StoreSettings, StoreInfo } from '@/types';
+import type { StorePaymentMethodSetting, StoreSettings, StoreInfo } from '@/types';
 import DashboardShell from '@/components/layout/DashboardShell.vue';
 import Button from '@/components/ui/button/Button.vue';
 import Input from '@/components/ui/input/Input.vue';
@@ -59,6 +59,13 @@ function defaults(): StoreSettings {
     show_change: false,
     show_kitchen_print: false,
     self_order_enabled: false,
+    payment_methods: [
+      { code: 'CASH', enabled: true, available: true, requires_gateway: false },
+      { code: 'CARD', enabled: true, available: true, requires_gateway: false },
+      { code: 'BANK_TRANSFER', enabled: true, available: true, requires_gateway: false },
+      { code: 'QRIS', enabled: false, available: false, requires_gateway: true },
+      { code: 'OTHER', enabled: true, available: true, requires_gateway: false },
+    ],
     updated_by: '',
     updated_at: '',
   };
@@ -83,6 +90,13 @@ const selectedGateway = computed(() => gatewayAccounts.value.find(
   (account) => account.provider === 'MIDTRANS' && account.environment === gatewayEnvironment.value
 ));
 const activeGateway = computed(() => gatewayAccounts.value.find((account) => account.active));
+const paymentMethodLabels: Record<StorePaymentMethodSetting['code'], string> = {
+  CASH: 'cash',
+  CARD: 'card',
+  BANK_TRANSFER: 'bankTransfer',
+  QRIS: 'qris',
+  OTHER: 'other',
+};
 
 type BooleanSettingKey = { [K in keyof StoreSettings]: StoreSettings[K] extends boolean ? K : never }[keyof StoreSettings];
 const rowOptions: { key: BooleanSettingKey; label: string }[] = [
@@ -142,6 +156,8 @@ async function activateGateway() {
   activatingGateway.value = true;
   try {
     gatewayAccounts.value = await settingsService.activatePaymentGateway('MIDTRANS', gatewayEnvironment.value);
+    const current = await settingsService.get();
+    form.value.payment_methods = current.settings.payment_methods;
     ui.addToast('success', t('admin.settings.gatewayActivated'));
   } catch (err) {
     ui.addToast('error', apiMessage(err));
@@ -170,6 +186,12 @@ async function save() {
       show_change: !!form.value.show_change,
       show_kitchen_print: !!form.value.show_kitchen_print,
       self_order_enabled: !!form.value.self_order_enabled,
+      payment_methods: form.value.payment_methods.map(({ code, enabled, available }) => ({
+        code,
+        enabled: enabled && available,
+        available,
+        requires_gateway: code === 'QRIS',
+      })),
     });
     form.value = { ...defaults(), ...saved.settings };
     if (saved.store_info.name) storeInfo.value = saved.store_info;
@@ -453,6 +475,37 @@ watch(isReady, (r) => { if (r) void load(); }, { immediate: true });
                 {{ activeGateway ? `${t('admin.settings.gatewayActive')}: ${activeGateway.provider} (${activeGateway.environment})` : t('admin.settings.gatewayNoActive') }}
               </p>
               <p class="text-xs text-muted-foreground">{{ t('admin.settings.gatewaySecretHint') }}</p>
+            </CardContent>
+          </Card>
+          <Card class="mt-4 max-w-2xl">
+            <CardHeader>
+              <CardTitle>{{ t('admin.settings.paymentMethodsTitle') }}</CardTitle>
+              <CardDescription>{{ t('admin.settings.paymentMethodsDescription') }}</CardDescription>
+            </CardHeader>
+            <CardContent class="space-y-3">
+              <label
+                v-for="method in form.payment_methods"
+                :key="method.code"
+                class="flex items-center gap-2 text-sm"
+                :class="method.requires_gateway && !method.available ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'"
+              >
+                <Checkbox
+                  :model-value="method.enabled && method.available"
+                  :disabled="method.requires_gateway && !method.available"
+                  @update:model-value="(v: boolean | 'indeterminate') => {
+                    form.payment_methods = form.payment_methods.map((item) => item.code === method.code ? { ...item, enabled: v === true } : item)
+                  }"
+                />
+                <span>{{ t(`admin.payments.${paymentMethodLabels[method.code]}`) }}</span>
+                <span v-if="method.requires_gateway && !method.available" class="text-xs text-muted-foreground">
+                  {{ t('admin.settings.qrisRequiresGateway') }}
+                </span>
+              </label>
+              <div class="flex justify-end pt-2">
+                <Button :disabled="saving" @click="save">
+                  {{ saving ? t('admin.settings.saving') : t('admin.settings.save') }}
+                </Button>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>

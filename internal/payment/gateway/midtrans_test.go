@@ -35,14 +35,16 @@ func TestMidtransCheckoutSendsPerTransactionRedirectURLs(t *testing.T) {
 	})})
 	_, err := provider.CreateCheckout(t.Context(), Credentials{ServerKey: "server-key"}, EnvironmentSandbox, CheckoutInput{
 		OrderID: "POS-123", Amount: 12500, Currency: "IDR",
-		FinishURL: "https://pos.example.com/payment/return/success?attempt_id=123",
-		ErrorURL:  "https://pos.example.com/payment/return/failure?attempt_id=123",
+		FinishURL:       "https://pos.example.com/payment/return/success?attempt_id=123",
+		ErrorURL:        "https://pos.example.com/payment/return/failure?attempt_id=123",
+		EnabledPayments: []string{"other_qris"},
 	})
 	require.NoError(t, err)
 	require.Equal(t, map[string]any{
 		"finish": "https://pos.example.com/payment/return/success?attempt_id=123",
 		"error":  "https://pos.example.com/payment/return/failure?attempt_id=123",
 	}, received["callbacks"])
+	require.Equal(t, []any{"other_qris"}, received["enabled_payments"])
 }
 
 func TestMidtransNotificationUsesSignatureSecretKey(t *testing.T) {

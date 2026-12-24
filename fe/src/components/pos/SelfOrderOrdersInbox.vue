@@ -27,6 +27,9 @@ import {
 const props = defineProps<{
   showKitchenPrint: boolean;
   ensureShiftOpen: () => Promise<boolean>;
+  enabledMethods: string[];
+  gatewayAvailable: boolean;
+  startGatewayCheckout: (saleID: string, onSuccess: () => void) => Promise<void>;
 }>();
 const t = useLocaleStore().t;
 const ui = useUiStore();
@@ -114,11 +117,19 @@ async function openPayment(order: ActiveSelfOrderSale): Promise<void> {
 
 async function confirmPayment(payload: { payment_method: string; amount_paid: number }): Promise<void> {
   const order = paymentOrder.value;
-  if (!order || paymentBusy.value || payload.amount_paid < paymentAmount.value) return;
+  if (!order || paymentBusy.value || (payload.payment_method !== 'MIDTRANS' && payload.amount_paid < paymentAmount.value)) return;
   paymentBusy.value = true;
   try {
     if (!(await props.ensureShiftOpen())) {
       ui.addToast('error', t('posShift.notOpened'));
+      return;
+    }
+    if (payload.payment_method === 'MIDTRANS') {
+      await props.startGatewayCheckout(order.id, () => {
+        ui.addToast('success', t('admin.pos.midtransSuccess'));
+        paymentOpen.value = false;
+        void load();
+      });
       return;
     }
     await paymentService.create({
@@ -404,8 +415,9 @@ onUnmounted(() => {
       :customers="[]"
       :grand-total="paymentAmount"
       :description="paymentOrder?.invoice_number"
+      :enabled-methods="enabledMethods"
       :processing="paymentBusy"
-      :gateway-available="false"
+      :gateway-available="gatewayAvailable"
       :read-only-sale="true"
       :customer-name="''"
       @update:open="paymentOpen = $event"

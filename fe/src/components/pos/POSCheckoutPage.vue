@@ -228,6 +228,13 @@ const pendingGatewaySale = ref<{
 // ---- Store settings (docs/pos-store-settings.md) -------------------------
 const settings = ref<StoreSettings | null>(null);
 const gatewayAvailable = ref(false);
+const enabledPaymentMethods = computed(() => {
+  const methods = settings.value?.payment_methods;
+  if (!methods?.length) return ['CASH', 'CARD', 'BANK_TRANSFER', 'OTHER'];
+  return methods
+    .filter((method) => method.enabled && method.available && (method.code !== 'QRIS' || gatewayAvailable.value))
+    .map((method) => method.code);
+});
 /** Store identity (name/address/phone) from GET /settings — printed on the nota. */
 const storeInfo = ref<StoreInfo>({ name: '', address: '', phone: '' });
 /** Default tax % for fresh carts — from store settings, fallback 11. */
@@ -248,6 +255,7 @@ const PAY_METHOD_KEYS: Record<string, string> = {
   CASH: 'cash',
   CARD: 'card',
   BANK_TRANSFER: 'bankTransfer',
+  QRIS: 'qris',
   EWALLET: 'ewallet',
   MIDTRANS: 'midtrans',
   OTHER: 'other',
@@ -259,7 +267,8 @@ async function loadStoreSettings() {
     settings.value = res.settings;
     storeInfo.value = res.store_info || { name: '', address: '', phone: '' };
     const gateways = await settingsService.listPaymentGateways();
-    gatewayAvailable.value = gateways.some((gateway) => gateway.available && gateway.active && gateway.enabled);
+    gatewayAvailable.value = res.settings.payment_methods.some((method) => method.code === 'QRIS' && method.enabled && method.available) &&
+      gateways.some((gateway) => gateway.available && gateway.active && gateway.enabled);
     cacheSnapshot();
   } catch {
     // Best-effort only — fall back to the last snapshot, then to the built-in
@@ -271,7 +280,7 @@ async function loadStoreSettings() {
   }
 }
 
-async function openGatewayCheckout(checkout: GatewayCheckout) {
+async function openGatewayCheckout(checkout: GatewayCheckout, onSuccess: () => void = completeGatewaySale) {
   if (!checkout.snap_token || !checkout.snap_js_url || !checkout.client_key) {
     ui.addToast('warning', t('admin.pos.midtransPending'));
     return;
@@ -281,7 +290,7 @@ async function openGatewayCheckout(checkout: GatewayCheckout) {
   if (!snap?.pay) throw new Error('QRIS checkout is unavailable');
   const returnURL = (result: 'failure' | 'pending') => paymentReturnURL(result, { attempt_id: checkout.attempt_id });
   snap.pay(checkout.snap_token, {
-    onSuccess: completeGatewaySale,
+    onSuccess,
     onPending: () => { window.location.assign(returnURL('pending')); },
     onError: () => { window.location.assign(returnURL('failure')); },
     onClose: () => ui.addToast('warning', t('admin.pos.midtransClosed')),
@@ -318,12 +327,20 @@ async function resumeGatewayPayment() {
 }
 
 async function startPendingGatewayPayment(pending: NonNullable<typeof pendingGatewaySale.value>) {
-  const checkout = await paymentService.createGatewayCheckout({ sale_id: pending.detail.sale.id });
+  await startGatewayCheckout(pending.detail.sale.id);
+}
+
+async function startGatewayCheckout(saleID: string, onSuccess: () => void = completeGatewaySale) {
+  const checkout = await paymentService.createGatewayCheckout({ sale_id: saleID });
   if (checkout.status === 'PAID') {
-    completeGatewaySale();
+    onSuccess();
     return;
   }
-  await openGatewayCheckout(checkout);
+  await openGatewayCheckout(checkout, onSuccess);
+}
+
+async function startSelfOrderGatewayCheckout(saleID: string, onSuccess: () => void) {
+  await startGatewayCheckout(saleID, onSuccess);
 }
 
 const subtotal = computed(() => pendingSaleForPayment.value?.sale.subtotal ?? cart.value.reduce((sum, item) => sum + item.unit_price * item.quantity, 0));
@@ -729,6 +746,29 @@ async function payPendingSale(payload: {
     return;
   }
   if (!(await ensureShiftOpen())) return;
+  if (payload.payment_method === 'MIDTRANS') {
+    if (!gatewayAvailable.value || !isOnline.value) {
+      ui.addToast('error', t('admin.pos.midtransUnavailable'));
+      return;
+    }
+    processing.value = true;
+    try {
+      await startGatewayCheckout(pending.sale.id, () => {
+        ui.addToast('success', t('admin.pos.midtransSuccess'));
+        paymentOpen.value = false;
+        pendingSaleForPayment.value = null;
+        clearPendingSaleQuery();
+        clearCart();
+        void searchProducts();
+        void loadSummary();
+      });
+    } catch (error) {
+      ui.addToast('error', apiMessage(error));
+    } finally {
+      processing.value = false;
+    }
+    return;
+  }
   const due = Math.max(0, Math.round((pending.sale.grand_total - pending.amount_paid) * 100) / 100);
   const amount = payload.payment_method === 'CASH' ? payload.amount_paid : due;
   if (amount < due) {
@@ -1317,6 +1357,9 @@ onUnmounted(() => {
         <SelfOrderOrdersInbox
           :show-kitchen-print="!!settings?.show_kitchen_print"
           :ensure-shift-open="ensureShiftOpen"
+          :enabled-methods="enabledPaymentMethods"
+          :gateway-available="gatewayAvailable"
+          :start-gateway-checkout="startSelfOrderGatewayCheckout"
         />
       </div>
 
@@ -1414,8 +1457,9 @@ onUnmounted(() => {
       :open="paymentOpen"
       :customers="customers"
       :grand-total="pendingSaleForPayment ? paymentDue : grandTotal"
+      :enabled-methods="enabledPaymentMethods"
       :processing="processing"
-      :gateway-available="!pendingSaleForPayment && gatewayAvailable"
+      :gateway-available="gatewayAvailable"
       :read-only-sale="!!pendingSaleForPayment"
       :customer-name="customerName"
       @update:open="paymentOpen = $event"

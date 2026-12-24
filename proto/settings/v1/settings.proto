@@ -49,6 +49,7 @@ service SettingsService {
   rpc ActivatePaymentGateway(ActivatePaymentGatewayRequest) returns (PaymentGatewayAccountsResponse) {
     option (google.api.http) = { post: "/api/v1/settings/payment-gateways/{provider}/{environment}/activate" body: "*" };
   }
+
 }
 
 // StoreSettings holds per-store business settings used by the POS.
@@ -90,6 +91,8 @@ message StoreSettings {
   // Whether self ordering (dine-in via QR table) is enabled for this store.
   // When false, table QR codes resolve to FAILED_PRECONDITION.
   bool self_order_enabled = 19;
+  // Enabled payment methods and current availability for this store.
+  repeated StorePaymentMethodStatus payment_methods = 20;
   string updated_by = 15;
   string updated_at = 16;
 }
@@ -117,6 +120,8 @@ message UpdateSettingsRequest {
   bool show_change = 13;
   bool show_kitchen_print = 15;
   bool self_order_enabled = 16;
+  // When omitted, payment method settings are left unchanged.
+  repeated StorePaymentMethodUpdate payment_methods = 17;
 }
 
 message SettingsResponse {
@@ -167,4 +172,16 @@ message PaymentGatewayAccountStatus {
   string server_key_hint = 7;
   string client_key_hint = 8;
   string signature_key_hint = 9;
+}
+
+message StorePaymentMethodUpdate {
+  string code = 1;
+  bool enabled = 2;
+}
+
+message StorePaymentMethodStatus {
+  string code = 1;
+  bool enabled = 2;
+  bool available = 3;
+  bool requires_gateway = 4;
 }

@@ -25,8 +25,8 @@ func TestDefaultCOA_codes(t *testing.T) {
 	for _, a := range DefaultCOA {
 		byCode[a.Code] = a
 	}
-	for _, code := range []string{CodeCash, CodeBank, CodeInputVAT, CodeReceivables, CodeInventory,
-		CodePayables, CodeTaxPayable, CodeOwnerCapital, CodeRetainedEarnings,
+	for _, code := range []string{CodeCash, CodeBank, CodeInputVAT, CodeReceivables, CodeSupplierAdvances, CodeInventory,
+		CodePayables, CodeTaxPayable, CodeGRNI, CodeOwnerCapital, CodeRetainedEarnings,
 		CodeSalesRevenue, CodeInventoryGain, CodeCOGS, CodeInventoryShrinkage, CodeOperatingExpenses} {
 		_, ok := byCode[code]
 		require.True(t, ok, "missing COA code %s", code)

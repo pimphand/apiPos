@@ -1,0 +1,188 @@
+syntax = "proto3";
+
+package purchasing.v1;
+
+option go_package = "apiPos/gen/purchasing/v1;purchasingv1";
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+message Supplier {
+  string id = 1;
+  string code = 2;
+  string name = 3;
+  string email = 4;
+  string phone = 5;
+  string address = 6;
+  string tax_number = 7;
+  bool is_active = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+}
+message SupplierPrice {
+  string id = 1;
+  string supplier_id = 2;
+  string product_sku_id = 3;
+  string supplier_item_code = 4;
+  string purchase_unit = 5;
+  int32 stock_units_per_purchase_unit = 6;
+  double unit_price = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+message SupplierInput {
+  string code = 1; string name = 2; string email = 3; string phone = 4;
+  string address = 5; string tax_number = 6; bool is_active = 7;
+}
+message CreateSupplierRequest { SupplierInput supplier = 1; }
+message UpdateSupplierRequest { string id = 1; SupplierInput supplier = 2; }
+message GetSupplierRequest { string id = 1; }
+message ListSuppliersRequest { string search = 1; string is_active = 2; int32 page = 3; int32 per_page = 4; }
+message ListSuppliersResponse { repeated Supplier suppliers = 1; int64 total_count = 2; int32 page = 3; int32 per_page = 4; }
+message SupplierResponse { Supplier supplier = 1; }
+message SupplierPriceRequest {
+  string supplier_id = 1; string product_sku_id = 2; string supplier_item_code = 3;
+  string purchase_unit = 4; int32 stock_units_per_purchase_unit = 5; double unit_price = 6;
+}
+message ListSupplierPricesRequest { string supplier_id = 1; int32 page = 2; int32 per_page = 3; }
+message ListSupplierPricesResponse { repeated SupplierPrice prices = 1; int64 total_count = 2; int32 page = 3; int32 per_page = 4; }
+message SupplierPriceResponse { SupplierPrice price = 1; }
+
+message PurchaseRequestItem {
+  string id = 1; string product_sku_id = 2; int32 requested_stock_qty = 3; string note = 4;
+}
+message PurchaseRequest {
+  string id = 1; string request_number = 2; string supplier_id = 3; string requested_by = 4;
+  string status = 5; string note = 6; google.protobuf.Timestamp submitted_at = 7;
+  string approved_by = 8; google.protobuf.Timestamp approved_at = 9; string rejection_reason = 10;
+  repeated PurchaseRequestItem items = 11; google.protobuf.Timestamp created_at = 12; google.protobuf.Timestamp updated_at = 13;
+}
+message PurchaseRequestInput { string supplier_id = 1; string note = 2; repeated PurchaseRequestItem items = 3; }
+message CreatePurchaseRequestRequest { PurchaseRequestInput request = 1; }
+message UpdatePurchaseRequestRequest { string id = 1; PurchaseRequestInput request = 2; }
+message PurchaseRequestIDRequest { string id = 1; }
+message RejectPurchaseRequestRequest { string id = 1; string reason = 2; }
+message ListPurchaseRequestsRequest { string status = 1; string supplier_id = 2; int32 page = 3; int32 per_page = 4; }
+message ListPurchaseRequestsResponse { repeated PurchaseRequest requests = 1; int64 total_count = 2; int32 page = 3; int32 per_page = 4; }
+message PurchaseRequestResponse { PurchaseRequest request = 1; }
+
+message PurchaseOrderItem {
+  string id = 1; string product_sku_id = 2; int32 order_qty = 3; string purchase_unit = 4;
+  int32 stock_units_per_purchase_unit = 5; double unit_price = 6;
+}
+message PurchaseOrder {
+  string id = 1; string purchase_request_id = 2; string supplier_id = 3; string po_number = 4;
+  string status = 5; google.protobuf.Timestamp ordered_at = 6; string note = 7;
+  repeated PurchaseOrderItem items = 8; google.protobuf.Timestamp created_at = 9;
+}
+message CreatePurchaseOrderRequest { string purchase_request_id = 1; string supplier_id = 2; string po_number = 3; string note = 4; }
+message PurchaseOrderIDRequest { string id = 1; }
+message ListPurchaseOrdersRequest { string status = 1; string supplier_id = 2; int32 page = 3; int32 per_page = 4; }
+message ListPurchaseOrdersResponse { repeated PurchaseOrder orders = 1; int64 total_count = 2; int32 page = 3; int32 per_page = 4; }
+message PurchaseOrderResponse { PurchaseOrder order = 1; }
+
+message GoodsReceiptItem {
+  string id = 1; string purchase_order_item_id = 2; int32 received_qty = 3; int32 accepted_qty = 4;
+  int32 damaged_qty = 5; string batch_number = 6; string expiry_date = 7;
+}
+message GoodsReceipt {
+  string id = 1; string purchase_order_id = 2; string receipt_number = 3; string status = 4;
+  string received_by = 5; google.protobuf.Timestamp received_at = 6; string note = 7;
+  repeated GoodsReceiptItem items = 8; google.protobuf.Timestamp created_at = 9;
+}
+message GoodsReceiptInput { string purchase_order_id = 1; string receipt_number = 2; string note = 3; repeated GoodsReceiptItem items = 4; }
+message CreateGoodsReceiptRequest { GoodsReceiptInput receipt = 1; }
+message UpdateGoodsReceiptRequest { string id = 1; GoodsReceiptInput receipt = 2; }
+message GoodsReceiptIDRequest { string id = 1; }
+message ListGoodsReceiptsRequest { string purchase_order_id = 1; string status = 2; int32 page = 3; int32 per_page = 4; }
+message ListGoodsReceiptsResponse { repeated GoodsReceipt receipts = 1; int64 total_count = 2; int32 page = 3; int32 per_page = 4; }
+message GoodsReceiptResponse { GoodsReceipt receipt = 1; }
+
+message SupplierInvoiceItem {
+  string id = 1; string goods_receipt_item_id = 2; int32 invoice_qty = 3; double unit_price = 4;
+}
+message SupplierInvoice {
+  string id = 1; string supplier_id = 2; string invoice_number = 3; string invoice_date = 4;
+  string due_date = 5; double subtotal = 6; double tax_amount = 7; double total_amount = 8;
+  string status = 9; string payment_status = 10; repeated SupplierInvoiceItem items = 11;
+  google.protobuf.Timestamp posted_at = 12; google.protobuf.Timestamp created_at = 13;
+}
+message SupplierInvoiceInput {
+  string supplier_id = 1; string invoice_number = 2; string invoice_date = 3; string due_date = 4;
+  double tax_amount = 5; repeated SupplierInvoiceItem items = 6;
+}
+message CreateSupplierInvoiceRequest { SupplierInvoiceInput invoice = 1; }
+message UpdateSupplierInvoiceRequest { string id = 1; SupplierInvoiceInput invoice = 2; }
+message SupplierInvoiceIDRequest { string id = 1; }
+message ListSupplierInvoicesRequest { string supplier_id = 1; string status = 2; string start_date = 3; string end_date = 4; int32 page = 5; int32 per_page = 6; }
+message ListSupplierInvoicesResponse { repeated SupplierInvoice invoices = 1; int64 total_count = 2; int32 page = 3; int32 per_page = 4; }
+message SupplierInvoiceResponse { SupplierInvoice invoice = 1; }
+
+message SupplierPaymentAllocation { string id = 1; string supplier_invoice_id = 2; double amount = 3; google.protobuf.Timestamp created_at = 4; }
+message SupplierPayment {
+  string id = 1; string supplier_id = 2; string payment_method = 3; double amount = 4;
+  string reference = 5; google.protobuf.Timestamp paid_at = 6; string created_by = 7; string note = 8;
+  repeated SupplierPaymentAllocation allocations = 9; double unallocated_amount = 10;
+}
+message CreateSupplierPaymentRequest { string supplier_id = 1; string payment_method = 2; double amount = 3; string reference = 4; string paid_at = 5; string note = 6; }
+message AllocateSupplierPaymentRequest { string id = 1; repeated SupplierPaymentAllocation allocations = 2; }
+message SupplierPaymentIDRequest { string id = 1; }
+message ListSupplierPaymentsRequest { string supplier_id = 1; string start_date = 2; string end_date = 3; int32 page = 4; int32 per_page = 5; }
+message ListSupplierPaymentsResponse { repeated SupplierPayment payments = 1; int64 total_count = 2; int32 page = 3; int32 per_page = 4; }
+message SupplierPaymentResponse { SupplierPayment payment = 1; }
+
+message PurchasingReportRequest { string start_date = 1; string end_date = 2; string supplier_id = 3; int32 page = 4; int32 per_page = 5; }
+message SupplierBalance { string supplier_id = 1; string supplier_name = 2; double invoiced = 3; double paid = 4; double outstanding = 5; double unallocated_credit = 6; }
+message SupplierBalancesResponse {
+  repeated SupplierBalance balances = 1; int64 total_count = 2; int32 page = 3; int32 per_page = 4;
+  double store_subledger_total = 5; double store_gl_payables_balance = 6; double reconciliation_difference = 7;
+}
+message PurchasingSummary { double ordered_amount = 1; int64 ordered_units = 2; int64 received_units = 3; int64 damaged_units = 4; int64 outstanding_units = 5; double invoiced_amount = 6; double paid_amount = 7; }
+message PurchasingSummaryResponse { PurchasingSummary summary = 1; }
+message DueInvoice { string invoice_id = 1; string supplier_id = 2; string supplier_name = 3; string invoice_number = 4; string due_date = 5; double total_amount = 6; double paid_amount = 7; double balance = 8; }
+message DueInvoicesResponse { repeated DueInvoice invoices = 1; int64 total_count = 2; int32 page = 3; int32 per_page = 4; }
+message SupplierPurchaseReport { string supplier_id = 1; string supplier_name = 2; int64 ordered_units = 3; int64 received_units = 4; int64 damaged_units = 5; int64 outstanding_units = 6; double ordered_amount = 7; }
+message SupplierPurchaseReportResponse { repeated SupplierPurchaseReport suppliers = 1; int64 total_count = 2; int32 page = 3; int32 per_page = 4; }
+
+service PurchasingService {
+  rpc CreateSupplier(CreateSupplierRequest) returns (SupplierResponse) { option (google.api.http) = { post: "/api/v1/suppliers" body: "supplier" }; }
+  rpc UpdateSupplier(UpdateSupplierRequest) returns (SupplierResponse) { option (google.api.http) = { put: "/api/v1/suppliers/{id}" body: "supplier" }; }
+  rpc GetSupplier(GetSupplierRequest) returns (SupplierResponse) { option (google.api.http) = { get: "/api/v1/suppliers/{id}" }; }
+  rpc ListSuppliers(ListSuppliersRequest) returns (ListSuppliersResponse) { option (google.api.http) = { get: "/api/v1/suppliers" }; }
+  rpc UpsertSupplierPrice(SupplierPriceRequest) returns (SupplierPriceResponse) { option (google.api.http) = { put: "/api/v1/suppliers/{supplier_id}/prices/{product_sku_id}" body: "*" }; }
+  rpc ListSupplierPrices(ListSupplierPricesRequest) returns (ListSupplierPricesResponse) { option (google.api.http) = { get: "/api/v1/suppliers/{supplier_id}/prices" }; }
+
+  rpc CreatePurchaseRequest(CreatePurchaseRequestRequest) returns (PurchaseRequestResponse) { option (google.api.http) = { post: "/api/v1/purchase-requests" body: "request" }; }
+  rpc UpdatePurchaseRequest(UpdatePurchaseRequestRequest) returns (PurchaseRequestResponse) { option (google.api.http) = { put: "/api/v1/purchase-requests/{id}" body: "request" }; }
+  rpc SubmitPurchaseRequest(PurchaseRequestIDRequest) returns (PurchaseRequestResponse) { option (google.api.http) = { post: "/api/v1/purchase-requests/{id}/submit" }; }
+  rpc ApprovePurchaseRequest(PurchaseRequestIDRequest) returns (PurchaseRequestResponse) { option (google.api.http) = { post: "/api/v1/purchase-requests/{id}/approve" }; }
+  rpc RejectPurchaseRequest(RejectPurchaseRequestRequest) returns (PurchaseRequestResponse) { option (google.api.http) = { post: "/api/v1/purchase-requests/{id}/reject" body: "*" }; }
+  rpc GetPurchaseRequest(PurchaseRequestIDRequest) returns (PurchaseRequestResponse) { option (google.api.http) = { get: "/api/v1/purchase-requests/{id}" }; }
+  rpc ListPurchaseRequests(ListPurchaseRequestsRequest) returns (ListPurchaseRequestsResponse) { option (google.api.http) = { get: "/api/v1/purchase-requests" }; }
+
+  rpc CreatePurchaseOrder(CreatePurchaseOrderRequest) returns (PurchaseOrderResponse) { option (google.api.http) = { post: "/api/v1/purchase-orders" body: "*" }; }
+  rpc GetPurchaseOrder(PurchaseOrderIDRequest) returns (PurchaseOrderResponse) { option (google.api.http) = { get: "/api/v1/purchase-orders/{id}" }; }
+  rpc ListPurchaseOrders(ListPurchaseOrdersRequest) returns (ListPurchaseOrdersResponse) { option (google.api.http) = { get: "/api/v1/purchase-orders" }; }
+  rpc CancelPurchaseOrder(PurchaseOrderIDRequest) returns (PurchaseOrderResponse) { option (google.api.http) = { post: "/api/v1/purchase-orders/{id}/cancel" }; }
+
+  rpc CreateGoodsReceipt(CreateGoodsReceiptRequest) returns (GoodsReceiptResponse) { option (google.api.http) = { post: "/api/v1/goods-receipts" body: "receipt" }; }
+  rpc UpdateGoodsReceipt(UpdateGoodsReceiptRequest) returns (GoodsReceiptResponse) { option (google.api.http) = { put: "/api/v1/goods-receipts/{id}" body: "receipt" }; }
+  rpc PostGoodsReceipt(GoodsReceiptIDRequest) returns (GoodsReceiptResponse) { option (google.api.http) = { post: "/api/v1/goods-receipts/{id}/post" }; }
+  rpc GetGoodsReceipt(GoodsReceiptIDRequest) returns (GoodsReceiptResponse) { option (google.api.http) = { get: "/api/v1/goods-receipts/{id}" }; }
+  rpc ListGoodsReceipts(ListGoodsReceiptsRequest) returns (ListGoodsReceiptsResponse) { option (google.api.http) = { get: "/api/v1/goods-receipts" }; }
+
+  rpc CreateSupplierInvoice(CreateSupplierInvoiceRequest) returns (SupplierInvoiceResponse) { option (google.api.http) = { post: "/api/v1/supplier-invoices" body: "invoice" }; }
+  rpc UpdateSupplierInvoice(UpdateSupplierInvoiceRequest) returns (SupplierInvoiceResponse) { option (google.api.http) = { put: "/api/v1/supplier-invoices/{id}" body: "invoice" }; }
+  rpc PostSupplierInvoice(SupplierInvoiceIDRequest) returns (SupplierInvoiceResponse) { option (google.api.http) = { post: "/api/v1/supplier-invoices/{id}/post" }; }
+  rpc GetSupplierInvoice(SupplierInvoiceIDRequest) returns (SupplierInvoiceResponse) { option (google.api.http) = { get: "/api/v1/supplier-invoices/{id}" }; }
+  rpc ListSupplierInvoices(ListSupplierInvoicesRequest) returns (ListSupplierInvoicesResponse) { option (google.api.http) = { get: "/api/v1/supplier-invoices" }; }
+
+  rpc CreateSupplierPayment(CreateSupplierPaymentRequest) returns (SupplierPaymentResponse) { option (google.api.http) = { post: "/api/v1/supplier-payments" body: "*" }; }
+  rpc AllocateSupplierPayment(AllocateSupplierPaymentRequest) returns (SupplierPaymentResponse) { option (google.api.http) = { post: "/api/v1/supplier-payments/{id}/allocations" body: "*" }; }
+  rpc GetSupplierPayment(SupplierPaymentIDRequest) returns (SupplierPaymentResponse) { option (google.api.http) = { get: "/api/v1/supplier-payments/{id}" }; }
+  rpc ListSupplierPayments(ListSupplierPaymentsRequest) returns (ListSupplierPaymentsResponse) { option (google.api.http) = { get: "/api/v1/supplier-payments" }; }
+
+  rpc GetSupplierBalances(PurchasingReportRequest) returns (SupplierBalancesResponse) { option (google.api.http) = { get: "/api/v1/reports/purchasing/supplier-balances" }; }
+  rpc GetPurchasingSummary(PurchasingReportRequest) returns (PurchasingSummaryResponse) { option (google.api.http) = { get: "/api/v1/reports/purchasing/summary" }; }
+  rpc GetDueInvoices(PurchasingReportRequest) returns (DueInvoicesResponse) { option (google.api.http) = { get: "/api/v1/reports/purchasing/invoices-due" }; }
+  rpc GetSupplierPurchaseReport(PurchasingReportRequest) returns (SupplierPurchaseReportResponse) { option (google.api.http) = { get: "/api/v1/reports/purchasing/by-supplier" }; }
+}

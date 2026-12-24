@@ -75,8 +75,10 @@ type TableInfo struct {
 	Name      string                 `protobuf:"bytes,5,opt,name=name,proto3" json:"name,omitempty"`
 	// Whether self ordering is enabled for this store.
 	SelfOrderEnabled bool `protobuf:"varint,6,opt,name=self_order_enabled,json=selfOrderEnabled,proto3" json:"self_order_enabled,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Whether QRIS is enabled and backed by an active payment gateway.
+	QrisAvailable bool `protobuf:"varint,7,opt,name=qris_available,json=qrisAvailable,proto3" json:"qris_available,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TableInfo) Reset() {
@@ -147,6 +149,13 @@ func (x *TableInfo) GetName() string {
 func (x *TableInfo) GetSelfOrderEnabled() bool {
 	if x != nil {
 		return x.SelfOrderEnabled
+	}
+	return false
+}
+
+func (x *TableInfo) GetQrisAvailable() bool {
+	if x != nil {
+		return x.QrisAvailable
 	}
 	return false
 }
@@ -1513,7 +1522,7 @@ const file_selforder_v1_selforder_proto_rawDesc = "" +
 	"\x1cselforder/v1/selforder.proto\x12\fselforder.v1\x1a\x1cgoogle/api/annotations.proto\"6\n" +
 	"\x13ResolveTableRequest\x12\x1f\n" +
 	"\vtable_token\x18\x01 \x01(\tR\n" +
-	"tableToken\"\xab\x01\n" +
+	"tableToken\"\xd2\x01\n" +
 	"\tTableInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bstore_id\x18\x02 \x01(\tR\astoreId\x12\x1d\n" +
@@ -1521,7 +1530,8 @@ const file_selforder_v1_selforder_proto_rawDesc = "" +
 	"store_name\x18\x03 \x01(\tR\tstoreName\x12\x12\n" +
 	"\x04code\x18\x04 \x01(\tR\x04code\x12\x12\n" +
 	"\x04name\x18\x05 \x01(\tR\x04name\x12,\n" +
-	"\x12self_order_enabled\x18\x06 \x01(\bR\x10selfOrderEnabled\"B\n" +
+	"\x12self_order_enabled\x18\x06 \x01(\bR\x10selfOrderEnabled\x12%\n" +
+	"\x0eqris_available\x18\a \x01(\bR\rqrisAvailable\"B\n" +
 	"\x11TableInfoResponse\x12-\n" +
 	"\x05table\x18\x01 \x01(\v2\x17.selforder.v1.TableInfoR\x05table\"7\n" +
 	"\x14GetPublicMenuRequest\x12\x1f\n" +

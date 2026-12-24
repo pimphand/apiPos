@@ -12,14 +12,15 @@ export type Resource =
   | 'users' | 'roles' | 'permissions' 
   | 'categories' | 'products' | 'inventory'
   | 'customers' | 'sales' | 'payments' 
-  | 'cashier' | 'reports' | 'activity_logs' | 'tables' | 'accounting' | 'kds';
+  | 'cashier' | 'reports' | 'activity_logs' | 'tables' | 'accounting' | 'kds'
+  | 'suppliers' | 'purchasing';
 
 // Permission actions
 export type Action = 
   | 'create' | 'read' | 'update' | 'delete' 
   | 'assign' | 'adjust' | 'cancel' | 'refund'
   | 'open_shift' | 'close_shift' | 'view_shift'
-  | 'post' | 'close';
+  | 'post' | 'close' | 'request' | 'approve' | 'order' | 'receive' | 'invoice' | 'pay';
 
 // Full permission string
 export type Permission = `${Resource}.${Action}`;
@@ -41,6 +42,9 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     'cashier.open_shift', 'cashier.close_shift', 'cashier.view_shift',
     'reports.read', 'activity_logs.read',
     'accounting.read', 'accounting.post', 'accounting.close',
+    'suppliers.read', 'suppliers.create', 'suppliers.update',
+    'purchasing.read', 'purchasing.request', 'purchasing.approve', 'purchasing.order',
+    'purchasing.receive', 'purchasing.invoice', 'purchasing.pay',
   ],
   admin: [
     // Store administration
@@ -57,6 +61,9 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     'reports.read',
     'activity_logs.read',
     'accounting.read', 'accounting.post', 'accounting.close',
+    'suppliers.read', 'suppliers.create', 'suppliers.update',
+    'purchasing.read', 'purchasing.request', 'purchasing.approve', 'purchasing.order',
+    'purchasing.receive', 'purchasing.invoice', 'purchasing.pay',
   ],
   manager: [
     // Products, inventory, sales, reports
@@ -69,6 +76,9 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     'cashier.open_shift', 'cashier.close_shift', 'cashier.view_shift',
     'reports.read',
     'accounting.read',
+    'suppliers.read', 'suppliers.create', 'suppliers.update',
+    'purchasing.read', 'purchasing.request', 'purchasing.approve', 'purchasing.order',
+    'purchasing.receive', 'purchasing.invoice', 'purchasing.pay',
   ],
   cashier: [
     // Sales, customers, current shift only

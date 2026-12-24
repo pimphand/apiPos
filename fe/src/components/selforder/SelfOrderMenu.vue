@@ -34,7 +34,7 @@ const gatewayAttemptId = ref('');
 const gatewayExpiresAt = ref('');
 const currentTime = ref(Date.now());
 const errorMessage = ref('');
-const tableInfo = ref<{ code: string; name: string; store_name: string } | null>(null);
+const tableInfo = ref<{ code: string; name: string; store_name: string; qris_available: boolean } | null>(null);
 const menu = ref<PublicMenu | null>(null);
 const activeCategory = ref<string>('all');
 const searchQuery = ref('');
@@ -179,7 +179,7 @@ async function boot() {
       errorMessage.value = t('selfOrder.tableDisabled');
       return;
     }
-    tableInfo.value = { code: info.code, name: info.name, store_name: info.store_name };
+    tableInfo.value = { code: info.code, name: info.name, store_name: info.store_name, qris_available: info.qris_available };
     const m = await selfOrderService.getMenu(token);
     menu.value = m;
     stage.value = 'menu';
@@ -536,7 +536,7 @@ onUnmounted(() => {
           <Button :variant="order.cashier_payment_requested ? 'default' : 'outline'" :aria-pressed="order.cashier_payment_requested" :disabled="cashierPaymentBusy || order.cashier_payment_requested" class="w-full" @click="requestCashierPayment">
             {{ cashierPaymentBusy ? t('common.loading') : t('selfOrder.payAtCashier') }}
           </Button>
-          <Button variant="outline" class="w-full" :disabled="gatewayBusy" @click="payOnline">
+          <Button v-if="tableInfo?.qris_available" variant="outline" class="w-full" :disabled="gatewayBusy" @click="payOnline">
             {{ gatewayBusy ? t('selfOrder.startingPayment') : t('selfOrder.payOnline') }}
           </Button>
         </div>
