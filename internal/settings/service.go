@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
+	"apiPos/internal/accounting"
 	"apiPos/internal/apperror"
 	"apiPos/internal/auth"
 	gormdb "apiPos/internal/database/gorm"
@@ -21,8 +22,9 @@ const DefaultTaxRate = 11.00
 var paymentMethodCodes = []string{"CASH", "CARD", "BANK_TRANSFER", "QRIS", "OTHER"}
 
 type PaymentMethodUpdate struct {
-	Code    string
-	Enabled bool
+	Code      string
+	Enabled   bool
+	AccountID string
 }
 
 type PaymentMethodStatus struct {
@@ -30,6 +32,7 @@ type PaymentMethodStatus struct {
 	Enabled         bool
 	Available       bool
 	RequiresGateway bool
+	AccountID       string
 }
 
 // UpdateParams carries the full desired settings state (upsert semantics).
@@ -150,8 +153,22 @@ func (s *Service) UpdateSettings(ctx context.Context, params UpdateParams) (*Sav
 					return nil, apperror.Wrap(apperror.ErrFailedPrecondition, "Configure and activate a payment gateway before enabling QRIS", nil)
 				}
 			}
+		}
+		for _, method := range params.PaymentMethods {
+			var accountID *uuid.UUID
+			if method.AccountID != "" {
+				parsedID, err := uuid.Parse(method.AccountID)
+				if err != nil {
+					return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid payment account", err)
+				}
+				var account gormdb.ChartOfAccount
+				if err := s.repos.DB().WithContext(ctx).Where("store_id = ? AND id = ? AND account_type = ? AND is_active = TRUE AND is_cash_equiv = TRUE", storeID, parsedID, accounting.AccountTypeAsset).First(&account).Error; err != nil {
+					return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Payment account must be an active cash or bank account in this store", err)
+				}
+				accountID = &parsedID
+			}
 			methodRows = append(methodRows, gormdb.StorePaymentMethod{
-				StoreID: uuid.MustParse(storeID), Code: method.Code, Enabled: method.Enabled,
+				StoreID: uuid.MustParse(storeID), Code: method.Code, Enabled: method.Enabled, AccountID: accountID,
 			})
 		}
 	}
@@ -246,15 +263,30 @@ func (s *Service) ListPaymentMethods(ctx context.Context) ([]PaymentMethodStatus
 		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to check payment gateway", err)
 	}
 	enabled := make(map[string]bool, len(rows))
+	accountIDs := make(map[string]string, len(rows))
 	for _, row := range rows {
 		enabled[row.Code] = row.Enabled
+		if row.AccountID != nil {
+			accountIDs[row.Code] = row.AccountID.String()
+		}
 	}
 	result := make([]PaymentMethodStatus, 0, len(paymentMethodCodes))
 	for _, code := range paymentMethodCodes {
 		requiresGateway := code == "QRIS"
 		available := !requiresGateway || gatewayReady
+		accountID := accountIDs[code]
+		if accountID == "" {
+			defaultCode := accounting.CodeBank
+			if code == "CASH" {
+				defaultCode = accounting.CodeCash
+			}
+			var account gormdb.ChartOfAccount
+			if err := s.repos.DB().WithContext(ctx).Select("id").Where("store_id = ? AND code = ?", storeID, defaultCode).First(&account).Error; err == nil {
+				accountID = account.ID.String()
+			}
+		}
 		result = append(result, PaymentMethodStatus{
-			Code: code, Enabled: enabled[code], Available: available, RequiresGateway: requiresGateway,
+			Code: code, Enabled: enabled[code], Available: available, RequiresGateway: requiresGateway, AccountID: accountID,
 		})
 	}
 	return result, nil

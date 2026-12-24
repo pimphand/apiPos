@@ -130,6 +130,12 @@
             "required": false,
             "type": "integer",
             "format": "int32"
+          },
+          {
+            "name": "storeId",
+            "in": "query",
+            "required": false,
+            "type": "string"
           }
         ],
         "tags": [
@@ -234,6 +240,131 @@
         ]
       }
     },
+    "/api/v1/accounting/expenses": {
+      "get": {
+        "operationId": "AccountingService_ListExpenses",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListExpensesResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "startDate",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "endDate",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "perPage",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "storeId",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AccountingService"
+        ]
+      },
+      "post": {
+        "summary": "---- Operating expenses ----",
+        "operationId": "AccountingService_RecordExpense",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ExpenseResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1RecordExpenseRequest"
+            }
+          }
+        ],
+        "tags": [
+          "AccountingService"
+        ]
+      }
+    },
+    "/api/v1/accounting/expenses/{id}/void": {
+      "post": {
+        "operationId": "AccountingService_VoidExpense",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ExpenseResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AccountingServiceVoidExpenseBody"
+            }
+          }
+        ],
+        "tags": [
+          "AccountingService"
+        ]
+      }
+    },
     "/api/v1/accounting/export/{report}": {
       "get": {
         "summary": "---- Export ----",
@@ -279,6 +410,12 @@
           },
           {
             "name": "storeId",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "accountId",
             "in": "query",
             "required": false,
             "type": "string"
@@ -344,6 +481,12 @@
             "required": false,
             "type": "integer",
             "format": "int32"
+          },
+          {
+            "name": "storeId",
+            "in": "query",
+            "required": false,
+            "type": "string"
           }
         ],
         "tags": [
@@ -556,6 +699,14 @@
             "in": "path",
             "required": true,
             "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AccountingServiceClosePeriodBody"
+            }
           }
         ],
         "tags": [
@@ -744,6 +895,12 @@
             "required": false,
             "type": "integer",
             "format": "int32"
+          },
+          {
+            "name": "storeId",
+            "in": "query",
+            "required": false,
+            "type": "string"
           }
         ],
         "tags": [
@@ -800,6 +957,12 @@
             "required": false,
             "type": "integer",
             "format": "int32"
+          },
+          {
+            "name": "storeId",
+            "in": "query",
+            "required": false,
+            "type": "string"
           }
         ],
         "tags": [
@@ -7201,6 +7364,14 @@
     }
   },
   "definitions": {
+    "AccountingServiceClosePeriodBody": {
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string"
+        }
+      }
+    },
     "AccountingServiceReverseJournalBody": {
       "type": "object",
       "properties": {
@@ -7216,6 +7387,14 @@
           "type": "string"
         },
         "isActive": {
+          "type": "string"
+        }
+      }
+    },
+    "AccountingServiceVoidExpenseBody": {
+      "type": "object",
+      "properties": {
+        "storeId": {
           "type": "string"
         }
       }
@@ -8245,6 +8424,9 @@
         },
         "createdAt": {
           "type": "string"
+        },
+        "storeId": {
+          "type": "string"
         }
       }
     },
@@ -9168,6 +9350,56 @@
         }
       }
     },
+    "v1ExpenseResponse": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "expenseAccountId": {
+          "type": "string"
+        },
+        "expenseAccountName": {
+          "type": "string"
+        },
+        "paymentAccountId": {
+          "type": "string"
+        },
+        "paymentAccountName": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "vendor": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "proofUrl": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "paidAt": {
+          "type": "string"
+        },
+        "journalEntryId": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "storeId": {
+          "type": "string"
+        }
+      }
+    },
     "v1ExportResponse": {
       "type": "object",
       "properties": {
@@ -9788,6 +10020,30 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/v1Customer"
+          }
+        },
+        "totalCount": {
+          "type": "string",
+          "format": "int64"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "perPage": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "v1ListExpensesResponse": {
+      "type": "object",
+      "properties": {
+        "expenses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ExpenseResponse"
           }
         },
         "totalCount": {
@@ -11382,6 +11638,38 @@
         }
       }
     },
+    "v1RecordExpenseRequest": {
+      "type": "object",
+      "properties": {
+        "expenseAccountId": {
+          "type": "string"
+        },
+        "paymentAccountId": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "vendor": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "proofUrl": {
+          "type": "string"
+        },
+        "paidAt": {
+          "type": "string"
+        },
+        "storeId": {
+          "type": "string"
+        }
+      }
+    },
     "v1RecordStocktakeRequest": {
       "type": "object",
       "properties": {
@@ -12122,6 +12410,9 @@
         },
         "requiresGateway": {
           "type": "boolean"
+        },
+        "accountId": {
+          "type": "string"
         }
       }
     },
@@ -12133,6 +12424,9 @@
         },
         "enabled": {
           "type": "boolean"
+        },
+        "accountId": {
+          "type": "string"
         }
       }
     },

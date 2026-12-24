@@ -8,6 +8,7 @@ import (
 
 	"apiPos/internal/accounting"
 	"apiPos/internal/apperror"
+	"apiPos/internal/auth"
 	gormdb "apiPos/internal/database/gorm"
 	"apiPos/internal/repository"
 	"apiPos/pkg/timeutil"
@@ -61,10 +62,10 @@ type StatementResult struct {
 
 // LedgerResult holds a paginated general-ledger view for one account.
 type LedgerResult struct {
-	Lines []LedgerLine
-	TotalCount int64
-	Page int32
-	PerPage int32
+	Lines          []LedgerLine
+	TotalCount     int64
+	Page           int32
+	PerPage        int32
 	RunningBalance decimal.Decimal
 }
 
@@ -83,7 +84,7 @@ type LedgerLine struct {
 
 // Service implements the 7 financial statements over general_ledger.
 type Service struct {
-	repos *repository.Repositories
+	repos   *repository.Repositories
 	posting *accounting.PostingService
 }
 
@@ -96,18 +97,28 @@ func (s *Service) db() *repository.Repositories { return s.repos }
 
 // resolveStoreID returns the store to report on: explicit request value wins,
 // otherwise the tenant scope from JWT claims (superadmin sees all).
-func (s *Service) resolveStoreID(ctx context.Context, requested string) string {
-	if requested != "" {
-		return requested
+func (s *Service) resolveStoreID(ctx context.Context, requested string) (string, error) {
+	if claims, ok := auth.ClaimsFromContext(ctx); ok && claims != nil {
+		if claims.StoreID != "" {
+			if requested != "" && requested != claims.StoreID {
+				return "", apperror.Wrap(apperror.ErrForbidden, "report store does not match authenticated store", nil)
+			}
+			return claims.StoreID, nil
+		}
+		if claims.RoleName != "superadmin" {
+			return "", apperror.Wrap(apperror.ErrForbidden, "store-scoped user has no assigned store", nil)
+		}
 	}
-	// Tenant scope is applied by GORM callbacks when store_id is empty; for
-	// aggregation we deliberately pass "" and let the callback scope it.
-	return ""
+	return requested, nil
 }
 
 // TrialBalance returns the trial balance for a period.
-func (s *Service) TrialBalance(ctx context.Context, startDate, endDate string) (*StatementResult, error) {
-	balances, err := s.repos.Acct.AccountBalances(ctx, startDate, endDate)
+func (s *Service) TrialBalance(ctx context.Context, storeID, startDate, endDate string) (*StatementResult, error) {
+	storeID, err := s.resolveStoreID(ctx, storeID)
+	if err != nil {
+		return nil, err
+	}
+	balances, err := s.repos.Acct.AccountBalances(ctx, storeID, startDate, endDate)
 	if err != nil {
 		return nil, apperror.Wrap(apperror.ErrInternal, "failed to get trial balance", err)
 	}
@@ -141,23 +152,57 @@ func (s *Service) TrialBalance(ctx context.Context, startDate, endDate string) (
 }
 
 // GeneralLedger returns paginated ledger lines for one account with a running balance.
-func (s *Service) GeneralLedger(ctx context.Context, accountID, startDate, endDate string, page, perPage int32) (*LedgerResult, error) {
-	entries, total, err := s.repos.Acct.LedgerLines(ctx, accountID, startDate, endDate, page, perPage)
+func (s *Service) GeneralLedger(ctx context.Context, storeID, accountID, startDate, endDate string, page, perPage int32) (*LedgerResult, error) {
+	storeID, err := s.resolveStoreID(ctx, storeID)
+	if err != nil {
+		return nil, err
+	}
+	if page <= 0 {
+		page = 1
+	}
+	if perPage <= 0 {
+		perPage = 20
+	}
+	if perPage > 100 {
+		perPage = 100
+	}
+	entries, total, err := s.repos.Acct.LedgerLines(ctx, storeID, accountID, startDate, endDate, page, perPage)
 	if err != nil {
 		return nil, apperror.Wrap(apperror.ErrInternal, "failed to get general ledger", err)
 	}
 	var acc gormdb.ChartOfAccount
-	if err := s.repos.DB().WithContext(ctx).Where("id = ?", accountID).First(&acc).Error; err != nil {
+	accountQuery := s.repos.DB().WithContext(ctx).Where("id = ?", accountID)
+	if storeID != "" {
+		accountQuery = accountQuery.Where("store_id = ?", storeID)
+	}
+	if err := accountQuery.First(&acc).Error; err != nil {
 		return nil, apperror.Wrap(apperror.ErrNotFound, "account not found", err)
 	}
 	running := decimal.Zero
+	if startDate != "" {
+		opening, err := s.repos.Acct.AccountBalancesAsOf(ctx, storeID, addDay(startDate, -1))
+		if err != nil {
+			return nil, apperror.Wrap(apperror.ErrInternal, "failed to get ledger opening balance", err)
+		}
+		for _, b := range opening {
+			if b.AccountID == acc.ID.String() {
+				running = accountBalance(b)
+				break
+			}
+		}
+	}
+	for previousPage := int32(1); previousPage < page; previousPage++ {
+		previous, _, err := s.repos.Acct.LedgerLines(ctx, storeID, accountID, startDate, endDate, previousPage, perPage)
+		if err != nil {
+			return nil, apperror.Wrap(apperror.ErrInternal, "failed to calculate ledger page balance", err)
+		}
+		for _, entry := range previous {
+			running = running.Add(ledgerMovement(entry, acc.NormalBalance))
+		}
+	}
 	result := &LedgerResult{TotalCount: total, Page: page, PerPage: perPage}
 	for _, e := range entries {
-		if acc.NormalBalance == accounting.NormalBalanceDebit {
-			running = running.Add(e.Debit).Sub(e.Credit)
-		} else {
-			running = running.Add(e.Credit).Sub(e.Debit)
-		}
+		running = running.Add(ledgerMovement(e, acc.NormalBalance))
 		srcID := ""
 		if e.SourceID != nil {
 			srcID = e.SourceID.String()
@@ -172,9 +217,63 @@ func (s *Service) GeneralLedger(ctx context.Context, accountID, startDate, endDa
 	return result, nil
 }
 
+func ledgerMovement(entry gormdb.GeneralLedgerEntry, normalBalance string) decimal.Decimal {
+	if normalBalance == accounting.NormalBalanceDebit {
+		return entry.Debit.Sub(entry.Credit)
+	}
+	return entry.Credit.Sub(entry.Debit)
+}
+
+// GeneralJournal exports posted journal lines for one store and date range.
+func (s *Service) GeneralJournal(ctx context.Context, storeID, startDate, endDate string) (*StatementResult, error) {
+	storeID, err := s.resolveStoreID(ctx, storeID)
+	if err != nil {
+		return nil, err
+	}
+	result := &StatementResult{Title: "General Journal", StartDate: startDate, EndDate: endDate, GeneratedAt: timeutil.FormatDateTime(time.Now())}
+	for page := int32(1); ; page++ {
+		entries, total, err := s.repos.Acct.ListJournals(ctx, storeID, "", "POSTED", startDate, endDate, page, 100)
+		if err != nil {
+			return nil, apperror.Wrap(apperror.ErrInternal, "failed to list journal entries", err)
+		}
+		for _, entry := range entries {
+			lines, err := s.repos.Acct.GetJournalLines(ctx, entry.ID.String())
+			if err != nil {
+				return nil, apperror.Wrap(apperror.ErrInternal, "failed to load journal lines", err)
+			}
+			for _, line := range lines {
+				var account gormdb.ChartOfAccount
+				accountQuery := s.repos.DB().WithContext(ctx).Where("id = ?", line.AccountID)
+				if storeID != "" {
+					accountQuery = accountQuery.Where("store_id = ?", storeID)
+				}
+				if err := accountQuery.First(&account).Error; err != nil {
+					return nil, apperror.Wrap(apperror.ErrInternal, "failed to load journal account", err)
+				}
+				result.Lines = append(result.Lines, StatementLine{
+					AccountCode: account.Code,
+					AccountName: entry.EntryNumber + " · " + account.Name + " · " + line.Memo,
+					AccountType: entry.EntryType, Debit: line.Debit, Credit: line.Credit,
+				})
+				result.TotalDebit = result.TotalDebit.Add(line.Debit)
+				result.TotalCredit = result.TotalCredit.Add(line.Credit)
+			}
+		}
+		if int64(page*100) >= total || len(entries) == 0 {
+			break
+		}
+	}
+	result.TotalBalance = result.TotalDebit.Sub(result.TotalCredit)
+	return result, nil
+}
+
 // IncomeStatement returns the profit-and-loss statement for a period.
-func (s *Service) IncomeStatement(ctx context.Context, startDate, endDate string) (*StatementResult, error) {
-	balances, err := s.repos.Acct.AccountBalances(ctx, startDate, endDate)
+func (s *Service) IncomeStatement(ctx context.Context, storeID, startDate, endDate string) (*StatementResult, error) {
+	storeID, err := s.resolveStoreID(ctx, storeID)
+	if err != nil {
+		return nil, err
+	}
+	balances, err := s.repos.Acct.AccountBalancesExcludingClosing(ctx, storeID, startDate, endDate)
 	if err != nil {
 		return nil, apperror.Wrap(apperror.ErrInternal, "failed to get income statement", err)
 	}
@@ -220,8 +319,19 @@ func (s *Service) IncomeStatement(ctx context.Context, startDate, endDate string
 }
 
 // BalanceSheet returns the statement of financial position as-of a date.
-func (s *Service) BalanceSheet(ctx context.Context, asOf string) (*StatementResult, error) {
-	balances, err := s.repos.Acct.AccountBalancesAsOf(ctx, asOf)
+func (s *Service) BalanceSheet(ctx context.Context, storeID, asOf string) (*StatementResult, error) {
+	storeID, err := s.resolveStoreID(ctx, storeID)
+	if err != nil {
+		return nil, err
+	}
+	if asOf == "" {
+		asOf = time.Now().Format("2006-01-02")
+	}
+	asOfDate, err := time.Parse("2006-01-02", asOf)
+	if err != nil {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "invalid balance sheet date", err)
+	}
+	balances, err := s.repos.Acct.AccountBalancesAsOf(ctx, storeID, asOf)
 	if err != nil {
 		return nil, apperror.Wrap(apperror.ErrInternal, "failed to get balance sheet", err)
 	}
@@ -235,12 +345,7 @@ func (s *Service) BalanceSheet(ctx context.Context, asOf string) (*StatementResu
 		}
 		dr := decOrZero(b.TotalDebit)
 		cr := decOrZero(b.TotalCredit)
-		var bal decimal.Decimal
-		if b.NormalBalance == accounting.NormalBalanceDebit {
-			bal = dr.Sub(cr)
-		} else {
-			bal = cr.Sub(dr)
-		}
+		bal := accountBalance(b)
 		if bal.IsZero() {
 			continue
 		}
@@ -257,34 +362,26 @@ func (s *Service) BalanceSheet(ctx context.Context, asOf string) (*StatementResu
 			equity = equity.Add(bal)
 		}
 	}
-	// Current-year profit = revenue - expense up to asOf (P&L is not closed
-	// into equity until period close, so show it explicitly).
-	plBalances, err := s.repos.Acct.AccountBalancesAsOf(ctx, asOf)
-	if err == nil {
-		rev := decimal.Zero
-		exp := decimal.Zero
-		for _, b := range plBalances {
-			dr := decOrZero(b.TotalDebit)
-			cr := decOrZero(b.TotalCredit)
-			var bal decimal.Decimal
-			if b.NormalBalance == accounting.NormalBalanceDebit {
-				bal = dr.Sub(cr)
-			} else {
-				bal = cr.Sub(dr)
-			}
-			if b.AccountType == accounting.AccountTypeRevenue {
-				rev = rev.Add(bal)
-			} else if b.AccountType == accounting.AccountTypeExpense {
-				exp = exp.Add(bal)
-			}
-		}
-		profit := rev.Sub(exp)
-		if !profit.IsZero() {
-			result.Lines = append(result.Lines, StatementLine{
-				AccountName: "Current Period Profit", Balance: profit, IsSubtotal: true,
-			})
-			equity = equity.Add(profit)
-		}
+
+	yearStart := time.Date(asOfDate.Year(), time.January, 1, 0, 0, 0, 0, asOfDate.Location()).Format("2006-01-02")
+	priorEnd := time.Date(asOfDate.Year(), time.January, 1, 0, 0, 0, 0, asOfDate.Location()).AddDate(0, 0, -1).Format("2006-01-02")
+	priorBalances, err := s.repos.Acct.AccountBalancesAsOf(ctx, storeID, priorEnd)
+	if err != nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "failed to get prior-year profit", err)
+	}
+	currentBalances, err := s.repos.Acct.AccountBalances(ctx, storeID, yearStart, asOf)
+	if err != nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "failed to get current-year profit", err)
+	}
+	priorProfit := profitFromBalances(priorBalances)
+	currentProfit := profitFromBalances(currentBalances)
+	if !priorProfit.IsZero() {
+		result.Lines = append(result.Lines, StatementLine{AccountName: "Unclosed Prior Earnings", Balance: priorProfit, IsSubtotal: true})
+		equity = equity.Add(priorProfit)
+	}
+	if !currentProfit.IsZero() {
+		result.Lines = append(result.Lines, StatementLine{AccountName: "Current Year Profit", Balance: currentProfit, IsSubtotal: true})
+		equity = equity.Add(currentProfit)
 	}
 	result.TotalDebit = assets
 	result.TotalCredit = liab.Add(equity)
@@ -292,7 +389,7 @@ func (s *Service) BalanceSheet(ctx context.Context, asOf string) (*StatementResu
 	if !result.TotalBalance.IsZero() {
 		result.Warnings = append(result.Warnings, ValidationWarning{
 			Code: "BS_EQUATION", Severity: "ERROR",
-			Message: "Balance Sheet: Assets != Liabilities + Equity",
+			Message:  "Balance Sheet: Assets != Liabilities + Equity",
 			Expected: result.TotalDebit.StringFixed(2),
 			Actual:   result.TotalCredit.StringFixed(2),
 		})
@@ -300,9 +397,33 @@ func (s *Service) BalanceSheet(ctx context.Context, asOf string) (*StatementResu
 	return result, nil
 }
 
+func accountBalance(b repository.AccountBalance) decimal.Decimal {
+	dr, cr := decOrZero(b.TotalDebit), decOrZero(b.TotalCredit)
+	if b.NormalBalance == accounting.NormalBalanceDebit {
+		return dr.Sub(cr)
+	}
+	return cr.Sub(dr)
+}
+
+func profitFromBalances(balances []repository.AccountBalance) decimal.Decimal {
+	profit := decimal.Zero
+	for _, b := range balances {
+		if b.AccountType == accounting.AccountTypeRevenue {
+			profit = profit.Add(accountBalance(b))
+		} else if b.AccountType == accounting.AccountTypeExpense {
+			profit = profit.Sub(accountBalance(b))
+		}
+	}
+	return profit
+}
+
 // ChangesInEquity returns the statement of changes in equity for a period.
-func (s *Service) ChangesInEquity(ctx context.Context, startDate, endDate string) (*StatementResult, error) {
-	balances, err := s.repos.Acct.AccountBalances(ctx, startDate, endDate)
+func (s *Service) ChangesInEquity(ctx context.Context, storeID, startDate, endDate string) (*StatementResult, error) {
+	storeID, err := s.resolveStoreID(ctx, storeID)
+	if err != nil {
+		return nil, err
+	}
+	balances, err := s.repos.Acct.AccountBalancesExcludingClosing(ctx, storeID, startDate, endDate)
 	if err != nil {
 		return nil, apperror.Wrap(apperror.ErrInternal, "failed to get changes in equity", err)
 	}
@@ -312,7 +433,10 @@ func (s *Service) ChangesInEquity(ctx context.Context, startDate, endDate string
 	var opening []repository.AccountBalance
 	if startDate != "" {
 		prev := addDay(startDate, -1)
-		opening, _ = s.repos.Acct.AccountBalancesAsOf(ctx, prev)
+		opening, err = s.repos.Acct.AccountBalancesAsOf(ctx, storeID, prev)
+		if err != nil {
+			return nil, apperror.Wrap(apperror.ErrInternal, "failed to get opening equity", err)
+		}
 	}
 	for _, b := range opening {
 		if b.AccountType != accounting.AccountTypeEquity {
@@ -328,6 +452,7 @@ func (s *Service) ChangesInEquity(ctx context.Context, startDate, endDate string
 		}
 		beginning = beginning.Add(bal)
 	}
+	beginning = beginning.Add(profitFromBalances(opening))
 	for _, b := range balances {
 		if b.AccountType == accounting.AccountTypeEquity {
 			dr := decOrZero(b.TotalDebit)
@@ -358,26 +483,17 @@ func (s *Service) ChangesInEquity(ctx context.Context, startDate, endDate string
 			}
 		}
 	}
-	ending = beginning.Add(profit)
-	// Recompute ending from all equity balances as-of endDate.
-	if all, err := s.repos.Acct.AccountBalancesAsOf(ctx, endDate); err == nil {
-		eq := decimal.Zero
-		for _, b := range all {
-			if b.AccountType != accounting.AccountTypeEquity {
-				continue
-			}
-			dr := decOrZero(b.TotalDebit)
-			cr := decOrZero(b.TotalCredit)
-			var bal decimal.Decimal
-			if b.NormalBalance == accounting.NormalBalanceDebit {
-				bal = dr.Sub(cr)
-			} else {
-				bal = cr.Sub(dr)
-			}
-			eq = eq.Add(bal)
-		}
-		ending = eq
+	// Ending equity includes all unclosed earnings as well as posted equity.
+	all, err := s.repos.Acct.AccountBalancesAsOf(ctx, storeID, endDate)
+	if err != nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "failed to get ending equity", err)
 	}
+	for _, b := range all {
+		if b.AccountType == accounting.AccountTypeEquity {
+			ending = ending.Add(accountBalance(b))
+		}
+	}
+	ending = ending.Add(profitFromBalances(all))
 	result.TotalBalance = ending
 	result.Lines = append(result.Lines,
 		StatementLine{AccountName: "Beginning Equity", Balance: beginning, IsSubtotal: true},
@@ -388,54 +504,71 @@ func (s *Service) ChangesInEquity(ctx context.Context, startDate, endDate string
 }
 
 // CashFlow returns the indirect cash-flow statement for a period.
-func (s *Service) CashFlow(ctx context.Context, startDate, endDate string) (*StatementResult, error) {
-	// Net profit from the income statement.
-	is, err := s.IncomeStatement(ctx, startDate, endDate)
+func (s *Service) CashFlow(ctx context.Context, storeID, startDate, endDate string) (*StatementResult, error) {
+	storeID, err := s.resolveStoreID(ctx, storeID)
 	if err != nil {
 		return nil, err
 	}
-	netProfit := is.TotalBalance
-
-	// Working-capital deltas: sum movements on relevant accounts in the period.
-	delta := func(code string) decimal.Decimal {
-		balances, err := s.repos.Acct.AccountBalances(ctx, startDate, endDate)
-		if err != nil {
-			return decimal.Zero
-		}
-		for _, b := range balances {
-			if b.Code == code {
-				dr := decOrZero(b.TotalDebit)
-				cr := decOrZero(b.TotalCredit)
-				if b.NormalBalance == accounting.NormalBalanceDebit {
-					return dr.Sub(cr)
-				}
-				return cr.Sub(dr)
-			}
-		}
-		return decimal.Zero
+	balances, err := s.repos.Acct.AccountBalancesExcludingClosing(ctx, storeID, startDate, endDate)
+	if err != nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "failed to get cash flow", err)
 	}
-
-	recvDelta := delta(accounting.CodeReceivables)  // increase = cash outflow
-	invDelta := delta(accounting.CodeInventory)     // increase = cash outflow
-	payDelta := delta(accounting.CodePayables)      // increase = cash inflow
-	taxDelta := delta(accounting.CodeTaxPayable)    // increase = cash inflow
-
-	operating := netProfit.Sub(recvDelta).Sub(invDelta).Add(payDelta).Add(taxDelta)
+	operating, investing, financing, cashDelta := cashFlowTotals(balances)
 
 	result := &StatementResult{Title: "Cash Flow Statement", StartDate: startDate, EndDate: endDate, GeneratedAt: timeutil.FormatDateTime(time.Now())}
 	result.Lines = []StatementLine{
-		{AccountName: "Net Profit Before Tax", Balance: netProfit, IsSubtotal: true},
-		{AccountName: "Change in Receivables", Balance: recvDelta.Neg()},
-		{AccountName: "Change in Inventory", Balance: invDelta.Neg()},
-		{AccountName: "Change in Payables", Balance: payDelta},
-		{AccountName: "Change in Tax Payable", Balance: taxDelta},
 		{AccountName: "Net Cash from Operating", Balance: operating, IsTotal: true},
-		{AccountName: "Net Cash from Investing", Balance: decimal.Zero},
-		{AccountName: "Net Cash from Financing", Balance: decimal.Zero},
-		{AccountName: "Net Change in Cash", Balance: operating, IsTotal: true},
+		{AccountName: "Net Cash from Investing", Balance: investing, IsTotal: true},
+		{AccountName: "Net Cash from Financing", Balance: financing, IsTotal: true},
+		{AccountName: "Net Change in Cash", Balance: cashDelta, IsTotal: true},
 	}
-	result.TotalBalance = operating
+	if !operating.Add(investing).Add(financing).Equal(cashDelta) {
+		result.Warnings = append(result.Warnings, ValidationWarning{
+			Code: "CASH_FLOW_RECONCILIATION", Severity: "WARN",
+			Message:  "Cash flow categories do not reconcile to cash-equivalent account movement",
+			Expected: cashDelta.StringFixed(2), Actual: operating.Add(investing).Add(financing).StringFixed(2),
+		})
+	}
+	result.TotalBalance = cashDelta
 	return result, nil
+}
+
+func cashFlowClass(b repository.AccountBalance) string {
+	if b.AccountType == accounting.AccountTypeRevenue || b.AccountType == accounting.AccountTypeExpense {
+		return "OPERATING"
+	}
+	switch b.Code {
+	case accounting.CodeInputVAT, accounting.CodeReceivables, accounting.CodeSupplierAdvances,
+		accounting.CodeInventory, accounting.CodePayables, accounting.CodeTaxPayable, accounting.CodeGRNI:
+		return "OPERATING"
+	}
+	if b.AccountType == accounting.AccountTypeAsset {
+		return "INVESTING"
+	}
+	if b.AccountType == accounting.AccountTypeLiability || b.AccountType == accounting.AccountTypeEquity {
+		return "FINANCING"
+	}
+	return "OPERATING"
+}
+
+func cashFlowTotals(balances []repository.AccountBalance) (operating, investing, financing, cashDelta decimal.Decimal) {
+	for _, b := range balances {
+		movement := decOrZero(b.TotalDebit).Sub(decOrZero(b.TotalCredit))
+		if b.IsCashEquiv {
+			cashDelta = cashDelta.Add(movement)
+			continue
+		}
+		cashEffect := movement.Neg()
+		switch cashFlowClass(b) {
+		case "INVESTING":
+			investing = investing.Add(cashEffect)
+		case "FINANCING":
+			financing = financing.Add(cashEffect)
+		default:
+			operating = operating.Add(cashEffect)
+		}
+	}
+	return operating, investing, financing, cashDelta
 }
 
 func (s *Service) validateBalances(balances []repository.AccountBalance) []ValidationWarning {
@@ -453,7 +586,7 @@ func (s *Service) validateBalances(balances []repository.AccountBalance) []Valid
 	if !totalDr.Equal(totalCr) {
 		return []ValidationWarning{{
 			Code: "TB_IMBALANCE", Severity: "ERROR",
-			Message: "Trial Balance: total debit != total credit",
+			Message:  "Trial Balance: total debit != total credit",
 			Expected: totalDr.StringFixed(2), Actual: totalCr.StringFixed(2),
 		}}
 	}

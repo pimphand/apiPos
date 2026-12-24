@@ -12,13 +12,13 @@ import (
 type AccountingRepository interface {
 	// Accounts
 	GetAccount(ctx context.Context, id string) (*gormdb.ChartOfAccount, error)
-	ListAccounts(ctx context.Context, accountType, isActive string, page, perPage int32) ([]gormdb.ChartOfAccount, int64, error)
+	ListAccounts(ctx context.Context, storeID, accountType, isActive string, page, perPage int32) ([]gormdb.ChartOfAccount, int64, error)
 	CreateAccount(ctx context.Context, acc *gormdb.ChartOfAccount) error
 	UpdateAccount(ctx context.Context, acc *gormdb.ChartOfAccount) error
 
 	// Journals
 	GetJournal(ctx context.Context, id string) (*gormdb.JournalEntry, error)
-	ListJournals(ctx context.Context, sourceType, status, startDate, endDate string, page, perPage int32) ([]gormdb.JournalEntry, int64, error)
+	ListJournals(ctx context.Context, storeID, sourceType, status, startDate, endDate string, page, perPage int32) ([]gormdb.JournalEntry, int64, error)
 	GetJournalLines(ctx context.Context, entryID string) ([]gormdb.JournalLine, error)
 
 	// Periods
@@ -28,9 +28,10 @@ type AccountingRepository interface {
 	ClosePeriod(ctx context.Context, p *gormdb.AccountingPeriod) error
 
 	// Ledger aggregation (POSTED only, over general_ledger view)
-	AccountBalances(ctx context.Context, startDate, endDate string) ([]AccountBalance, error)
-	AccountBalancesAsOf(ctx context.Context, asOf string) ([]AccountBalance, error)
-	LedgerLines(ctx context.Context, accountID, startDate, endDate string, page, perPage int32) ([]gormdb.GeneralLedgerEntry, int64, error)
+	AccountBalances(ctx context.Context, storeID, startDate, endDate string) ([]AccountBalance, error)
+	AccountBalancesExcludingClosing(ctx context.Context, storeID, startDate, endDate string) ([]AccountBalance, error)
+	AccountBalancesAsOf(ctx context.Context, storeID, asOf string) ([]AccountBalance, error)
+	LedgerLines(ctx context.Context, storeID, accountID, startDate, endDate string, page, perPage int32) ([]gormdb.GeneralLedgerEntry, int64, error)
 }
 
 // AccountBalance is the aggregated balance of one account over a period.
@@ -40,6 +41,7 @@ type AccountBalance struct {
 	Name          string
 	AccountType   string
 	NormalBalance string
+	IsCashEquiv   bool
 	TotalDebit    string
 	TotalCredit   string
 }
@@ -63,7 +65,7 @@ func (r *Repo) GetAccount(ctx context.Context, id string) (*gormdb.ChartOfAccoun
 	return &acc, nil
 }
 
-func (r *Repo) ListAccounts(ctx context.Context, accountType, isActive string, page, perPage int32) ([]gormdb.ChartOfAccount, int64, error) {
+func (r *Repo) ListAccounts(ctx context.Context, storeID, accountType, isActive string, page, perPage int32) ([]gormdb.ChartOfAccount, int64, error) {
 	if page <= 0 {
 		page = 1
 	}
@@ -75,6 +77,9 @@ func (r *Repo) ListAccounts(ctx context.Context, accountType, isActive string, p
 	}
 	var total int64
 	query := r.db.WithContext(ctx).Model(&gormdb.ChartOfAccount{})
+	if storeID != "" {
+		query = query.Where("chart_of_accounts.store_id = ?", storeID)
+	}
 	if accountType != "" {
 		query = query.Where("chart_of_accounts.account_type = ?", accountType)
 	}
@@ -109,7 +114,7 @@ func (r *Repo) GetJournal(ctx context.Context, id string) (*gormdb.JournalEntry,
 	return &entry, nil
 }
 
-func (r *Repo) ListJournals(ctx context.Context, sourceType, status, startDate, endDate string, page, perPage int32) ([]gormdb.JournalEntry, int64, error) {
+func (r *Repo) ListJournals(ctx context.Context, storeID, sourceType, status, startDate, endDate string, page, perPage int32) ([]gormdb.JournalEntry, int64, error) {
 	if page <= 0 {
 		page = 1
 	}
@@ -121,6 +126,9 @@ func (r *Repo) ListJournals(ctx context.Context, sourceType, status, startDate, 
 	}
 	var total int64
 	query := r.db.WithContext(ctx).Model(&gormdb.JournalEntry{})
+	if storeID != "" {
+		query = query.Where("journal_entries.store_id = ?", storeID)
+	}
 	if sourceType != "" {
 		query = query.Where("journal_entries.source_type = ?", sourceType)
 	}
@@ -172,31 +180,45 @@ func (r *Repo) ClosePeriod(ctx context.Context, p *gormdb.AccountingPeriod) erro
 	return r.db.WithContext(ctx).Save(p).Error
 }
 
-func (r *Repo) AccountBalances(ctx context.Context, startDate, endDate string) ([]AccountBalance, error) {
+func (r *Repo) AccountBalances(ctx context.Context, storeID, startDate, endDate string) ([]AccountBalance, error) {
+	return r.accountBalances(ctx, storeID, startDate, endDate, false)
+}
+
+func (r *Repo) AccountBalancesExcludingClosing(ctx context.Context, storeID, startDate, endDate string) ([]AccountBalance, error) {
+	return r.accountBalances(ctx, storeID, startDate, endDate, true)
+}
+
+func (r *Repo) accountBalances(ctx context.Context, storeID, startDate, endDate string, excludeClosing bool) ([]AccountBalance, error) {
 	var results []AccountBalance
 	query := r.db.WithContext(ctx).
 		Table("general_ledger gl").
-		Select("gl.account_id, a.code, a.name, a.account_type, a.normal_balance, COALESCE(SUM(gl.debit),0)::text AS total_debit, COALESCE(SUM(gl.credit),0)::text AS total_credit").
+		Select("gl.account_id, a.code, a.name, a.account_type, a.normal_balance, a.is_cash_equiv, COALESCE(SUM(gl.debit),0)::text AS total_debit, COALESCE(SUM(gl.credit),0)::text AS total_credit").
 		Joins("JOIN chart_of_accounts a ON a.id = gl.account_id")
+	if excludeClosing {
+		query = query.Joins("JOIN journal_entries je ON je.id = gl.entry_id").Where("je.entry_type <> ?", "CLOSING")
+	}
+	if storeID != "" {
+		query = query.Where("gl.store_id = ?", storeID)
+	}
 	if startDate != "" {
 		query = query.Where("gl.entry_date >= ?", startDate)
 	}
 	if endDate != "" {
 		query = query.Where("gl.entry_date <= ?", endDate)
 	}
-	err := query.Group("gl.account_id, a.code, a.name, a.account_type, a.normal_balance").
+	err := query.Group("gl.account_id, a.code, a.name, a.account_type, a.normal_balance, a.is_cash_equiv").
 		Order("a.code ASC").Scan(&results).Error
 	return results, err
 }
 
-func (r *Repo) AccountBalancesAsOf(ctx context.Context, asOf string) ([]AccountBalance, error) {
+func (r *Repo) AccountBalancesAsOf(ctx context.Context, storeID, asOf string) ([]AccountBalance, error) {
 	if asOf == "" {
 		return nil, nil
 	}
-	return r.AccountBalances(ctx, "", asOf)
+	return r.AccountBalances(ctx, storeID, "", asOf)
 }
 
-func (r *Repo) LedgerLines(ctx context.Context, accountID, startDate, endDate string, page, perPage int32) ([]gormdb.GeneralLedgerEntry, int64, error) {
+func (r *Repo) LedgerLines(ctx context.Context, storeID, accountID, startDate, endDate string, page, perPage int32) ([]gormdb.GeneralLedgerEntry, int64, error) {
 	if page <= 0 {
 		page = 1
 	}
@@ -208,6 +230,9 @@ func (r *Repo) LedgerLines(ctx context.Context, accountID, startDate, endDate st
 	}
 	var total int64
 	query := r.db.WithContext(ctx).Model(&gormdb.GeneralLedgerEntry{}).Where("account_id = ?", accountID)
+	if storeID != "" {
+		query = query.Where("store_id = ?", storeID)
+	}
 	if startDate != "" {
 		query = query.Where("entry_date >= ?", startDate)
 	}

@@ -164,6 +164,7 @@ type ListAccountsRequest struct {
 	IsActive      string                 `protobuf:"bytes,2,opt,name=is_active,json=isActive,proto3" json:"is_active,omitempty"` // "true" | "false" | "" (proto3 bool ambiguity)
 	Page          int32                  `protobuf:"varint,3,opt,name=page,proto3" json:"page,omitempty"`
 	PerPage       int32                  `protobuf:"varint,4,opt,name=per_page,json=perPage,proto3" json:"per_page,omitempty"`
+	StoreId       string                 `protobuf:"bytes,5,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -224,6 +225,13 @@ func (x *ListAccountsRequest) GetPerPage() int32 {
 		return x.PerPage
 	}
 	return 0
+}
+
+func (x *ListAccountsRequest) GetStoreId() string {
+	if x != nil {
+		return x.StoreId
+	}
+	return ""
 }
 
 type UpdateAccountRequest struct {
@@ -297,6 +305,7 @@ type AccountResponse struct {
 	IsCashEquiv   bool                   `protobuf:"varint,7,opt,name=is_cash_equiv,json=isCashEquiv,proto3" json:"is_cash_equiv,omitempty"`
 	IsActive      bool                   `protobuf:"varint,8,opt,name=is_active,json=isActive,proto3" json:"is_active,omitempty"`
 	CreatedAt     string                 `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	StoreId       string                 `protobuf:"bytes,10,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -390,6 +399,13 @@ func (x *AccountResponse) GetIsActive() bool {
 func (x *AccountResponse) GetCreatedAt() string {
 	if x != nil {
 		return x.CreatedAt
+	}
+	return ""
+}
+
+func (x *AccountResponse) GetStoreId() string {
+	if x != nil {
+		return x.StoreId
 	}
 	return ""
 }
@@ -694,6 +710,7 @@ type ListJournalsRequest struct {
 	EndDate       string                 `protobuf:"bytes,4,opt,name=end_date,json=endDate,proto3" json:"end_date,omitempty"`
 	Page          int32                  `protobuf:"varint,5,opt,name=page,proto3" json:"page,omitempty"`
 	PerPage       int32                  `protobuf:"varint,6,opt,name=per_page,json=perPage,proto3" json:"per_page,omitempty"`
+	StoreId       string                 `protobuf:"bytes,7,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -768,6 +785,13 @@ func (x *ListJournalsRequest) GetPerPage() int32 {
 		return x.PerPage
 	}
 	return 0
+}
+
+func (x *ListJournalsRequest) GetStoreId() string {
+	if x != nil {
+		return x.StoreId
+	}
+	return ""
 }
 
 type GetJournalRequest struct {
@@ -1169,6 +1193,7 @@ func (x *CreatePeriodRequest) GetEndDate() string {
 type ClosePeriodRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	StoreId       string                 `protobuf:"bytes,2,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1206,6 +1231,13 @@ func (*ClosePeriodRequest) Descriptor() ([]byte, []int) {
 func (x *ClosePeriodRequest) GetId() string {
 	if x != nil {
 		return x.Id
+	}
+	return ""
+}
+
+func (x *ClosePeriodRequest) GetStoreId() string {
+	if x != nil {
+		return x.StoreId
 	}
 	return ""
 }
@@ -1449,6 +1481,7 @@ type GeneralLedgerRequest struct {
 	EndDate       string                 `protobuf:"bytes,3,opt,name=end_date,json=endDate,proto3" json:"end_date,omitempty"`
 	Page          int32                  `protobuf:"varint,4,opt,name=page,proto3" json:"page,omitempty"`
 	PerPage       int32                  `protobuf:"varint,5,opt,name=per_page,json=perPage,proto3" json:"per_page,omitempty"`
+	StoreId       string                 `protobuf:"bytes,6,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1516,6 +1549,13 @@ func (x *GeneralLedgerRequest) GetPerPage() int32 {
 		return x.PerPage
 	}
 	return 0
+}
+
+func (x *GeneralLedgerRequest) GetStoreId() string {
+	if x != nil {
+		return x.StoreId
+	}
+	return ""
 }
 
 type GeneralLedgerResponse struct {
@@ -2069,6 +2109,7 @@ type ExportRequest struct {
 	StartDate     string                 `protobuf:"bytes,3,opt,name=start_date,json=startDate,proto3" json:"start_date,omitempty"`
 	EndDate       string                 `protobuf:"bytes,4,opt,name=end_date,json=endDate,proto3" json:"end_date,omitempty"`
 	StoreId       string                 `protobuf:"bytes,5,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
+	AccountId     string                 `protobuf:"bytes,6,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2138,6 +2179,13 @@ func (x *ExportRequest) GetStoreId() string {
 	return ""
 }
 
+func (x *ExportRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
 type ExportResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	FileBytes     []byte                 `protobuf:"bytes,1,opt,name=file_bytes,json=fileBytes,proto3" json:"file_bytes,omitempty"`
@@ -2198,6 +2246,466 @@ func (x *ExportResponse) GetContentType() string {
 	return ""
 }
 
+type RecordExpenseRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	ExpenseAccountId string                 `protobuf:"bytes,1,opt,name=expense_account_id,json=expenseAccountId,proto3" json:"expense_account_id,omitempty"`
+	PaymentAccountId string                 `protobuf:"bytes,2,opt,name=payment_account_id,json=paymentAccountId,proto3" json:"payment_account_id,omitempty"`
+	Amount           string                 `protobuf:"bytes,3,opt,name=amount,proto3" json:"amount,omitempty"`
+	Description      string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	Vendor           string                 `protobuf:"bytes,5,opt,name=vendor,proto3" json:"vendor,omitempty"`
+	Reference        string                 `protobuf:"bytes,6,opt,name=reference,proto3" json:"reference,omitempty"`
+	ProofUrl         string                 `protobuf:"bytes,7,opt,name=proof_url,json=proofUrl,proto3" json:"proof_url,omitempty"`
+	PaidAt           string                 `protobuf:"bytes,8,opt,name=paid_at,json=paidAt,proto3" json:"paid_at,omitempty"`
+	StoreId          string                 `protobuf:"bytes,9,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *RecordExpenseRequest) Reset() {
+	*x = RecordExpenseRequest{}
+	mi := &file_accounting_v1_accounting_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordExpenseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordExpenseRequest) ProtoMessage() {}
+
+func (x *RecordExpenseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_accounting_v1_accounting_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordExpenseRequest.ProtoReflect.Descriptor instead.
+func (*RecordExpenseRequest) Descriptor() ([]byte, []int) {
+	return file_accounting_v1_accounting_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *RecordExpenseRequest) GetExpenseAccountId() string {
+	if x != nil {
+		return x.ExpenseAccountId
+	}
+	return ""
+}
+
+func (x *RecordExpenseRequest) GetPaymentAccountId() string {
+	if x != nil {
+		return x.PaymentAccountId
+	}
+	return ""
+}
+
+func (x *RecordExpenseRequest) GetAmount() string {
+	if x != nil {
+		return x.Amount
+	}
+	return ""
+}
+
+func (x *RecordExpenseRequest) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *RecordExpenseRequest) GetVendor() string {
+	if x != nil {
+		return x.Vendor
+	}
+	return ""
+}
+
+func (x *RecordExpenseRequest) GetReference() string {
+	if x != nil {
+		return x.Reference
+	}
+	return ""
+}
+
+func (x *RecordExpenseRequest) GetProofUrl() string {
+	if x != nil {
+		return x.ProofUrl
+	}
+	return ""
+}
+
+func (x *RecordExpenseRequest) GetPaidAt() string {
+	if x != nil {
+		return x.PaidAt
+	}
+	return ""
+}
+
+func (x *RecordExpenseRequest) GetStoreId() string {
+	if x != nil {
+		return x.StoreId
+	}
+	return ""
+}
+
+type ListExpensesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	StartDate     string                 `protobuf:"bytes,1,opt,name=start_date,json=startDate,proto3" json:"start_date,omitempty"`
+	EndDate       string                 `protobuf:"bytes,2,opt,name=end_date,json=endDate,proto3" json:"end_date,omitempty"`
+	Page          int32                  `protobuf:"varint,3,opt,name=page,proto3" json:"page,omitempty"`
+	PerPage       int32                  `protobuf:"varint,4,opt,name=per_page,json=perPage,proto3" json:"per_page,omitempty"`
+	StoreId       string                 `protobuf:"bytes,5,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListExpensesRequest) Reset() {
+	*x = ListExpensesRequest{}
+	mi := &file_accounting_v1_accounting_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListExpensesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListExpensesRequest) ProtoMessage() {}
+
+func (x *ListExpensesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_accounting_v1_accounting_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListExpensesRequest.ProtoReflect.Descriptor instead.
+func (*ListExpensesRequest) Descriptor() ([]byte, []int) {
+	return file_accounting_v1_accounting_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *ListExpensesRequest) GetStartDate() string {
+	if x != nil {
+		return x.StartDate
+	}
+	return ""
+}
+
+func (x *ListExpensesRequest) GetEndDate() string {
+	if x != nil {
+		return x.EndDate
+	}
+	return ""
+}
+
+func (x *ListExpensesRequest) GetPage() int32 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *ListExpensesRequest) GetPerPage() int32 {
+	if x != nil {
+		return x.PerPage
+	}
+	return 0
+}
+
+func (x *ListExpensesRequest) GetStoreId() string {
+	if x != nil {
+		return x.StoreId
+	}
+	return ""
+}
+
+type VoidExpenseRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	StoreId       string                 `protobuf:"bytes,2,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoidExpenseRequest) Reset() {
+	*x = VoidExpenseRequest{}
+	mi := &file_accounting_v1_accounting_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoidExpenseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoidExpenseRequest) ProtoMessage() {}
+
+func (x *VoidExpenseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_accounting_v1_accounting_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoidExpenseRequest.ProtoReflect.Descriptor instead.
+func (*VoidExpenseRequest) Descriptor() ([]byte, []int) {
+	return file_accounting_v1_accounting_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *VoidExpenseRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *VoidExpenseRequest) GetStoreId() string {
+	if x != nil {
+		return x.StoreId
+	}
+	return ""
+}
+
+type ExpenseResponse struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Id                 string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ExpenseAccountId   string                 `protobuf:"bytes,2,opt,name=expense_account_id,json=expenseAccountId,proto3" json:"expense_account_id,omitempty"`
+	ExpenseAccountName string                 `protobuf:"bytes,3,opt,name=expense_account_name,json=expenseAccountName,proto3" json:"expense_account_name,omitempty"`
+	PaymentAccountId   string                 `protobuf:"bytes,4,opt,name=payment_account_id,json=paymentAccountId,proto3" json:"payment_account_id,omitempty"`
+	PaymentAccountName string                 `protobuf:"bytes,5,opt,name=payment_account_name,json=paymentAccountName,proto3" json:"payment_account_name,omitempty"`
+	Amount             string                 `protobuf:"bytes,6,opt,name=amount,proto3" json:"amount,omitempty"`
+	Description        string                 `protobuf:"bytes,7,opt,name=description,proto3" json:"description,omitempty"`
+	Vendor             string                 `protobuf:"bytes,8,opt,name=vendor,proto3" json:"vendor,omitempty"`
+	Reference          string                 `protobuf:"bytes,9,opt,name=reference,proto3" json:"reference,omitempty"`
+	ProofUrl           string                 `protobuf:"bytes,10,opt,name=proof_url,json=proofUrl,proto3" json:"proof_url,omitempty"`
+	Status             string                 `protobuf:"bytes,11,opt,name=status,proto3" json:"status,omitempty"`
+	PaidAt             string                 `protobuf:"bytes,12,opt,name=paid_at,json=paidAt,proto3" json:"paid_at,omitempty"`
+	JournalEntryId     string                 `protobuf:"bytes,13,opt,name=journal_entry_id,json=journalEntryId,proto3" json:"journal_entry_id,omitempty"`
+	CreatedAt          string                 `protobuf:"bytes,14,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	StoreId            string                 `protobuf:"bytes,15,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *ExpenseResponse) Reset() {
+	*x = ExpenseResponse{}
+	mi := &file_accounting_v1_accounting_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExpenseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExpenseResponse) ProtoMessage() {}
+
+func (x *ExpenseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_accounting_v1_accounting_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExpenseResponse.ProtoReflect.Descriptor instead.
+func (*ExpenseResponse) Descriptor() ([]byte, []int) {
+	return file_accounting_v1_accounting_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *ExpenseResponse) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ExpenseResponse) GetExpenseAccountId() string {
+	if x != nil {
+		return x.ExpenseAccountId
+	}
+	return ""
+}
+
+func (x *ExpenseResponse) GetExpenseAccountName() string {
+	if x != nil {
+		return x.ExpenseAccountName
+	}
+	return ""
+}
+
+func (x *ExpenseResponse) GetPaymentAccountId() string {
+	if x != nil {
+		return x.PaymentAccountId
+	}
+	return ""
+}
+
+func (x *ExpenseResponse) GetPaymentAccountName() string {
+	if x != nil {
+		return x.PaymentAccountName
+	}
+	return ""
+}
+
+func (x *ExpenseResponse) GetAmount() string {
+	if x != nil {
+		return x.Amount
+	}
+	return ""
+}
+
+func (x *ExpenseResponse) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *ExpenseResponse) GetVendor() string {
+	if x != nil {
+		return x.Vendor
+	}
+	return ""
+}
+
+func (x *ExpenseResponse) GetReference() string {
+	if x != nil {
+		return x.Reference
+	}
+	return ""
+}
+
+func (x *ExpenseResponse) GetProofUrl() string {
+	if x != nil {
+		return x.ProofUrl
+	}
+	return ""
+}
+
+func (x *ExpenseResponse) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *ExpenseResponse) GetPaidAt() string {
+	if x != nil {
+		return x.PaidAt
+	}
+	return ""
+}
+
+func (x *ExpenseResponse) GetJournalEntryId() string {
+	if x != nil {
+		return x.JournalEntryId
+	}
+	return ""
+}
+
+func (x *ExpenseResponse) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+func (x *ExpenseResponse) GetStoreId() string {
+	if x != nil {
+		return x.StoreId
+	}
+	return ""
+}
+
+type ListExpensesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Expenses      []*ExpenseResponse     `protobuf:"bytes,1,rep,name=expenses,proto3" json:"expenses,omitempty"`
+	TotalCount    int64                  `protobuf:"varint,2,opt,name=total_count,json=totalCount,proto3" json:"total_count,omitempty"`
+	Page          int32                  `protobuf:"varint,3,opt,name=page,proto3" json:"page,omitempty"`
+	PerPage       int32                  `protobuf:"varint,4,opt,name=per_page,json=perPage,proto3" json:"per_page,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListExpensesResponse) Reset() {
+	*x = ListExpensesResponse{}
+	mi := &file_accounting_v1_accounting_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListExpensesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListExpensesResponse) ProtoMessage() {}
+
+func (x *ListExpensesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_accounting_v1_accounting_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListExpensesResponse.ProtoReflect.Descriptor instead.
+func (*ListExpensesResponse) Descriptor() ([]byte, []int) {
+	return file_accounting_v1_accounting_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *ListExpensesResponse) GetExpenses() []*ExpenseResponse {
+	if x != nil {
+		return x.Expenses
+	}
+	return nil
+}
+
+func (x *ListExpensesResponse) GetTotalCount() int64 {
+	if x != nil {
+		return x.TotalCount
+	}
+	return 0
+}
+
+func (x *ListExpensesResponse) GetPage() int32 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *ListExpensesResponse) GetPerPage() int32 {
+	if x != nil {
+		return x.PerPage
+	}
+	return 0
+}
+
 var File_accounting_v1_accounting_proto protoreflect.FileDescriptor
 
 const file_accounting_v1_accounting_proto_rawDesc = "" +
@@ -2212,16 +2720,17 @@ const file_accounting_v1_accounting_proto_rawDesc = "" +
 	"\ris_cash_equiv\x18\x06 \x01(\bR\visCashEquiv\x12\x1b\n" +
 	"\tis_active\x18\a \x01(\bR\bisActive\"#\n" +
 	"\x11GetAccountRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x84\x01\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x9f\x01\n" +
 	"\x13ListAccountsRequest\x12!\n" +
 	"\faccount_type\x18\x01 \x01(\tR\vaccountType\x12\x1b\n" +
 	"\tis_active\x18\x02 \x01(\tR\bisActive\x12\x12\n" +
 	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x19\n" +
-	"\bper_page\x18\x04 \x01(\x05R\aperPage\"W\n" +
+	"\bper_page\x18\x04 \x01(\x05R\aperPage\x12\x19\n" +
+	"\bstore_id\x18\x05 \x01(\tR\astoreId\"W\n" +
 	"\x14UpdateAccountRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1b\n" +
-	"\tis_active\x18\x03 \x01(\tR\bisActive\"\x90\x02\n" +
+	"\tis_active\x18\x03 \x01(\tR\bisActive\"\xab\x02\n" +
 	"\x0fAccountResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12\x12\n" +
@@ -2232,7 +2741,9 @@ const file_accounting_v1_accounting_proto_rawDesc = "" +
 	"\ris_cash_equiv\x18\a \x01(\bR\visCashEquiv\x12\x1b\n" +
 	"\tis_active\x18\b \x01(\bR\bisActive\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\t \x01(\tR\tcreatedAt\"\xa2\x01\n" +
+	"created_at\x18\t \x01(\tR\tcreatedAt\x12\x19\n" +
+	"\bstore_id\x18\n" +
+	" \x01(\tR\astoreId\"\xa2\x01\n" +
 	"\x14ListAccountsResponse\x12:\n" +
 	"\baccounts\x18\x01 \x03(\v2\x1e.accounting.v1.AccountResponseR\baccounts\x12\x1f\n" +
 	"\vtotal_count\x18\x02 \x01(\x03R\n" +
@@ -2253,7 +2764,7 @@ const file_accounting_v1_accounting_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"?\n" +
 	"\x15ReverseJournalRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\"\xb7\x01\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"\xd2\x01\n" +
 	"\x13ListJournalsRequest\x12\x1f\n" +
 	"\vsource_type\x18\x01 \x01(\tR\n" +
 	"sourceType\x12\x16\n" +
@@ -2262,7 +2773,8 @@ const file_accounting_v1_accounting_proto_rawDesc = "" +
 	"start_date\x18\x03 \x01(\tR\tstartDate\x12\x19\n" +
 	"\bend_date\x18\x04 \x01(\tR\aendDate\x12\x12\n" +
 	"\x04page\x18\x05 \x01(\x05R\x04page\x12\x19\n" +
-	"\bper_page\x18\x06 \x01(\x05R\aperPage\"#\n" +
+	"\bper_page\x18\x06 \x01(\x05R\aperPage\x12\x19\n" +
+	"\bstore_id\x18\a \x01(\tR\astoreId\"#\n" +
 	"\x11GetJournalRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\xcc\x01\n" +
 	"\x13JournalLineResponse\x12\x0e\n" +
@@ -2303,9 +2815,10 @@ const file_accounting_v1_accounting_proto_rawDesc = "" +
 	"periodName\x12\x1d\n" +
 	"\n" +
 	"start_date\x18\x02 \x01(\tR\tstartDate\x12\x19\n" +
-	"\bend_date\x18\x03 \x01(\tR\aendDate\"$\n" +
+	"\bend_date\x18\x03 \x01(\tR\aendDate\"?\n" +
 	"\x12ClosePeriodRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x14\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
+	"\bstore_id\x18\x02 \x01(\tR\astoreId\"\x14\n" +
 	"\x12ListPeriodsRequest\"\xb0\x01\n" +
 	"\x0ePeriodResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
@@ -2324,7 +2837,7 @@ const file_accounting_v1_accounting_proto_rawDesc = "" +
 	"\n" +
 	"start_date\x18\x01 \x01(\tR\tstartDate\x12\x19\n" +
 	"\bend_date\x18\x02 \x01(\tR\aendDate\x12\x19\n" +
-	"\bstore_id\x18\x03 \x01(\tR\astoreId\"\x9e\x01\n" +
+	"\bstore_id\x18\x03 \x01(\tR\astoreId\"\xb9\x01\n" +
 	"\x14GeneralLedgerRequest\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x1d\n" +
@@ -2332,7 +2845,8 @@ const file_accounting_v1_accounting_proto_rawDesc = "" +
 	"start_date\x18\x02 \x01(\tR\tstartDate\x12\x19\n" +
 	"\bend_date\x18\x03 \x01(\tR\aendDate\x12\x12\n" +
 	"\x04page\x18\x04 \x01(\x05R\x04page\x12\x19\n" +
-	"\bper_page\x18\x05 \x01(\x05R\aperPage\"\xc1\x01\n" +
+	"\bper_page\x18\x05 \x01(\x05R\aperPage\x12\x19\n" +
+	"\bstore_id\x18\x06 \x01(\tR\astoreId\"\xc1\x01\n" +
 	"\x15GeneralLedgerResponse\x12/\n" +
 	"\x05lines\x18\x01 \x03(\v2\x19.accounting.v1.LedgerLineR\x05lines\x12\x1f\n" +
 	"\vtotal_count\x18\x02 \x01(\x03R\n" +
@@ -2387,19 +2901,65 @@ const file_accounting_v1_accounting_proto_rawDesc = "" +
 	"\fgenerated_at\x18\t \x01(\tR\vgeneratedAt\"s\n" +
 	"\x10ValidateResponse\x12<\n" +
 	"\bwarnings\x18\x01 \x03(\v2 .accounting.v1.ValidationWarningR\bwarnings\x12!\n" +
-	"\fgenerated_at\x18\x02 \x01(\tR\vgeneratedAt\"\x94\x01\n" +
+	"\fgenerated_at\x18\x02 \x01(\tR\vgeneratedAt\"\xb3\x01\n" +
 	"\rExportRequest\x12\x16\n" +
 	"\x06report\x18\x01 \x01(\tR\x06report\x12\x16\n" +
 	"\x06format\x18\x02 \x01(\tR\x06format\x12\x1d\n" +
 	"\n" +
 	"start_date\x18\x03 \x01(\tR\tstartDate\x12\x19\n" +
 	"\bend_date\x18\x04 \x01(\tR\aendDate\x12\x19\n" +
-	"\bstore_id\x18\x05 \x01(\tR\astoreId\"n\n" +
+	"\bstore_id\x18\x05 \x01(\tR\astoreId\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x06 \x01(\tR\taccountId\"n\n" +
 	"\x0eExportResponse\x12\x1d\n" +
 	"\n" +
 	"file_bytes\x18\x01 \x01(\fR\tfileBytes\x12\x1a\n" +
 	"\bfilename\x18\x02 \x01(\tR\bfilename\x12!\n" +
-	"\fcontent_type\x18\x03 \x01(\tR\vcontentType2\xd4\x15\n" +
+	"\fcontent_type\x18\x03 \x01(\tR\vcontentType\"\xb3\x02\n" +
+	"\x14RecordExpenseRequest\x12,\n" +
+	"\x12expense_account_id\x18\x01 \x01(\tR\x10expenseAccountId\x12,\n" +
+	"\x12payment_account_id\x18\x02 \x01(\tR\x10paymentAccountId\x12\x16\n" +
+	"\x06amount\x18\x03 \x01(\tR\x06amount\x12 \n" +
+	"\vdescription\x18\x04 \x01(\tR\vdescription\x12\x16\n" +
+	"\x06vendor\x18\x05 \x01(\tR\x06vendor\x12\x1c\n" +
+	"\treference\x18\x06 \x01(\tR\treference\x12\x1b\n" +
+	"\tproof_url\x18\a \x01(\tR\bproofUrl\x12\x17\n" +
+	"\apaid_at\x18\b \x01(\tR\x06paidAt\x12\x19\n" +
+	"\bstore_id\x18\t \x01(\tR\astoreId\"\x99\x01\n" +
+	"\x13ListExpensesRequest\x12\x1d\n" +
+	"\n" +
+	"start_date\x18\x01 \x01(\tR\tstartDate\x12\x19\n" +
+	"\bend_date\x18\x02 \x01(\tR\aendDate\x12\x12\n" +
+	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x19\n" +
+	"\bper_page\x18\x04 \x01(\x05R\aperPage\x12\x19\n" +
+	"\bstore_id\x18\x05 \x01(\tR\astoreId\"?\n" +
+	"\x12VoidExpenseRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
+	"\bstore_id\x18\x02 \x01(\tR\astoreId\"\x83\x04\n" +
+	"\x0fExpenseResponse\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12,\n" +
+	"\x12expense_account_id\x18\x02 \x01(\tR\x10expenseAccountId\x120\n" +
+	"\x14expense_account_name\x18\x03 \x01(\tR\x12expenseAccountName\x12,\n" +
+	"\x12payment_account_id\x18\x04 \x01(\tR\x10paymentAccountId\x120\n" +
+	"\x14payment_account_name\x18\x05 \x01(\tR\x12paymentAccountName\x12\x16\n" +
+	"\x06amount\x18\x06 \x01(\tR\x06amount\x12 \n" +
+	"\vdescription\x18\a \x01(\tR\vdescription\x12\x16\n" +
+	"\x06vendor\x18\b \x01(\tR\x06vendor\x12\x1c\n" +
+	"\treference\x18\t \x01(\tR\treference\x12\x1b\n" +
+	"\tproof_url\x18\n" +
+	" \x01(\tR\bproofUrl\x12\x16\n" +
+	"\x06status\x18\v \x01(\tR\x06status\x12\x17\n" +
+	"\apaid_at\x18\f \x01(\tR\x06paidAt\x12(\n" +
+	"\x10journal_entry_id\x18\r \x01(\tR\x0ejournalEntryId\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\x0e \x01(\tR\tcreatedAt\x12\x19\n" +
+	"\bstore_id\x18\x0f \x01(\tR\astoreId\"\xa2\x01\n" +
+	"\x14ListExpensesResponse\x12:\n" +
+	"\bexpenses\x18\x01 \x03(\v2\x1e.accounting.v1.ExpenseResponseR\bexpenses\x12\x1f\n" +
+	"\vtotal_count\x18\x02 \x01(\x03R\n" +
+	"totalCount\x12\x12\n" +
+	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x19\n" +
+	"\bper_page\x18\x04 \x01(\x05R\aperPage2\xd9\x18\n" +
 	"\x11AccountingService\x12|\n" +
 	"\rCreateAccount\x12#.accounting.v1.CreateAccountRequest\x1a\x1e.accounting.v1.AccountResponse\"&\x82\xd3\xe4\x93\x02 :\x01*\"\x1b/api/v1/accounting/accounts\x12x\n" +
 	"\n" +
@@ -2412,9 +2972,12 @@ const file_accounting_v1_accounting_proto_rawDesc = "" +
 	"\fListJournals\x12\".accounting.v1.ListJournalsRequest\x1a#.accounting.v1.ListJournalsResponse\"#\x82\xd3\xe4\x93\x02\x1d\x12\x1b/api/v1/accounting/journals\x12x\n" +
 	"\n" +
 	"GetJournal\x12 .accounting.v1.GetJournalRequest\x1a\x1e.accounting.v1.JournalResponse\"(\x82\xd3\xe4\x93\x02\"\x12 /api/v1/accounting/journals/{id}\x12x\n" +
-	"\fCreatePeriod\x12\".accounting.v1.CreatePeriodRequest\x1a\x1d.accounting.v1.PeriodResponse\"%\x82\xd3\xe4\x93\x02\x1f:\x01*\"\x1a/api/v1/accounting/periods\x12~\n" +
-	"\vClosePeriod\x12!.accounting.v1.ClosePeriodRequest\x1a\x1d.accounting.v1.PeriodResponse\"-\x82\xd3\xe4\x93\x02'\"%/api/v1/accounting/periods/{id}/close\x12x\n" +
-	"\vListPeriods\x12!.accounting.v1.ListPeriodsRequest\x1a\".accounting.v1.ListPeriodsResponse\"\"\x82\xd3\xe4\x93\x02\x1c\x12\x1a/api/v1/accounting/periods\x12\x83\x01\n" +
+	"\fCreatePeriod\x12\".accounting.v1.CreatePeriodRequest\x1a\x1d.accounting.v1.PeriodResponse\"%\x82\xd3\xe4\x93\x02\x1f:\x01*\"\x1a/api/v1/accounting/periods\x12\x81\x01\n" +
+	"\vClosePeriod\x12!.accounting.v1.ClosePeriodRequest\x1a\x1d.accounting.v1.PeriodResponse\"0\x82\xd3\xe4\x93\x02*:\x01*\"%/api/v1/accounting/periods/{id}/close\x12x\n" +
+	"\vListPeriods\x12!.accounting.v1.ListPeriodsRequest\x1a\".accounting.v1.ListPeriodsResponse\"\"\x82\xd3\xe4\x93\x02\x1c\x12\x1a/api/v1/accounting/periods\x12|\n" +
+	"\rRecordExpense\x12#.accounting.v1.RecordExpenseRequest\x1a\x1e.accounting.v1.ExpenseResponse\"&\x82\xd3\xe4\x93\x02 :\x01*\"\x1b/api/v1/accounting/expenses\x12|\n" +
+	"\fListExpenses\x12\".accounting.v1.ListExpensesRequest\x1a#.accounting.v1.ListExpensesResponse\"#\x82\xd3\xe4\x93\x02\x1d\x12\x1b/api/v1/accounting/expenses\x12\x82\x01\n" +
+	"\vVoidExpense\x12!.accounting.v1.VoidExpenseRequest\x1a\x1e.accounting.v1.ExpenseResponse\"0\x82\xd3\xe4\x93\x02*:\x01*\"%/api/v1/accounting/expenses/{id}/void\x12\x83\x01\n" +
 	"\x0fGetTrialBalance\x12\x1c.accounting.v1.ReportRequest\x1a .accounting.v1.StatementResponse\"0\x82\xd3\xe4\x93\x02*\x12(/api/v1/accounting/reports/trial-balance\x12\x90\x01\n" +
 	"\x10GetGeneralLedger\x12#.accounting.v1.GeneralLedgerRequest\x1a$.accounting.v1.GeneralLedgerResponse\"1\x82\xd3\xe4\x93\x02+\x12)/api/v1/accounting/reports/general-ledger\x12\x90\x01\n" +
 	"\x11GetGeneralJournal\x12\".accounting.v1.ListJournalsRequest\x1a#.accounting.v1.ListJournalsResponse\"2\x82\xd3\xe4\x93\x02,\x12*/api/v1/accounting/reports/general-journal\x12\x89\x01\n" +
@@ -2437,7 +3000,7 @@ func file_accounting_v1_accounting_proto_rawDescGZIP() []byte {
 	return file_accounting_v1_accounting_proto_rawDescData
 }
 
-var file_accounting_v1_accounting_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
+var file_accounting_v1_accounting_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_accounting_v1_accounting_proto_goTypes = []any{
 	(*CreateAccountRequest)(nil),       // 0: accounting.v1.CreateAccountRequest
 	(*GetAccountRequest)(nil),          // 1: accounting.v1.GetAccountRequest
@@ -2469,6 +3032,11 @@ var file_accounting_v1_accounting_proto_goTypes = []any{
 	(*ValidateResponse)(nil),           // 27: accounting.v1.ValidateResponse
 	(*ExportRequest)(nil),              // 28: accounting.v1.ExportRequest
 	(*ExportResponse)(nil),             // 29: accounting.v1.ExportResponse
+	(*RecordExpenseRequest)(nil),       // 30: accounting.v1.RecordExpenseRequest
+	(*ListExpensesRequest)(nil),        // 31: accounting.v1.ListExpensesRequest
+	(*VoidExpenseRequest)(nil),         // 32: accounting.v1.VoidExpenseRequest
+	(*ExpenseResponse)(nil),            // 33: accounting.v1.ExpenseResponse
+	(*ListExpensesResponse)(nil),       // 34: accounting.v1.ListExpensesResponse
 }
 var file_accounting_v1_accounting_proto_depIdxs = []int32{
 	4,  // 0: accounting.v1.ListAccountsResponse.accounts:type_name -> accounting.v1.AccountResponse
@@ -2480,53 +3048,60 @@ var file_accounting_v1_accounting_proto_depIdxs = []int32{
 	24, // 6: accounting.v1.StatementResponse.lines:type_name -> accounting.v1.StatementLine
 	25, // 7: accounting.v1.StatementResponse.warnings:type_name -> accounting.v1.ValidationWarning
 	25, // 8: accounting.v1.ValidateResponse.warnings:type_name -> accounting.v1.ValidationWarning
-	0,  // 9: accounting.v1.AccountingService.CreateAccount:input_type -> accounting.v1.CreateAccountRequest
-	1,  // 10: accounting.v1.AccountingService.GetAccount:input_type -> accounting.v1.GetAccountRequest
-	2,  // 11: accounting.v1.AccountingService.ListAccounts:input_type -> accounting.v1.ListAccountsRequest
-	3,  // 12: accounting.v1.AccountingService.UpdateAccount:input_type -> accounting.v1.UpdateAccountRequest
-	7,  // 13: accounting.v1.AccountingService.CreateManualJournal:input_type -> accounting.v1.CreateManualJournalRequest
-	8,  // 14: accounting.v1.AccountingService.PostJournal:input_type -> accounting.v1.PostJournalRequest
-	9,  // 15: accounting.v1.AccountingService.ReverseJournal:input_type -> accounting.v1.ReverseJournalRequest
-	10, // 16: accounting.v1.AccountingService.ListJournals:input_type -> accounting.v1.ListJournalsRequest
-	11, // 17: accounting.v1.AccountingService.GetJournal:input_type -> accounting.v1.GetJournalRequest
-	15, // 18: accounting.v1.AccountingService.CreatePeriod:input_type -> accounting.v1.CreatePeriodRequest
-	16, // 19: accounting.v1.AccountingService.ClosePeriod:input_type -> accounting.v1.ClosePeriodRequest
-	17, // 20: accounting.v1.AccountingService.ListPeriods:input_type -> accounting.v1.ListPeriodsRequest
-	20, // 21: accounting.v1.AccountingService.GetTrialBalance:input_type -> accounting.v1.ReportRequest
-	21, // 22: accounting.v1.AccountingService.GetGeneralLedger:input_type -> accounting.v1.GeneralLedgerRequest
-	10, // 23: accounting.v1.AccountingService.GetGeneralJournal:input_type -> accounting.v1.ListJournalsRequest
-	20, // 24: accounting.v1.AccountingService.GetIncomeStatement:input_type -> accounting.v1.ReportRequest
-	20, // 25: accounting.v1.AccountingService.GetBalanceSheet:input_type -> accounting.v1.ReportRequest
-	20, // 26: accounting.v1.AccountingService.GetChangesInEquity:input_type -> accounting.v1.ReportRequest
-	20, // 27: accounting.v1.AccountingService.GetCashFlow:input_type -> accounting.v1.ReportRequest
-	20, // 28: accounting.v1.AccountingService.ValidateBooks:input_type -> accounting.v1.ReportRequest
-	28, // 29: accounting.v1.AccountingService.ExportStatement:input_type -> accounting.v1.ExportRequest
-	4,  // 30: accounting.v1.AccountingService.CreateAccount:output_type -> accounting.v1.AccountResponse
-	4,  // 31: accounting.v1.AccountingService.GetAccount:output_type -> accounting.v1.AccountResponse
-	5,  // 32: accounting.v1.AccountingService.ListAccounts:output_type -> accounting.v1.ListAccountsResponse
-	4,  // 33: accounting.v1.AccountingService.UpdateAccount:output_type -> accounting.v1.AccountResponse
-	13, // 34: accounting.v1.AccountingService.CreateManualJournal:output_type -> accounting.v1.JournalResponse
-	13, // 35: accounting.v1.AccountingService.PostJournal:output_type -> accounting.v1.JournalResponse
-	13, // 36: accounting.v1.AccountingService.ReverseJournal:output_type -> accounting.v1.JournalResponse
-	14, // 37: accounting.v1.AccountingService.ListJournals:output_type -> accounting.v1.ListJournalsResponse
-	13, // 38: accounting.v1.AccountingService.GetJournal:output_type -> accounting.v1.JournalResponse
-	18, // 39: accounting.v1.AccountingService.CreatePeriod:output_type -> accounting.v1.PeriodResponse
-	18, // 40: accounting.v1.AccountingService.ClosePeriod:output_type -> accounting.v1.PeriodResponse
-	19, // 41: accounting.v1.AccountingService.ListPeriods:output_type -> accounting.v1.ListPeriodsResponse
-	26, // 42: accounting.v1.AccountingService.GetTrialBalance:output_type -> accounting.v1.StatementResponse
-	22, // 43: accounting.v1.AccountingService.GetGeneralLedger:output_type -> accounting.v1.GeneralLedgerResponse
-	14, // 44: accounting.v1.AccountingService.GetGeneralJournal:output_type -> accounting.v1.ListJournalsResponse
-	26, // 45: accounting.v1.AccountingService.GetIncomeStatement:output_type -> accounting.v1.StatementResponse
-	26, // 46: accounting.v1.AccountingService.GetBalanceSheet:output_type -> accounting.v1.StatementResponse
-	26, // 47: accounting.v1.AccountingService.GetChangesInEquity:output_type -> accounting.v1.StatementResponse
-	26, // 48: accounting.v1.AccountingService.GetCashFlow:output_type -> accounting.v1.StatementResponse
-	27, // 49: accounting.v1.AccountingService.ValidateBooks:output_type -> accounting.v1.ValidateResponse
-	29, // 50: accounting.v1.AccountingService.ExportStatement:output_type -> accounting.v1.ExportResponse
-	30, // [30:51] is the sub-list for method output_type
-	9,  // [9:30] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	33, // 9: accounting.v1.ListExpensesResponse.expenses:type_name -> accounting.v1.ExpenseResponse
+	0,  // 10: accounting.v1.AccountingService.CreateAccount:input_type -> accounting.v1.CreateAccountRequest
+	1,  // 11: accounting.v1.AccountingService.GetAccount:input_type -> accounting.v1.GetAccountRequest
+	2,  // 12: accounting.v1.AccountingService.ListAccounts:input_type -> accounting.v1.ListAccountsRequest
+	3,  // 13: accounting.v1.AccountingService.UpdateAccount:input_type -> accounting.v1.UpdateAccountRequest
+	7,  // 14: accounting.v1.AccountingService.CreateManualJournal:input_type -> accounting.v1.CreateManualJournalRequest
+	8,  // 15: accounting.v1.AccountingService.PostJournal:input_type -> accounting.v1.PostJournalRequest
+	9,  // 16: accounting.v1.AccountingService.ReverseJournal:input_type -> accounting.v1.ReverseJournalRequest
+	10, // 17: accounting.v1.AccountingService.ListJournals:input_type -> accounting.v1.ListJournalsRequest
+	11, // 18: accounting.v1.AccountingService.GetJournal:input_type -> accounting.v1.GetJournalRequest
+	15, // 19: accounting.v1.AccountingService.CreatePeriod:input_type -> accounting.v1.CreatePeriodRequest
+	16, // 20: accounting.v1.AccountingService.ClosePeriod:input_type -> accounting.v1.ClosePeriodRequest
+	17, // 21: accounting.v1.AccountingService.ListPeriods:input_type -> accounting.v1.ListPeriodsRequest
+	30, // 22: accounting.v1.AccountingService.RecordExpense:input_type -> accounting.v1.RecordExpenseRequest
+	31, // 23: accounting.v1.AccountingService.ListExpenses:input_type -> accounting.v1.ListExpensesRequest
+	32, // 24: accounting.v1.AccountingService.VoidExpense:input_type -> accounting.v1.VoidExpenseRequest
+	20, // 25: accounting.v1.AccountingService.GetTrialBalance:input_type -> accounting.v1.ReportRequest
+	21, // 26: accounting.v1.AccountingService.GetGeneralLedger:input_type -> accounting.v1.GeneralLedgerRequest
+	10, // 27: accounting.v1.AccountingService.GetGeneralJournal:input_type -> accounting.v1.ListJournalsRequest
+	20, // 28: accounting.v1.AccountingService.GetIncomeStatement:input_type -> accounting.v1.ReportRequest
+	20, // 29: accounting.v1.AccountingService.GetBalanceSheet:input_type -> accounting.v1.ReportRequest
+	20, // 30: accounting.v1.AccountingService.GetChangesInEquity:input_type -> accounting.v1.ReportRequest
+	20, // 31: accounting.v1.AccountingService.GetCashFlow:input_type -> accounting.v1.ReportRequest
+	20, // 32: accounting.v1.AccountingService.ValidateBooks:input_type -> accounting.v1.ReportRequest
+	28, // 33: accounting.v1.AccountingService.ExportStatement:input_type -> accounting.v1.ExportRequest
+	4,  // 34: accounting.v1.AccountingService.CreateAccount:output_type -> accounting.v1.AccountResponse
+	4,  // 35: accounting.v1.AccountingService.GetAccount:output_type -> accounting.v1.AccountResponse
+	5,  // 36: accounting.v1.AccountingService.ListAccounts:output_type -> accounting.v1.ListAccountsResponse
+	4,  // 37: accounting.v1.AccountingService.UpdateAccount:output_type -> accounting.v1.AccountResponse
+	13, // 38: accounting.v1.AccountingService.CreateManualJournal:output_type -> accounting.v1.JournalResponse
+	13, // 39: accounting.v1.AccountingService.PostJournal:output_type -> accounting.v1.JournalResponse
+	13, // 40: accounting.v1.AccountingService.ReverseJournal:output_type -> accounting.v1.JournalResponse
+	14, // 41: accounting.v1.AccountingService.ListJournals:output_type -> accounting.v1.ListJournalsResponse
+	13, // 42: accounting.v1.AccountingService.GetJournal:output_type -> accounting.v1.JournalResponse
+	18, // 43: accounting.v1.AccountingService.CreatePeriod:output_type -> accounting.v1.PeriodResponse
+	18, // 44: accounting.v1.AccountingService.ClosePeriod:output_type -> accounting.v1.PeriodResponse
+	19, // 45: accounting.v1.AccountingService.ListPeriods:output_type -> accounting.v1.ListPeriodsResponse
+	33, // 46: accounting.v1.AccountingService.RecordExpense:output_type -> accounting.v1.ExpenseResponse
+	34, // 47: accounting.v1.AccountingService.ListExpenses:output_type -> accounting.v1.ListExpensesResponse
+	33, // 48: accounting.v1.AccountingService.VoidExpense:output_type -> accounting.v1.ExpenseResponse
+	26, // 49: accounting.v1.AccountingService.GetTrialBalance:output_type -> accounting.v1.StatementResponse
+	22, // 50: accounting.v1.AccountingService.GetGeneralLedger:output_type -> accounting.v1.GeneralLedgerResponse
+	14, // 51: accounting.v1.AccountingService.GetGeneralJournal:output_type -> accounting.v1.ListJournalsResponse
+	26, // 52: accounting.v1.AccountingService.GetIncomeStatement:output_type -> accounting.v1.StatementResponse
+	26, // 53: accounting.v1.AccountingService.GetBalanceSheet:output_type -> accounting.v1.StatementResponse
+	26, // 54: accounting.v1.AccountingService.GetChangesInEquity:output_type -> accounting.v1.StatementResponse
+	26, // 55: accounting.v1.AccountingService.GetCashFlow:output_type -> accounting.v1.StatementResponse
+	27, // 56: accounting.v1.AccountingService.ValidateBooks:output_type -> accounting.v1.ValidateResponse
+	29, // 57: accounting.v1.AccountingService.ExportStatement:output_type -> accounting.v1.ExportResponse
+	34, // [34:58] is the sub-list for method output_type
+	10, // [10:34] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_accounting_v1_accounting_proto_init() }
@@ -2540,7 +3115,7 @@ func file_accounting_v1_accounting_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_accounting_v1_accounting_proto_rawDesc), len(file_accounting_v1_accounting_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   30,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

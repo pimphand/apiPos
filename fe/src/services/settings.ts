@@ -27,6 +27,7 @@ function normalizePaymentMethods(raw: unknown): StorePaymentMethodSetting[] {
       enabled: method ? bool(method.enabled) : code !== 'QRIS',
       available: method ? bool(method.available) : code !== 'QRIS',
       requires_gateway: method ? bool(method.requires_gateway ?? method.requiresGateway) : code === 'QRIS',
+      account_id: str(method?.account_id ?? method?.accountId),
     };
   });
 }
@@ -91,7 +92,7 @@ export const settingsService = {
   async update(data: Partial<StoreSettings>): Promise<{ settings: StoreSettings; store_info: StoreInfo }> {
     const payload = {
       ...data,
-      payment_methods: data.payment_methods?.map(({ code, enabled }) => ({ code, enabled })),
+      payment_methods: data.payment_methods?.map(({ code, enabled, account_id }) => ({ code, enabled, account_id })),
     };
     const response = await http.put<Record<string, unknown>>('/v1/settings', payload);
     const body = (response.data ?? {}) as Record<string, unknown>;

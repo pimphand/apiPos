@@ -7,9 +7,11 @@ import (
 	"time"
 
 	"github.com/jung-kurt/gofpdf/v2"
+	"github.com/shopspring/decimal"
 	"github.com/xuri/excelize/v2"
 
 	"apiPos/internal/accounting/report"
+	"apiPos/pkg/timeutil"
 )
 
 // Service renders statements to PDF / XLSX.
@@ -24,8 +26,8 @@ func NewService(r *report.Service) *Service { return &Service{report: r} }
 // report is one of: trial-balance, general-ledger, general-journal,
 // income-statement, balance-sheet, changes-in-equity, cash-flow, validate.
 // format is pdf | xlsx.
-func (s *Service) Export(ctx context.Context, reportName, format, startDate, endDate string) ([]byte, string, string, error) {
-	stmt, err := s.fetch(ctx, reportName, startDate, endDate)
+func (s *Service) Export(ctx context.Context, reportName, format, storeID, startDate, endDate, accountID string) ([]byte, string, string, error) {
+	stmt, err := s.fetch(ctx, reportName, storeID, startDate, endDate, accountID)
 	if err != nil {
 		return nil, "", "", err
 	}
@@ -39,23 +41,68 @@ func (s *Service) Export(ctx context.Context, reportName, format, startDate, end
 	}
 }
 
-func (s *Service) fetch(ctx context.Context, reportName, startDate, endDate string) (*report.StatementResult, error) {
+func (s *Service) fetch(ctx context.Context, reportName, storeID, startDate, endDate, accountID string) (*report.StatementResult, error) {
 	switch reportName {
 	case "trial-balance":
-		return s.report.TrialBalance(ctx, startDate, endDate)
+		return s.report.TrialBalance(ctx, storeID, startDate, endDate)
 	case "income-statement":
-		return s.report.IncomeStatement(ctx, startDate, endDate)
+		return s.report.IncomeStatement(ctx, storeID, startDate, endDate)
 	case "balance-sheet":
-		return s.report.BalanceSheet(ctx, endDate)
+		return s.report.BalanceSheet(ctx, storeID, endDate)
 	case "changes-in-equity":
-		return s.report.ChangesInEquity(ctx, startDate, endDate)
+		return s.report.ChangesInEquity(ctx, storeID, startDate, endDate)
 	case "cash-flow":
-		return s.report.CashFlow(ctx, startDate, endDate)
+		return s.report.CashFlow(ctx, storeID, startDate, endDate)
+	case "general-ledger":
+		if accountID == "" {
+			return nil, fmt.Errorf("account_id is required for general-ledger export")
+		}
+		stmt := &report.StatementResult{Title: "General Ledger", StartDate: startDate, EndDate: endDate, GeneratedAt: timeutil.FormatDateTime(time.Now())}
+		for page := int32(1); ; page++ {
+			ledger, err := s.report.GeneralLedger(ctx, storeID, accountID, startDate, endDate, page, 100)
+			if err != nil {
+				return nil, err
+			}
+			for _, line := range ledger.Lines {
+				stmt.Lines = append(stmt.Lines, report.StatementLine{
+					AccountName: fmt.Sprintf("%s · %s · %s", line.EntryDate, line.EntryNumber, line.Memo),
+					AccountType: line.SourceType, Debit: line.Debit, Credit: line.Credit, Balance: line.Balance,
+				})
+				stmt.TotalDebit = stmt.TotalDebit.Add(line.Debit)
+				stmt.TotalCredit = stmt.TotalCredit.Add(line.Credit)
+			}
+			stmt.TotalBalance = ledger.RunningBalance
+			if int64(page*100) >= ledger.TotalCount || len(ledger.Lines) == 0 {
+				break
+			}
+		}
+		return stmt, nil
+	case "general-journal":
+		return s.report.GeneralJournal(ctx, storeID, startDate, endDate)
+	case "validate":
+		warnings, err := s.report.Validate(ctx, storeID, startDate, endDate)
+		if err != nil {
+			return nil, err
+		}
+		stmt := &report.StatementResult{Title: "Accounting Validation", StartDate: startDate, EndDate: endDate, GeneratedAt: timeutil.FormatDateTime(time.Now())}
+		for _, warning := range warnings {
+			stmt.Lines = append(stmt.Lines, report.StatementLine{
+				AccountCode: warning.Code, AccountName: warning.Message, AccountType: warning.Severity,
+				Debit: decimalOrZero(warning.Expected), Credit: decimalOrZero(warning.Actual),
+			})
+		}
+		return stmt, nil
 	default:
-		// General journal / ledger / validate fall through to trial balance
-		// for export purposes (rows are capped at service level).
-		return s.report.TrialBalance(ctx, startDate, endDate)
+		return nil, fmt.Errorf("unsupported report: %s", reportName)
 	}
+}
+
+func decimalOrZero(value string) decimal.Decimal {
+	parsed, err := decimal.NewFromString(value)
+	if err != nil {
+		return decimal.Zero
+	}
+	return parsed
 }
 
 func (s *Service) renderPDF(stmt *report.StatementResult) ([]byte, string, string, error) {

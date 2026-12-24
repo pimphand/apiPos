@@ -319,12 +319,12 @@ func (s *Service) CreateSupplierPayment(ctx context.Context, storeID, userID, su
 		if err := tx.Create(&row).Error; err != nil {
 			return dbFailure("failed to create supplier payment", err)
 		}
-		account := accounting.CodeBank
-		if method == PaymentCash {
-			account = accounting.CodeCash
+		account, err := accounting.ResolvePaymentAccountCode(ctx, tx, storeID, method)
+		if err != nil {
+			return err
 		}
 		paymentID, createdBy := row.ID, userID
-		_, err := s.posting.PostJournal(ctx, tx, accounting.PostParams{StoreID: storeID, Date: when, EntryType: accounting.EntryTypePayment, SourceType: "SUPPLIER_PAYMENT", SourceID: &paymentID, IdempotencyKey: "SUPPLIER_PAYMENT:" + row.ID.String(), Description: "Supplier payment", CreatedBy: &createdBy, Lines: []accounting.LineInput{{AccountCode: accounting.CodeSupplierAdvances, Debit: value, Memo: "supplier advance"}, {AccountCode: account, Credit: value, Memo: "supplier payment"}}})
+		_, err = s.posting.PostJournal(ctx, tx, accounting.PostParams{StoreID: storeID, Date: when, EntryType: accounting.EntryTypePayment, SourceType: "SUPPLIER_PAYMENT", SourceID: &paymentID, IdempotencyKey: "SUPPLIER_PAYMENT:" + row.ID.String(), Description: "Supplier payment", CreatedBy: &createdBy, Lines: []accounting.LineInput{{AccountCode: accounting.CodeSupplierAdvances, Debit: value, Memo: "supplier advance"}, {AccountCode: account, Credit: value, Memo: "supplier payment"}}})
 		return err
 	})
 	if err != nil {

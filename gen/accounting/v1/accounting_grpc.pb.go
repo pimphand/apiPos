@@ -31,6 +31,9 @@ const (
 	AccountingService_CreatePeriod_FullMethodName        = "/accounting.v1.AccountingService/CreatePeriod"
 	AccountingService_ClosePeriod_FullMethodName         = "/accounting.v1.AccountingService/ClosePeriod"
 	AccountingService_ListPeriods_FullMethodName         = "/accounting.v1.AccountingService/ListPeriods"
+	AccountingService_RecordExpense_FullMethodName       = "/accounting.v1.AccountingService/RecordExpense"
+	AccountingService_ListExpenses_FullMethodName        = "/accounting.v1.AccountingService/ListExpenses"
+	AccountingService_VoidExpense_FullMethodName         = "/accounting.v1.AccountingService/VoidExpense"
 	AccountingService_GetTrialBalance_FullMethodName     = "/accounting.v1.AccountingService/GetTrialBalance"
 	AccountingService_GetGeneralLedger_FullMethodName    = "/accounting.v1.AccountingService/GetGeneralLedger"
 	AccountingService_GetGeneralJournal_FullMethodName   = "/accounting.v1.AccountingService/GetGeneralJournal"
@@ -64,6 +67,10 @@ type AccountingServiceClient interface {
 	CreatePeriod(ctx context.Context, in *CreatePeriodRequest, opts ...grpc.CallOption) (*PeriodResponse, error)
 	ClosePeriod(ctx context.Context, in *ClosePeriodRequest, opts ...grpc.CallOption) (*PeriodResponse, error)
 	ListPeriods(ctx context.Context, in *ListPeriodsRequest, opts ...grpc.CallOption) (*ListPeriodsResponse, error)
+	// ---- Operating expenses ----
+	RecordExpense(ctx context.Context, in *RecordExpenseRequest, opts ...grpc.CallOption) (*ExpenseResponse, error)
+	ListExpenses(ctx context.Context, in *ListExpensesRequest, opts ...grpc.CallOption) (*ListExpensesResponse, error)
+	VoidExpense(ctx context.Context, in *VoidExpenseRequest, opts ...grpc.CallOption) (*ExpenseResponse, error)
 	// ---- Financial statements ----
 	GetTrialBalance(ctx context.Context, in *ReportRequest, opts ...grpc.CallOption) (*StatementResponse, error)
 	GetGeneralLedger(ctx context.Context, in *GeneralLedgerRequest, opts ...grpc.CallOption) (*GeneralLedgerResponse, error)
@@ -205,6 +212,36 @@ func (c *accountingServiceClient) ListPeriods(ctx context.Context, in *ListPerio
 	return out, nil
 }
 
+func (c *accountingServiceClient) RecordExpense(ctx context.Context, in *RecordExpenseRequest, opts ...grpc.CallOption) (*ExpenseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ExpenseResponse)
+	err := c.cc.Invoke(ctx, AccountingService_RecordExpense_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *accountingServiceClient) ListExpenses(ctx context.Context, in *ListExpensesRequest, opts ...grpc.CallOption) (*ListExpensesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListExpensesResponse)
+	err := c.cc.Invoke(ctx, AccountingService_ListExpenses_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *accountingServiceClient) VoidExpense(ctx context.Context, in *VoidExpenseRequest, opts ...grpc.CallOption) (*ExpenseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ExpenseResponse)
+	err := c.cc.Invoke(ctx, AccountingService_VoidExpense_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *accountingServiceClient) GetTrialBalance(ctx context.Context, in *ReportRequest, opts ...grpc.CallOption) (*StatementResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(StatementResponse)
@@ -317,6 +354,10 @@ type AccountingServiceServer interface {
 	CreatePeriod(context.Context, *CreatePeriodRequest) (*PeriodResponse, error)
 	ClosePeriod(context.Context, *ClosePeriodRequest) (*PeriodResponse, error)
 	ListPeriods(context.Context, *ListPeriodsRequest) (*ListPeriodsResponse, error)
+	// ---- Operating expenses ----
+	RecordExpense(context.Context, *RecordExpenseRequest) (*ExpenseResponse, error)
+	ListExpenses(context.Context, *ListExpensesRequest) (*ListExpensesResponse, error)
+	VoidExpense(context.Context, *VoidExpenseRequest) (*ExpenseResponse, error)
 	// ---- Financial statements ----
 	GetTrialBalance(context.Context, *ReportRequest) (*StatementResponse, error)
 	GetGeneralLedger(context.Context, *GeneralLedgerRequest) (*GeneralLedgerResponse, error)
@@ -373,6 +414,15 @@ func (UnimplementedAccountingServiceServer) ClosePeriod(context.Context, *CloseP
 }
 func (UnimplementedAccountingServiceServer) ListPeriods(context.Context, *ListPeriodsRequest) (*ListPeriodsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListPeriods not implemented")
+}
+func (UnimplementedAccountingServiceServer) RecordExpense(context.Context, *RecordExpenseRequest) (*ExpenseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RecordExpense not implemented")
+}
+func (UnimplementedAccountingServiceServer) ListExpenses(context.Context, *ListExpensesRequest) (*ListExpensesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListExpenses not implemented")
+}
+func (UnimplementedAccountingServiceServer) VoidExpense(context.Context, *VoidExpenseRequest) (*ExpenseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method VoidExpense not implemented")
 }
 func (UnimplementedAccountingServiceServer) GetTrialBalance(context.Context, *ReportRequest) (*StatementResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetTrialBalance not implemented")
@@ -638,6 +688,60 @@ func _AccountingService_ListPeriods_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AccountingService_RecordExpense_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RecordExpenseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AccountingServiceServer).RecordExpense(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AccountingService_RecordExpense_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AccountingServiceServer).RecordExpense(ctx, req.(*RecordExpenseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AccountingService_ListExpenses_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListExpensesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AccountingServiceServer).ListExpenses(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AccountingService_ListExpenses_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AccountingServiceServer).ListExpenses(ctx, req.(*ListExpensesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AccountingService_VoidExpense_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(VoidExpenseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AccountingServiceServer).VoidExpense(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AccountingService_VoidExpense_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AccountingServiceServer).VoidExpense(ctx, req.(*VoidExpenseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AccountingService_GetTrialBalance_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ReportRequest)
 	if err := dec(in); err != nil {
@@ -854,6 +958,18 @@ var AccountingService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListPeriods",
 			Handler:    _AccountingService_ListPeriods_Handler,
+		},
+		{
+			MethodName: "RecordExpense",
+			Handler:    _AccountingService_RecordExpense_Handler,
+		},
+		{
+			MethodName: "ListExpenses",
+			Handler:    _AccountingService_ListExpenses_Handler,
+		},
+		{
+			MethodName: "VoidExpense",
+			Handler:    _AccountingService_VoidExpense_Handler,
 		},
 		{
 			MethodName: "GetTrialBalance",

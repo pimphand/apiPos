@@ -6,12 +6,13 @@
  */
 import { ref, computed, watch } from 'vue';
 import { settingsService } from '@/services/settings';
+import { accountingService } from '@/services/accounting';
 import type { PaymentGatewayAccountStatus } from '@/services/settings';
 import { useUiStore } from '@/stores/ui';
 import { useLocaleStore } from '@/stores/locale';
 import { usePageGuard } from '@/composables/usePageGuard';
 import { apiMessage } from '@/lib/apiError';
-import type { StorePaymentMethodSetting, StoreSettings, StoreInfo } from '@/types';
+import type { AccountingAccount, StorePaymentMethodSetting, StoreSettings, StoreInfo } from '@/types';
 import DashboardShell from '@/components/layout/DashboardShell.vue';
 import Button from '@/components/ui/button/Button.vue';
 import Input from '@/components/ui/input/Input.vue';
@@ -60,11 +61,11 @@ function defaults(): StoreSettings {
     show_kitchen_print: false,
     self_order_enabled: false,
     payment_methods: [
-      { code: 'CASH', enabled: true, available: true, requires_gateway: false },
-      { code: 'CARD', enabled: true, available: true, requires_gateway: false },
-      { code: 'BANK_TRANSFER', enabled: true, available: true, requires_gateway: false },
-      { code: 'QRIS', enabled: false, available: false, requires_gateway: true },
-      { code: 'OTHER', enabled: true, available: true, requires_gateway: false },
+      { code: 'CASH', enabled: true, available: true, requires_gateway: false, account_id: '' },
+      { code: 'CARD', enabled: true, available: true, requires_gateway: false, account_id: '' },
+      { code: 'BANK_TRANSFER', enabled: true, available: true, requires_gateway: false, account_id: '' },
+      { code: 'QRIS', enabled: false, available: false, requires_gateway: true, account_id: '' },
+      { code: 'OTHER', enabled: true, available: true, requires_gateway: false, account_id: '' },
     ],
     updated_by: '',
     updated_at: '',
@@ -78,6 +79,8 @@ const loading = ref(true);
 const saving = ref(false);
 const savingInfo = ref(false);
 const gatewayAccounts = ref<PaymentGatewayAccountStatus[]>([]);
+const ledgerAccounts = ref<AccountingAccount[]>([]);
+const cashBankAccounts = computed(() => ledgerAccounts.value.filter((account) => account.account_type === 'ASSET' && account.is_cash_equiv && account.is_active));
 const gatewayEnvironment = ref('SANDBOX');
 const serverKey = ref('');
 const merchantId = ref('');
@@ -122,6 +125,11 @@ async function load() {
     form.value = { ...defaults(), ...res.settings };
     storeInfo.value = res.store_info;
     gatewayAccounts.value = await settingsService.listPaymentGateways();
+    try {
+      ledgerAccounts.value = (await accountingService.listAccounts({ page: 1, per_page: 100 })).accounts;
+    } catch {
+      ledgerAccounts.value = [];
+    }
   } catch (err) {
     ui.addToast('error', apiMessage(err));
   } finally {
@@ -186,10 +194,11 @@ async function save() {
       show_change: !!form.value.show_change,
       show_kitchen_print: !!form.value.show_kitchen_print,
       self_order_enabled: !!form.value.self_order_enabled,
-      payment_methods: form.value.payment_methods.map(({ code, enabled, available }) => ({
+      payment_methods: form.value.payment_methods.map(({ code, enabled, available, account_id }) => ({
         code,
         enabled: enabled && available,
         available,
+        account_id,
         requires_gateway: code === 'QRIS',
       })),
     });
@@ -412,8 +421,8 @@ watch(isReady, (r) => { if (r) void load(); }, { immediate: true });
           </div>
         </TabsContent>
 
-        <TabsContent value="payment" class="mt-4">
-          <Card class="max-w-2xl">
+        <TabsContent value="payment" class="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+          <Card>
             <CardHeader>
               <CardTitle>{{ t('admin.settings.gatewayTitle') }}</CardTitle>
               <CardDescription>{{ t('admin.settings.gatewayDescription') }}</CardDescription>
@@ -477,7 +486,7 @@ watch(isReady, (r) => { if (r) void load(); }, { immediate: true });
               <p class="text-xs text-muted-foreground">{{ t('admin.settings.gatewaySecretHint') }}</p>
             </CardContent>
           </Card>
-          <Card class="mt-4 max-w-2xl">
+          <Card>
             <CardHeader>
               <CardTitle>{{ t('admin.settings.paymentMethodsTitle') }}</CardTitle>
               <CardDescription>{{ t('admin.settings.paymentMethodsDescription') }}</CardDescription>
@@ -497,6 +506,10 @@ watch(isReady, (r) => { if (r) void load(); }, { immediate: true });
                   }"
                 />
                 <span>{{ t(`admin.payments.${paymentMethodLabels[method.code]}`) }}</span>
+                <select v-model="method.account_id" class="ml-auto h-8 max-w-64 rounded-md border bg-background px-2 text-xs" :aria-label="t('admin.settings.paymentAccount')">
+                  <option value="">{{ t('admin.settings.defaultAccount') }}</option>
+                  <option v-for="account in cashBankAccounts" :key="account.id" :value="account.id">{{ account.code }} — {{ account.name }}</option>
+                </select>
                 <span v-if="method.requires_gateway && !method.available" class="text-xs text-muted-foreground">
                   {{ t('admin.settings.qrisRequiresGateway') }}
                 </span>

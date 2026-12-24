@@ -49,6 +49,8 @@ const (
 	EntryTypeAdjustment = "ADJUSTMENT"
 	EntryTypeReversal   = "REVERSAL"
 	EntryTypeManual     = "MANUAL"
+	EntryTypeClosing    = "CLOSING"
+	EntryTypeExpense    = "EXPENSE"
 )
 
 // Period status.
@@ -63,6 +65,7 @@ const (
 	SourceTypePayment   = "PAYMENT"
 	SourceTypeInventory = "INVENTORY_TX"
 	SourceTypeManual    = "MANUAL"
+	SourceTypeExpense   = "EXPENSE"
 )
 
 // DefaultCOA is the per-store chart of accounts seeded on store registration

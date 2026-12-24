@@ -8,6 +8,8 @@ import (
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"apiPos/internal/repository"
 )
 
 // TestCOGSMoney_rounding verifies the POS float64 -> decimal boundary rounds
@@ -38,6 +40,12 @@ func TestDefaultCOA_codes(t *testing.T) {
 	assert.Equal(t, AccountTypeLiability, byCode[CodeTaxPayable].AccountType)
 	assert.Equal(t, AccountTypeRevenue, byCode[CodeSalesRevenue].AccountType)
 	assert.Equal(t, AccountTypeExpense, byCode[CodeCOGS].AccountType)
+}
+
+func TestDefaultPaymentAccountCode(t *testing.T) {
+	assert.Equal(t, CodeCash, defaultPaymentAccountCode("CASH"))
+	assert.Equal(t, CodeBank, defaultPaymentAccountCode("CARD"))
+	assert.Equal(t, CodeBank, defaultPaymentAccountCode("QRIS"))
 }
 
 // TestPostJournal_balanceValidation verifies unbalanced journals are rejected
@@ -73,4 +81,29 @@ func TestPostJournal_lineValidation(t *testing.T) {
 		},
 	})
 	require.Error(t, err)
+}
+
+func TestClosingJournalLinesMovesProfitToRetainedEarnings(t *testing.T) {
+	lines := closingJournalLines([]repository.AccountBalance{
+		{Code: CodeSalesRevenue, AccountType: AccountTypeRevenue, TotalCredit: "150.00"},
+		{Code: CodeOperatingExpenses, AccountType: AccountTypeExpense, TotalDebit: "40.00"},
+	})
+	require.Len(t, lines, 3)
+	assert.Equal(t, CodeSalesRevenue, lines[0].AccountCode)
+	assert.Equal(t, "150.00", lines[0].Debit.StringFixed(2))
+	assert.Equal(t, CodeOperatingExpenses, lines[1].AccountCode)
+	assert.Equal(t, "40.00", lines[1].Credit.StringFixed(2))
+	assert.Equal(t, CodeRetainedEarnings, lines[2].AccountCode)
+	assert.Equal(t, "110.00", lines[2].Credit.StringFixed(2))
+}
+
+func TestClosingJournalLinesMovesLossToRetainedEarnings(t *testing.T) {
+	lines := closingJournalLines([]repository.AccountBalance{
+		{Code: CodeSalesRevenue, AccountType: AccountTypeRevenue, TotalCredit: "50.00"},
+		{Code: CodeOperatingExpenses, AccountType: AccountTypeExpense, TotalDebit: "70.00"},
+	})
+	require.Len(t, lines, 3)
+	assert.Equal(t, "50.00", lines[0].Debit.StringFixed(2))
+	assert.Equal(t, "70.00", lines[1].Credit.StringFixed(2))
+	assert.Equal(t, "20.00", lines[2].Debit.StringFixed(2))
 }

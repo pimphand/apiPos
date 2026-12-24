@@ -710,10 +710,36 @@ export interface AccountingAccount {
   is_cash_equiv: boolean;
   is_active: boolean;
   created_at: string;
+  store_id: string;
 }
 
 export interface AccountingAccountListResponse {
   accounts: AccountingAccount[];
+  total_count: number;
+  page: number;
+  per_page: number;
+}
+
+export interface AccountingExpense {
+  id: string;
+  expense_account_id: string;
+  expense_account_name: string;
+  payment_account_id: string;
+  payment_account_name: string;
+  amount: string;
+  description: string;
+  vendor: string;
+  reference: string;
+  proof_url: string;
+  status: string;
+  paid_at: string;
+  journal_entry_id: string;
+  created_at: string;
+  store_id: string;
+}
+
+export interface AccountingExpenseListResponse {
+  expenses: AccountingExpense[];
   total_count: number;
   page: number;
   per_page: number;
@@ -813,6 +839,7 @@ export interface StorePaymentMethodSetting {
   enabled: boolean;
   available: boolean;
   requires_gateway: boolean;
+  account_id: string;
 }
 
 // Order channel / jenis channel di POS

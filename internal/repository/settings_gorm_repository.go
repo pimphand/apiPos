@@ -88,6 +88,16 @@ func (r *SettingsRepo) upsert(ctx context.Context, setting *gormdb.StoreSetting,
 		if len(methods) == 0 {
 			return nil
 		}
-		return tx.Create(&methods).Error
+		rows := make([]map[string]interface{}, 0, len(methods))
+		for _, method := range methods {
+			// Map inserts preserve false instead of applying the model's default:true.
+			rows = append(rows, map[string]interface{}{
+				"store_id":   method.StoreID,
+				"code":       method.Code,
+				"enabled":    method.Enabled,
+				"account_id": method.AccountID,
+			})
+		}
+		return tx.Model(&gormdb.StorePaymentMethod{}).Create(&rows).Error
 	})
 }

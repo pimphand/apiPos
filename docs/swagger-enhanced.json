@@ -101,6 +101,10 @@
     {
       "name": "Purchasing",
       "description": "Suppliers, purchase requests, purchase orders, receiving, supplier invoices, payments, and balances."
+    },
+    {
+      "name": "Accounting",
+      "description": "Store-scoped accounting journals, financial reports, and operating expenses."
     }
   ],
   "host": "localhost:8080",
@@ -6869,9 +6873,113 @@
         "summary": "Upsert Supplier Price",
         "description": "Store-scoped purchasing operation. The store is taken from the authenticated user."
       }
+    },
+    "/api/v1/accounting/expenses": {
+      "get": {
+        "tags": ["Accounting"],
+        "summary": "List Expenses",
+        "description": "List store-scoped operating expenses with date filters and pagination.",
+        "operationId": "accounting_expenses_list",
+        "security": [{"BearerAuth": []}],
+        "parameters": [
+          {"name": "start_date", "in": "query", "type": "string", "format": "date", "description": "Inclusive start date (YYYY-MM-DD)"},
+          {"name": "end_date", "in": "query", "type": "string", "format": "date", "description": "Inclusive end date (YYYY-MM-DD)"},
+          {"name": "store_id", "in": "query", "type": "string", "format": "uuid", "description": "Superadmin-only store filter; tenant users are bound to their store."},
+          {"name": "page", "in": "query", "type": "integer", "format": "int32", "default": 1},
+          {"name": "per_page", "in": "query", "type": "integer", "format": "int32", "default": 20, "maximum": 100}
+        ],
+        "responses": {
+          "200": {"description": "Expense page", "schema": {"$ref": "#/definitions/ListExpensesResponse"}},
+          "401": {"$ref": "#/definitions/ErrorResponse"},
+          "403": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      },
+      "post": {
+        "tags": ["Accounting"],
+        "summary": "Record Expense",
+        "description": "Record a paid operating expense and post its balanced expense-to-cash/bank journal atomically.",
+        "operationId": "accounting_expenses_record",
+        "security": [{"BearerAuth": []}],
+        "parameters": [{"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/RecordExpenseRequest"}}],
+        "responses": {
+          "200": {"description": "Expense and journal recorded", "schema": {"$ref": "#/definitions/ExpenseResponse"}},
+          "400": {"$ref": "#/definitions/ErrorResponse"},
+          "401": {"$ref": "#/definitions/ErrorResponse"},
+          "403": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      }
+    },
+    "/api/v1/accounting/expenses/{id}/void": {
+      "post": {
+        "tags": ["Accounting"],
+        "summary": "Void Expense",
+        "description": "Void an expense and post a reversing journal.",
+        "operationId": "accounting_expenses_void",
+        "security": [{"BearerAuth": []}],
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "type": "string", "format": "uuid"},
+          {"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/VoidExpenseRequest"}}
+        ],
+        "responses": {
+          "200": {"description": "Voided expense", "schema": {"$ref": "#/definitions/ExpenseResponse"}},
+          "404": {"$ref": "#/definitions/ErrorResponse"},
+          "409": {"$ref": "#/definitions/ErrorResponse"}
+        }
+      }
     }
   },
   "definitions": {
+    "RecordExpenseRequest": {
+      "type": "object",
+      "required": ["expense_account_id", "payment_account_id", "amount", "description"],
+      "properties": {
+        "expense_account_id": {"type": "string", "format": "uuid", "example": "4bb0f9a4-8f56-4af4-9f57-b8cf5b43db9a"},
+        "payment_account_id": {"type": "string", "format": "uuid", "example": "410ce234-80f1-4f01-956c-70a1f82d6880"},
+        "amount": {"type": "string", "example": "250000.00"},
+        "description": {"type": "string", "example": "Internet bill"},
+        "vendor": {"type": "string", "example": "ISP"},
+        "reference": {"type": "string", "example": "INV-2026-09"},
+        "proof_url": {"type": "string", "format": "uri", "example": "https://files.example/receipt.pdf"},
+        "paid_at": {"type": "string", "format": "date", "example": "2026-12-24"},
+        "store_id": {"type": "string", "format": "uuid", "description": "Required for superadmin; ignored when tenant-scoped."}
+      }
+    },
+    "VoidExpenseRequest": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "format": "uuid"},
+        "store_id": {"type": "string", "format": "uuid", "description": "Required for superadmin; ignored when tenant-scoped."}
+      }
+    },
+    "ExpenseResponse": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "format": "uuid"},
+        "expense_account_id": {"type": "string", "format": "uuid"},
+        "expense_account_name": {"type": "string"},
+        "payment_account_id": {"type": "string", "format": "uuid"},
+        "payment_account_name": {"type": "string"},
+        "amount": {"type": "string", "example": "250000.00"},
+        "description": {"type": "string"},
+        "vendor": {"type": "string"},
+        "reference": {"type": "string"},
+        "proof_url": {"type": "string", "format": "uri"},
+        "status": {"type": "string", "enum": ["PAID", "VOID"]},
+        "paid_at": {"type": "string", "format": "date-time"},
+        "journal_entry_id": {"type": "string", "format": "uuid"},
+        "created_at": {"type": "string", "format": "date-time"},
+        "store_id": {"type": "string", "format": "uuid"}
+      }
+    },
+    "ListExpensesResponse": {
+      "type": "object",
+      "properties": {
+        "expenses": {"type": "array", "items": {"$ref": "#/definitions/ExpenseResponse"}},
+        "total_count": {"type": "integer", "format": "int64"},
+        "page": {"type": "integer", "format": "int32"},
+        "per_page": {"type": "integer", "format": "int32"}
+      }
+    },
     "KDSListTicketsResponse": {
       "type": "object",
       "properties": {
@@ -10316,6 +10424,10 @@
         },
         "requiresGateway": {
           "type": "boolean"
+        },
+        "accountId": {
+          "type": "string",
+          "description": "Cash/bank chart-of-account UUID used for this payment method."
         }
       }
     },
@@ -10328,6 +10440,10 @@
         },
         "enabled": {
           "type": "boolean"
+        },
+        "accountId": {
+          "type": "string",
+          "description": "Cash/bank chart-of-account UUID used for this payment method."
         }
       }
     },

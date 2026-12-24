@@ -51,6 +51,7 @@ import (
 	"apiPos/internal/config"
 	"apiPos/internal/customer"
 	gormdb "apiPos/internal/database/gorm"
+	"apiPos/internal/expense"
 	"apiPos/internal/handler"
 	"apiPos/internal/inventory"
 	"apiPos/internal/kds"
@@ -540,7 +541,7 @@ func (s *Server) registerServices() {
 	purchasingHandler := handler.NewPurchasingHandler(s.purchasingService, logs)
 	purchasingv1.RegisterPurchasingServiceServer(s.grpcServer, purchasingHandler)
 
-	accountingHandler := handler.NewAccountingHandler(s.accountingReport, s.accountingAdmin, s.accountingExport, s.accountingPosting, s.repositories)
+	accountingHandler := handler.NewAccountingHandler(s.accountingReport, s.accountingAdmin, s.accountingExport, s.accountingPosting, expense.NewService(s.repositories, s.accountingPosting), s.repositories, logs)
 	accountingv1.RegisterAccountingServiceServer(s.grpcServer, accountingHandler)
 
 	log.Println("All services registered")
@@ -733,6 +734,9 @@ func endpointPermissions() map[string]string {
 		"/accounting.v1.AccountingService/GetCashFlow":         "accounting.read",
 		"/accounting.v1.AccountingService/ValidateBooks":       "accounting.read",
 		"/accounting.v1.AccountingService/ExportStatement":     "accounting.read",
+		"/accounting.v1.AccountingService/RecordExpense":       "accounting.post",
+		"/accounting.v1.AccountingService/ListExpenses":        "accounting.read",
+		"/accounting.v1.AccountingService/VoidExpense":         "accounting.post",
 
 		// ── Role management ──────────────────────────────────────
 		// NOTE: GetRole, ListRoles, GetRolePermissions are intentionally NOT

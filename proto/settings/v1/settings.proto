@@ -177,6 +177,7 @@ message PaymentGatewayAccountStatus {
 message StorePaymentMethodUpdate {
   string code = 1;
   bool enabled = 2;
+  string account_id = 3;
 }
 
 message StorePaymentMethodStatus {
@@ -184,4 +185,5 @@ message StorePaymentMethodStatus {
   bool enabled = 2;
   bool available = 3;
   bool requires_gateway = 4;
+  string account_id = 5;
 }

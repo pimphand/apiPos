@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"apiPos/internal/apperror"
 	gormdb "apiPos/internal/database/gorm"
@@ -144,9 +145,30 @@ func (p *PostingService) PostJournal(ctx context.Context, tx *gorm.DB, params Po
 		return nil, apperror.Wrap(apperror.ErrInternal, "failed to check idempotency", err)
 	}
 
-	period, err := p.ResolvePeriod(ctx, tx, params.StoreID, params.Date)
-	if err != nil {
-		return nil, err
+	var period *gormdb.AccountingPeriod
+	if params.PeriodID != nil {
+		var selected gormdb.AccountingPeriod
+		if err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND store_id = ?", *params.PeriodID, params.StoreID).First(&selected).Error; err != nil {
+			return nil, apperror.Wrap(apperror.ErrNotFound, "accounting period not found", err)
+		}
+		period = &selected
+	} else {
+		period, err = p.ResolvePeriod(ctx, tx, params.StoreID, params.Date)
+		if err != nil {
+			return nil, err
+		}
+		var locked gormdb.AccountingPeriod
+		if err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND store_id = ?", period.ID, params.StoreID).First(&locked).Error; err != nil {
+			return nil, apperror.Wrap(apperror.ErrInternal, "failed to lock accounting period", err)
+		}
+		period = &locked
+	}
+	if period.Status != PeriodStatusOpen {
+		return nil, apperror.Wrap(apperror.ErrFailedPrecondition, "accounting period is closed", nil)
+	}
+	entryDate := params.Date.Format("2006-01-02")
+	if entryDate < period.StartDate.Format("2006-01-02") || entryDate > period.EndDate.Format("2006-01-02") {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "journal date is outside accounting period", nil)
 	}
 	entryNumber, err := p.NextEntryNumber(ctx, tx, params.StoreID, params.Date)
 	if err != nil {
@@ -193,6 +215,7 @@ func (p *PostingService) PostJournal(ctx context.Context, tx *gorm.DB, params Po
 // PostParams holds parameters for PostJournal.
 type PostParams struct {
 	StoreID        uuid.UUID
+	PeriodID       *uuid.UUID
 	Date           time.Time
 	EntryType      string
 	SourceType     string
@@ -236,17 +259,24 @@ func (p *PostingService) PostSale(ctx context.Context, tx *gorm.DB, sale *gormdb
 	cashTotal := rev.Add(taxAmt)
 
 	lines := []LineInput{}
-	cashOrBank := cashOrBankAccount(sale, payments)
+	fallbackMethod := "CASH"
+	if len(payments) > 0 {
+		fallbackMethod = payments[0].PaymentMethod
+	}
+	fallbackAccount, err := paymentAccountCode(ctx, tx, sale.StoreID, fallbackMethod)
+	if err != nil {
+		return nil, err
+	}
 	// Cash/bank debits per payment method (split payments -> one line per method).
 	if len(payments) == 0 {
 		// No payment rows: derive from sale fields (checkout always creates one).
-		lines = append(lines, LineInput{AccountCode: cashOrBank, Debit: cashTotal, Memo: "sale " + sale.InvoiceNumber})
+		lines = append(lines, LineInput{AccountCode: fallbackAccount, Debit: cashTotal, Memo: "sale " + sale.InvoiceNumber})
 	} else {
 		remaining := cashTotal
 		for i, pay := range payments {
-			acct := CodeCash
-			if pay.PaymentMethod != "CASH" {
-				acct = CodeBank
+			acct, err := paymentAccountCode(ctx, tx, sale.StoreID, pay.PaymentMethod)
+			if err != nil {
+				return nil, err
 			}
 			amt := COGSMoney(pay.Amount)
 			// Put any rounding remainder on the last payment line so debits
@@ -266,7 +296,7 @@ func (p *PostingService) PostSale(ctx context.Context, tx *gorm.DB, sale *gormdb
 		// Safety: if payments summed to less than expected (after clamping),
 		// add the remainder to a cash/bank line so the journal stays balanced.
 		if remaining.IsPositive() {
-			lines = append(lines, LineInput{AccountCode: cashOrBank, Debit: remaining, Memo: "payment rounding"})
+			lines = append(lines, LineInput{AccountCode: fallbackAccount, Debit: remaining, Memo: "payment rounding"})
 		}
 	}
 	if !rev.IsZero() {
@@ -300,9 +330,9 @@ func (p *PostingService) PostPayment(ctx context.Context, tx *gorm.DB, payment *
 	// invoice, the receivable is already settled — but the idempotency key
 	// check in PostJournal makes double-posting impossible, so we proceed and
 	// rely on idempotency for safety.
-	acct := CodeCash
-	if payment.PaymentMethod != "CASH" {
-		acct = CodeBank
+	acct, err := paymentAccountCode(ctx, tx, payment.StoreID, payment.PaymentMethod)
+	if err != nil {
+		return nil, err
 	}
 	payID := payment.ID
 	return p.PostJournal(ctx, tx, PostParams{
@@ -439,13 +469,31 @@ func (p *PostingService) PostAdjustment(ctx context.Context, tx *gorm.DB, invTx 
 	})
 }
 
-// cashOrBankAccount picks the cash/bank account for a sale's payment (CASH -> 1100, else 1110).
-func cashOrBankAccount(sale *gormdb.Sale, payments []gormdb.Payment) string {
-	if len(payments) == 0 {
-		return CodeCash
-	}
-	if payments[0].PaymentMethod == "CASH" {
+func defaultPaymentAccountCode(method string) string {
+	if method == "CASH" {
 		return CodeCash
 	}
 	return CodeBank
+}
+
+// ResolvePaymentAccountCode uses the store's payment-method mapping, falling back
+// to the standard cash/bank account codes for stores without saved mappings.
+func ResolvePaymentAccountCode(ctx context.Context, tx *gorm.DB, storeID uuid.UUID, method string) (string, error) {
+	return paymentAccountCode(ctx, tx, storeID, method)
+}
+
+func paymentAccountCode(ctx context.Context, tx *gorm.DB, storeID uuid.UUID, method string) (string, error) {
+	var settings gormdb.StorePaymentMethod
+	err := tx.WithContext(ctx).Where("store_id = ? AND code = ?", storeID, method).First(&settings).Error
+	if err != nil && err != gorm.ErrRecordNotFound {
+		return "", apperror.Wrap(apperror.ErrInternal, "failed to load payment account mapping", err)
+	}
+	if settings.AccountID == nil {
+		return defaultPaymentAccountCode(method), nil
+	}
+	var account gormdb.ChartOfAccount
+	if err := tx.WithContext(ctx).Where("store_id = ? AND id = ? AND account_type = ? AND is_active = TRUE AND is_cash_equiv = TRUE", storeID, *settings.AccountID, AccountTypeAsset).First(&account).Error; err != nil {
+		return "", apperror.Wrap(apperror.ErrFailedPrecondition, "configured payment account is unavailable", err)
+	}
+	return account.Code, nil
 }

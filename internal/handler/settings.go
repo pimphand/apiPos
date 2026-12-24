@@ -104,7 +104,7 @@ func (h *SettingsHandler) UpdateSettings(ctx context.Context, req *settingsv1.Up
 		paymentMethods = make([]settings.PaymentMethodUpdate, 0, len(req.PaymentMethods))
 		for _, method := range req.PaymentMethods {
 			if method != nil {
-				paymentMethods = append(paymentMethods, settings.PaymentMethodUpdate{Code: method.Code, Enabled: method.Enabled})
+				paymentMethods = append(paymentMethods, settings.PaymentMethodUpdate{Code: method.Code, Enabled: method.Enabled, AccountID: method.AccountId})
 			}
 		}
 	}
@@ -205,7 +205,7 @@ func toProtoStoreSettings(s *gormdb.StoreSetting, methods []settings.PaymentMeth
 	}
 	for _, method := range methods {
 		result.PaymentMethods = append(result.PaymentMethods, &settingsv1.StorePaymentMethodStatus{
-			Code: method.Code, Enabled: method.Enabled, Available: method.Available, RequiresGateway: method.RequiresGateway,
+			Code: method.Code, Enabled: method.Enabled, Available: method.Available, RequiresGateway: method.RequiresGateway, AccountId: method.AccountID,
 		})
 	}
 	return result

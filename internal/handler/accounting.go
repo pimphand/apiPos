@@ -6,11 +6,12 @@ import (
 
 	accountingv1 "apiPos/gen/accounting/v1"
 	"apiPos/internal/accounting"
-	accoutningreport "apiPos/internal/accounting/report"
 	"apiPos/internal/accounting/export"
+	accoutningreport "apiPos/internal/accounting/report"
 	"apiPos/internal/apperror"
 	"apiPos/internal/auth"
 	gormdb "apiPos/internal/database/gorm"
+	expensesvc "apiPos/internal/expense"
 	"apiPos/internal/repository"
 	"apiPos/pkg/timeutil"
 
@@ -21,16 +22,18 @@ import (
 // AccountingHandler implements the AccountingService gRPC server.
 type AccountingHandler struct {
 	accountingv1.UnimplementedAccountingServiceServer
-	report  *accoutningreport.Service
-	admin   *accounting.AdminService
-	export  *export.Service
-	posting *accounting.PostingService
-	repos   *repository.Repositories
+	report   *accoutningreport.Service
+	admin    *accounting.AdminService
+	export   *export.Service
+	posting  *accounting.PostingService
+	expenses *expensesvc.Service
+	repos    *repository.Repositories
+	logs     *ActivityLogger
 }
 
 // NewAccountingHandler creates a new accounting Handler.
-func NewAccountingHandler(r *accoutningreport.Service, a *accounting.AdminService, e *export.Service, p *accounting.PostingService, repos *repository.Repositories) *AccountingHandler {
-	return &AccountingHandler{report: r, admin: a, export: e, posting: p, repos: repos}
+func NewAccountingHandler(r *accoutningreport.Service, a *accounting.AdminService, e *export.Service, p *accounting.PostingService, expenses *expensesvc.Service, repos *repository.Repositories, logs *ActivityLogger) *AccountingHandler {
+	return &AccountingHandler{report: r, admin: a, export: e, posting: p, expenses: expenses, repos: repos, logs: logs}
 }
 
 func decStr(d decimal.Decimal) string { return d.StringFixed(2) }
@@ -87,7 +90,7 @@ func parseDate(s string) (time.Time, error) {
 func (h *AccountingHandler) CreateAccount(ctx context.Context, req *accountingv1.CreateAccountRequest) (*accountingv1.AccountResponse, error) {
 	acc, err := h.admin.CreateAccount(ctx, accounting.CreateAccountInput{
 		StoreID: storeIDFromCtx(ctx, h.repos),
-		Code: req.Code, Name: req.Name, AccountType: req.AccountType,
+		Code:    req.Code, Name: req.Name, AccountType: req.AccountType,
 		NormalBalance: req.NormalBalance, IsCashEquiv: req.IsCashEquiv, IsActive: req.IsActive,
 	})
 	if err != nil {
@@ -105,7 +108,15 @@ func (h *AccountingHandler) GetAccount(ctx context.Context, req *accountingv1.Ge
 }
 
 func (h *AccountingHandler) ListAccounts(ctx context.Context, req *accountingv1.ListAccountsRequest) (*accountingv1.ListAccountsResponse, error) {
-	accounts, total, err := h.repos.Acct.ListAccounts(ctx, req.AccountType, req.IsActive, req.Page, req.PerPage)
+	storeID, err := resolveAccountingStore(ctx, req.StoreId, false)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	storeScope := ""
+	if storeID != uuid.Nil {
+		storeScope = storeID.String()
+	}
+	accounts, total, err := h.repos.Acct.ListAccounts(ctx, storeScope, req.AccountType, req.IsActive, req.Page, req.PerPage)
 	if err != nil {
 		return nil, apperror.MapError(err).GRPCStatus().Err()
 	}
@@ -156,6 +167,7 @@ func toAccountResponse(a *gormdb.ChartOfAccount) *accountingv1.AccountResponse {
 		IsCashEquiv:   a.IsCashEquiv,
 		IsActive:      a.IsActive,
 		CreatedAt:     a.CreatedAt.Format(time.RFC3339),
+		StoreId:       a.StoreID.String(),
 	}
 }
 
@@ -204,7 +216,18 @@ func (h *AccountingHandler) ReverseJournal(ctx context.Context, req *accountingv
 }
 
 func (h *AccountingHandler) ListJournals(ctx context.Context, req *accountingv1.ListJournalsRequest) (*accountingv1.ListJournalsResponse, error) {
-	entries, total, err := h.repos.Acct.ListJournals(ctx, req.SourceType, req.Status, req.StartDate, req.EndDate, req.Page, req.PerPage)
+	storeID := req.StoreId
+	if claims, ok := auth.ClaimsFromContext(ctx); ok && claims != nil {
+		if claims.StoreID != "" {
+			if storeID != "" && storeID != claims.StoreID {
+				return nil, apperror.Wrap(apperror.ErrForbidden, "journal store does not match authenticated store", nil).GRPCStatus().Err()
+			}
+			storeID = claims.StoreID
+		} else if claims.RoleName != "superadmin" {
+			return nil, apperror.Wrap(apperror.ErrForbidden, "store-scoped user has no assigned store", nil).GRPCStatus().Err()
+		}
+	}
+	entries, total, err := h.repos.Acct.ListJournals(ctx, storeID, req.SourceType, req.Status, req.StartDate, req.EndDate, req.Page, req.PerPage)
 	if err != nil {
 		return nil, apperror.MapError(err).GRPCStatus().Err()
 	}
@@ -259,18 +282,18 @@ func (h *AccountingHandler) toJournalResponse(ctx context.Context, entry *gormdb
 		revBy = entry.ReversedByID.String()
 	}
 	return &accountingv1.JournalResponse{
-		Id:            entry.ID.String(),
-		EntryNumber:   entry.EntryNumber,
-		EntryDate:     entry.EntryDate.Format("2006-01-02"),
-		EntryType:     entry.EntryType,
-		SourceType:    entry.SourceType,
-		SourceId:      srcID,
-		Description:   entry.Description,
-		Status:        entry.Status,
-		ReversalOfId:  revOf,
-		ReversedById:  revBy,
-		CreatedAt:     entry.CreatedAt.Format(time.RFC3339),
-		Lines:         respLines,
+		Id:           entry.ID.String(),
+		EntryNumber:  entry.EntryNumber,
+		EntryDate:    entry.EntryDate.Format("2006-01-02"),
+		EntryType:    entry.EntryType,
+		SourceType:   entry.SourceType,
+		SourceId:     srcID,
+		Description:  entry.Description,
+		Status:       entry.Status,
+		ReversalOfId: revOf,
+		ReversedById: revBy,
+		CreatedAt:    entry.CreatedAt.Format(time.RFC3339),
+		Lines:        respLines,
 	}, nil
 }
 
@@ -289,9 +312,35 @@ func (h *AccountingHandler) ClosePeriod(ctx context.Context, req *accountingv1.C
 	if err != nil {
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "invalid id", err).GRPCStatus().Err()
 	}
-	p, err := h.admin.ClosePeriod(ctx, id, uuid.Nil)
+	storeID := uuid.Nil
+	closedBy := uuid.Nil
+	if claims, ok := auth.ClaimsFromContext(ctx); ok && claims != nil {
+		if claims.StoreID != "" {
+			storeID, err = uuid.Parse(claims.StoreID)
+			if err != nil {
+				return nil, apperror.Wrap(apperror.ErrInvalidToken, "invalid authenticated store", err).GRPCStatus().Err()
+			}
+			if req.StoreId != "" && req.StoreId != claims.StoreID {
+				return nil, apperror.Wrap(apperror.ErrForbidden, "period store does not match authenticated store", nil).GRPCStatus().Err()
+			}
+		} else if claims.RoleName == "superadmin" && req.StoreId != "" {
+			storeID, err = uuid.Parse(req.StoreId)
+			if err != nil {
+				return nil, apperror.Wrap(apperror.ErrInvalidRequest, "invalid store_id", err).GRPCStatus().Err()
+			}
+		} else if claims.RoleName != "superadmin" {
+			return nil, apperror.Wrap(apperror.ErrForbidden, "store-scoped user has no assigned store", nil).GRPCStatus().Err()
+		}
+		if claims.UserID != "" {
+			closedBy, _ = uuid.Parse(claims.UserID)
+		}
+	}
+	p, err := h.admin.ClosePeriod(ctx, storeID, id, closedBy)
 	if err != nil {
 		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	if h.logs != nil {
+		h.logs.LogJSON(ctx, "UPDATE", "accounting_periods", p.ID.String(), map[string]any{"status": p.Status, "period_name": p.PeriodName})
 	}
 	return toPeriodResponse(p), nil
 }
@@ -323,10 +372,172 @@ func toPeriodResponse(p *gormdb.AccountingPeriod) *accountingv1.PeriodResponse {
 	}
 }
 
+func (h *AccountingHandler) RecordExpense(ctx context.Context, req *accountingv1.RecordExpenseRequest) (*accountingv1.ExpenseResponse, error) {
+	storeID, err := resolveAccountingStore(ctx, req.StoreId, true)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	expenseAccountID, err := uuid.Parse(req.ExpenseAccountId)
+	if err != nil {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "invalid expense_account_id", err).GRPCStatus().Err()
+	}
+	paymentAccountID, err := uuid.Parse(req.PaymentAccountId)
+	if err != nil {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "invalid payment_account_id", err).GRPCStatus().Err()
+	}
+	amount, err := decimal.NewFromString(req.Amount)
+	if err != nil {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "invalid expense amount", err).GRPCStatus().Err()
+	}
+	paidAt := time.Time{}
+	if req.PaidAt != "" {
+		paidAt, err = time.Parse(time.RFC3339, req.PaidAt)
+		if err != nil {
+			paidAt, err = time.Parse("2006-01-02", req.PaidAt)
+		}
+		if err != nil {
+			return nil, apperror.Wrap(apperror.ErrInvalidRequest, "invalid paid_at", err).GRPCStatus().Err()
+		}
+	}
+	var createdBy *uuid.UUID
+	if claims, ok := auth.ClaimsFromContext(ctx); ok && claims != nil && claims.UserID != "" {
+		if userID, parseErr := uuid.Parse(claims.UserID); parseErr == nil {
+			createdBy = &userID
+		}
+	}
+	item, err := h.expenses.Record(ctx, expensesvc.RecordParams{
+		StoreID: storeID, CreatedBy: createdBy,
+		ExpenseAccountID: expenseAccountID, PaymentAccountID: paymentAccountID,
+		Amount: amount, Description: req.Description, Vendor: req.Vendor,
+		Reference: req.Reference, ProofURL: req.ProofUrl, PaidAt: paidAt,
+	})
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	if h.logs != nil {
+		h.logs.LogJSON(ctx, "CREATE", "expenses", item.ID.String(), map[string]any{
+			"amount": item.Amount.StringFixed(2), "expense_account_id": item.ExpenseAccountID.String(),
+			"payment_account_id": item.PaymentAccountID.String(), "vendor": item.Vendor,
+		})
+	}
+	return h.expenseResponse(ctx, item, "", "")
+}
+
+func (h *AccountingHandler) ListExpenses(ctx context.Context, req *accountingv1.ListExpensesRequest) (*accountingv1.ListExpensesResponse, error) {
+	storeID, err := resolveAccountingStore(ctx, req.StoreId, false)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	result, err := h.expenses.List(ctx, storeID, req.StartDate, req.EndDate, req.Page, req.PerPage)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	page, perPage := req.Page, req.PerPage
+	if page <= 0 {
+		page = 1
+	}
+	if perPage <= 0 {
+		perPage = 20
+	} else if perPage > 100 {
+		perPage = 100
+	}
+	items := make([]*accountingv1.ExpenseResponse, 0, len(result.Items))
+	for _, row := range result.Items {
+		item, err := h.expenseResponse(ctx, &row.Expense, row.ExpenseAccount, row.PaymentAccount)
+		if err != nil {
+			return nil, apperror.MapError(err).GRPCStatus().Err()
+		}
+		items = append(items, item)
+	}
+	return &accountingv1.ListExpensesResponse{Expenses: items, TotalCount: result.Total, Page: page, PerPage: perPage}, nil
+}
+
+func (h *AccountingHandler) VoidExpense(ctx context.Context, req *accountingv1.VoidExpenseRequest) (*accountingv1.ExpenseResponse, error) {
+	storeID, err := resolveAccountingStore(ctx, req.StoreId, true)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	id, err := uuid.Parse(req.Id)
+	if err != nil {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "invalid expense id", err).GRPCStatus().Err()
+	}
+	var voidedBy *uuid.UUID
+	if claims, ok := auth.ClaimsFromContext(ctx); ok && claims != nil && claims.UserID != "" {
+		if userID, parseErr := uuid.Parse(claims.UserID); parseErr == nil {
+			voidedBy = &userID
+		}
+	}
+	item, err := h.expenses.Void(ctx, storeID, id, voidedBy)
+	if err != nil {
+		return nil, apperror.MapError(err).GRPCStatus().Err()
+	}
+	if h.logs != nil {
+		h.logs.LogJSON(ctx, "UPDATE", "expenses", item.ID.String(), map[string]any{"status": item.Status, "amount": item.Amount.StringFixed(2)})
+	}
+	return h.expenseResponse(ctx, item, "", "")
+}
+
+func (h *AccountingHandler) expenseResponse(ctx context.Context, item *gormdb.Expense, expenseAccountName, paymentAccountName string) (*accountingv1.ExpenseResponse, error) {
+	if expenseAccountName == "" || paymentAccountName == "" {
+		var accounts []gormdb.ChartOfAccount
+		if err := h.repos.DB().WithContext(ctx).Where("store_id = ? AND id IN ?", item.StoreID, []uuid.UUID{item.ExpenseAccountID, item.PaymentAccountID}).Find(&accounts).Error; err != nil {
+			return nil, apperror.Wrap(apperror.ErrInternal, "failed to load expense accounts", err).GRPCStatus().Err()
+		}
+		for _, account := range accounts {
+			if account.ID == item.ExpenseAccountID {
+				expenseAccountName = account.Name
+			}
+			if account.ID == item.PaymentAccountID {
+				paymentAccountName = account.Name
+			}
+		}
+	}
+	return &accountingv1.ExpenseResponse{
+		Id: item.ID.String(), ExpenseAccountId: item.ExpenseAccountID.String(), ExpenseAccountName: expenseAccountName,
+		PaymentAccountId: item.PaymentAccountID.String(), PaymentAccountName: paymentAccountName,
+		Amount: item.Amount.StringFixed(2), Description: item.Description, Vendor: item.Vendor,
+		Reference: item.Reference, ProofUrl: item.ProofURL, Status: item.Status,
+		PaidAt: item.PaidAt.Format(time.RFC3339), JournalEntryId: item.JournalEntryID.String(),
+		CreatedAt: item.CreatedAt.Format(time.RFC3339),
+		StoreId:   item.StoreID.String(),
+	}, nil
+}
+
+func resolveAccountingStore(ctx context.Context, requested string, required bool) (uuid.UUID, error) {
+	claims, ok := auth.ClaimsFromContext(ctx)
+	if !ok || claims == nil {
+		return uuid.Nil, apperror.Wrap(apperror.ErrUnauthorized, "authentication required", nil)
+	}
+	if claims.StoreID != "" {
+		storeID, err := uuid.Parse(claims.StoreID)
+		if err != nil {
+			return uuid.Nil, apperror.Wrap(apperror.ErrInvalidToken, "invalid authenticated store", err)
+		}
+		if requested != "" && requested != claims.StoreID {
+			return uuid.Nil, apperror.Wrap(apperror.ErrForbidden, "requested store does not match authenticated store", nil)
+		}
+		return storeID, nil
+	}
+	if claims.RoleName != "superadmin" {
+		return uuid.Nil, apperror.Wrap(apperror.ErrForbidden, "store-scoped user has no assigned store", nil)
+	}
+	if requested == "" {
+		if required {
+			return uuid.Nil, apperror.Wrap(apperror.ErrInvalidRequest, "store_id is required", nil)
+		}
+		return uuid.Nil, nil
+	}
+	storeID, err := uuid.Parse(requested)
+	if err != nil {
+		return uuid.Nil, apperror.Wrap(apperror.ErrInvalidRequest, "invalid store_id", err)
+	}
+	return storeID, nil
+}
+
 // ---- Statements ----
 
 func (h *AccountingHandler) GetTrialBalance(ctx context.Context, req *accountingv1.ReportRequest) (*accountingv1.StatementResponse, error) {
-	r, err := h.report.TrialBalance(ctx, req.StartDate, req.EndDate)
+	r, err := h.report.TrialBalance(ctx, req.StoreId, req.StartDate, req.EndDate)
 	if err != nil {
 		return nil, apperror.MapError(err).GRPCStatus().Err()
 	}
@@ -334,7 +545,7 @@ func (h *AccountingHandler) GetTrialBalance(ctx context.Context, req *accounting
 }
 
 func (h *AccountingHandler) GetIncomeStatement(ctx context.Context, req *accountingv1.ReportRequest) (*accountingv1.StatementResponse, error) {
-	r, err := h.report.IncomeStatement(ctx, req.StartDate, req.EndDate)
+	r, err := h.report.IncomeStatement(ctx, req.StoreId, req.StartDate, req.EndDate)
 	if err != nil {
 		return nil, apperror.MapError(err).GRPCStatus().Err()
 	}
@@ -342,7 +553,7 @@ func (h *AccountingHandler) GetIncomeStatement(ctx context.Context, req *account
 }
 
 func (h *AccountingHandler) GetBalanceSheet(ctx context.Context, req *accountingv1.ReportRequest) (*accountingv1.StatementResponse, error) {
-	r, err := h.report.BalanceSheet(ctx, req.EndDate)
+	r, err := h.report.BalanceSheet(ctx, req.StoreId, req.EndDate)
 	if err != nil {
 		return nil, apperror.MapError(err).GRPCStatus().Err()
 	}
@@ -350,7 +561,7 @@ func (h *AccountingHandler) GetBalanceSheet(ctx context.Context, req *accounting
 }
 
 func (h *AccountingHandler) GetChangesInEquity(ctx context.Context, req *accountingv1.ReportRequest) (*accountingv1.StatementResponse, error) {
-	r, err := h.report.ChangesInEquity(ctx, req.StartDate, req.EndDate)
+	r, err := h.report.ChangesInEquity(ctx, req.StoreId, req.StartDate, req.EndDate)
 	if err != nil {
 		return nil, apperror.MapError(err).GRPCStatus().Err()
 	}
@@ -358,7 +569,7 @@ func (h *AccountingHandler) GetChangesInEquity(ctx context.Context, req *account
 }
 
 func (h *AccountingHandler) GetCashFlow(ctx context.Context, req *accountingv1.ReportRequest) (*accountingv1.StatementResponse, error) {
-	r, err := h.report.CashFlow(ctx, req.StartDate, req.EndDate)
+	r, err := h.report.CashFlow(ctx, req.StoreId, req.StartDate, req.EndDate)
 	if err != nil {
 		return nil, apperror.MapError(err).GRPCStatus().Err()
 	}
@@ -366,7 +577,7 @@ func (h *AccountingHandler) GetCashFlow(ctx context.Context, req *accountingv1.R
 }
 
 func (h *AccountingHandler) GetGeneralLedger(ctx context.Context, req *accountingv1.GeneralLedgerRequest) (*accountingv1.GeneralLedgerResponse, error) {
-	r, err := h.report.GeneralLedger(ctx, req.AccountId, req.StartDate, req.EndDate, req.Page, req.PerPage)
+	r, err := h.report.GeneralLedger(ctx, req.StoreId, req.AccountId, req.StartDate, req.EndDate, req.Page, req.PerPage)
 	if err != nil {
 		return nil, apperror.MapError(err).GRPCStatus().Err()
 	}
@@ -397,7 +608,7 @@ func (h *AccountingHandler) GetGeneralJournal(ctx context.Context, req *accounti
 }
 
 func (h *AccountingHandler) ValidateBooks(ctx context.Context, req *accountingv1.ReportRequest) (*accountingv1.ValidateResponse, error) {
-	warnings, err := h.report.Validate(ctx, req.StartDate, req.EndDate)
+	warnings, err := h.report.Validate(ctx, req.StoreId, req.StartDate, req.EndDate)
 	if err != nil {
 		return nil, apperror.MapError(err).GRPCStatus().Err()
 	}
@@ -414,7 +625,7 @@ func (h *AccountingHandler) ValidateBooks(ctx context.Context, req *accountingv1
 // ---- Export ----
 
 func (h *AccountingHandler) ExportStatement(ctx context.Context, req *accountingv1.ExportRequest) (*accountingv1.ExportResponse, error) {
-	data, filename, contentType, err := h.export.Export(ctx, req.Report, req.Format, req.StartDate, req.EndDate)
+	data, filename, contentType, err := h.export.Export(ctx, req.Report, req.Format, req.StoreId, req.StartDate, req.EndDate, req.AccountId)
 	if err != nil {
 		return nil, apperror.MapError(err).GRPCStatus().Err()
 	}

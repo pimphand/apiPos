@@ -317,12 +317,13 @@ func (PaymentGatewayAccount) TableName() string { return "payment_gateway_accoun
 // StorePaymentMethod controls which payment methods a store can use.
 // QRIS is available only when the store has an active payment gateway.
 type StorePaymentMethod struct {
-	ID        uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	StoreID   uuid.UUID `gorm:"type:uuid;not null;index:idx_store_payment_methods_store;uniqueIndex:idx_store_payment_methods_store_code,priority:1" json:"store_id"`
-	Code      string    `gorm:"type:varchar(30);not null;uniqueIndex:idx_store_payment_methods_store_code,priority:2" json:"code"`
-	Enabled   bool      `gorm:"not null;default:true" json:"enabled"`
-	CreatedAt time.Time `gorm:"autoCreateTime" json:"created_at"`
-	UpdatedAt time.Time `gorm:"autoUpdateTime" json:"updated_at"`
+	ID        uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID   uuid.UUID  `gorm:"type:uuid;not null;index:idx_store_payment_methods_store;uniqueIndex:idx_store_payment_methods_store_code,priority:1" json:"store_id"`
+	Code      string     `gorm:"type:varchar(30);not null;uniqueIndex:idx_store_payment_methods_store_code,priority:2" json:"code"`
+	AccountID *uuid.UUID `gorm:"type:uuid" json:"account_id"`
+	Enabled   bool       `gorm:"not null;default:true" json:"enabled"`
+	CreatedAt time.Time  `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt time.Time  `gorm:"autoUpdateTime" json:"updated_at"`
 }
 
 func (StorePaymentMethod) TableName() string { return "store_payment_methods" }
@@ -704,6 +705,27 @@ type JournalLine struct {
 func (JournalLine) TableName() string {
 	return "journal_lines"
 }
+
+// Expense is a paid store operating expense with a linked double-entry journal.
+type Expense struct {
+	ID               uuid.UUID       `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID          uuid.UUID       `gorm:"type:uuid;not null;index:idx_expenses_store_paid" json:"store_id"`
+	ExpenseAccountID uuid.UUID       `gorm:"type:uuid;not null" json:"expense_account_id"`
+	PaymentAccountID uuid.UUID       `gorm:"type:uuid;not null" json:"payment_account_id"`
+	Amount           decimal.Decimal `gorm:"type:numeric(15,2);not null" json:"amount"`
+	Description      string          `gorm:"type:text;not null" json:"description"`
+	Vendor           string          `gorm:"type:varchar(150)" json:"vendor"`
+	Reference        string          `gorm:"type:varchar(100)" json:"reference"`
+	ProofURL         string          `gorm:"type:text" json:"proof_url"`
+	Status           string          `gorm:"type:varchar(10);not null;default:'PAID';index:idx_expenses_store_paid" json:"status"`
+	PaidAt           time.Time       `gorm:"type:timestamptz;not null" json:"paid_at"`
+	JournalEntryID   uuid.UUID       `gorm:"type:uuid;not null;uniqueIndex" json:"journal_entry_id"`
+	CreatedBy        *uuid.UUID      `gorm:"type:uuid" json:"created_by"`
+	CreatedAt        time.Time       `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt        time.Time       `gorm:"autoUpdateTime" json:"updated_at"`
+}
+
+func (Expense) TableName() string { return "expenses" }
 
 // GeneralLedgerEntry is a read-only projection of the general_ledger view.
 type GeneralLedgerEntry struct {

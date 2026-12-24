@@ -913,6 +913,7 @@ type StorePaymentMethodUpdate struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Code          string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
 	Enabled       bool                   `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	AccountId     string                 `protobuf:"bytes,3,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -961,12 +962,20 @@ func (x *StorePaymentMethodUpdate) GetEnabled() bool {
 	return false
 }
 
+func (x *StorePaymentMethodUpdate) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
 type StorePaymentMethodStatus struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	Code            string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
 	Enabled         bool                   `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	Available       bool                   `protobuf:"varint,3,opt,name=available,proto3" json:"available,omitempty"`
 	RequiresGateway bool                   `protobuf:"varint,4,opt,name=requires_gateway,json=requiresGateway,proto3" json:"requires_gateway,omitempty"`
+	AccountId       string                 `protobuf:"bytes,5,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -1027,6 +1036,13 @@ func (x *StorePaymentMethodStatus) GetRequiresGateway() bool {
 		return x.RequiresGateway
 	}
 	return false
+}
+
+func (x *StorePaymentMethodStatus) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
 }
 
 var File_settings_v1_settings_proto protoreflect.FileDescriptor
@@ -1117,15 +1133,19 @@ const file_settings_v1_settings_proto_rawDesc = "" +
 	"\x06active\x18\x06 \x01(\bR\x06active\x12&\n" +
 	"\x0fserver_key_hint\x18\a \x01(\tR\rserverKeyHint\x12&\n" +
 	"\x0fclient_key_hint\x18\b \x01(\tR\rclientKeyHint\x12,\n" +
-	"\x12signature_key_hint\x18\t \x01(\tR\x10signatureKeyHint\"H\n" +
+	"\x12signature_key_hint\x18\t \x01(\tR\x10signatureKeyHint\"g\n" +
 	"\x18StorePaymentMethodUpdate\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x18\n" +
-	"\aenabled\x18\x02 \x01(\bR\aenabled\"\x91\x01\n" +
+	"\aenabled\x18\x02 \x01(\bR\aenabled\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x03 \x01(\tR\taccountId\"\xb0\x01\n" +
 	"\x18StorePaymentMethodStatus\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\x12\x1c\n" +
 	"\tavailable\x18\x03 \x01(\bR\tavailable\x12)\n" +
-	"\x10requires_gateway\x18\x04 \x01(\bR\x0frequiresGateway2\x88\a\n" +
+	"\x10requires_gateway\x18\x04 \x01(\bR\x0frequiresGateway\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x05 \x01(\tR\taccountId2\x88\a\n" +
 	"\x0fSettingsService\x12g\n" +
 	"\vGetSettings\x12\x1f.settings.v1.GetSettingsRequest\x1a\x1d.settings.v1.SettingsResponse\"\x18\x82\xd3\xe4\x93\x02\x12\x12\x10/api/v1/settings\x12p\n" +
 	"\x0eUpdateSettings\x12\".settings.v1.UpdateSettingsRequest\x1a\x1d.settings.v1.SettingsResponse\"\x1b\x82\xd3\xe4\x93\x02\x15:\x01*\x1a\x10/api/v1/settings\x12}\n" +
