@@ -77,8 +77,10 @@ type TableInfo struct {
 	SelfOrderEnabled bool `protobuf:"varint,6,opt,name=self_order_enabled,json=selfOrderEnabled,proto3" json:"self_order_enabled,omitempty"`
 	// Whether QRIS is enabled and backed by an active payment gateway.
 	QrisAvailable bool `protobuf:"varint,7,opt,name=qris_available,json=qrisAvailable,proto3" json:"qris_available,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Whether counter payment is enabled for this store.
+	CashierPaymentAvailable bool `protobuf:"varint,8,opt,name=cashier_payment_available,json=cashierPaymentAvailable,proto3" json:"cashier_payment_available,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *TableInfo) Reset() {
@@ -156,6 +158,13 @@ func (x *TableInfo) GetSelfOrderEnabled() bool {
 func (x *TableInfo) GetQrisAvailable() bool {
 	if x != nil {
 		return x.QrisAvailable
+	}
+	return false
+}
+
+func (x *TableInfo) GetCashierPaymentAvailable() bool {
+	if x != nil {
+		return x.CashierPaymentAvailable
 	}
 	return false
 }
@@ -409,6 +418,7 @@ type PublicProduct struct {
 	CategoryName  string                 `protobuf:"bytes,5,opt,name=category_name,json=categoryName,proto3" json:"category_name,omitempty"`
 	ImageUrl      string                 `protobuf:"bytes,6,opt,name=image_url,json=imageUrl,proto3" json:"image_url,omitempty"`
 	Variants      []*PublicVariant       `protobuf:"bytes,7,rep,name=variants,proto3" json:"variants,omitempty"`
+	Available     bool                   `protobuf:"varint,8,opt,name=available,proto3" json:"available,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -490,6 +500,13 @@ func (x *PublicProduct) GetVariants() []*PublicVariant {
 		return x.Variants
 	}
 	return nil
+}
+
+func (x *PublicProduct) GetAvailable() bool {
+	if x != nil {
+		return x.Available
+	}
+	return false
 }
 
 type PublicVariant struct {
@@ -1570,7 +1587,7 @@ const file_selforder_v1_selforder_proto_rawDesc = "" +
 	"\x1cselforder/v1/selforder.proto\x12\fselforder.v1\x1a\x1cgoogle/api/annotations.proto\"6\n" +
 	"\x13ResolveTableRequest\x12\x1f\n" +
 	"\vtable_token\x18\x01 \x01(\tR\n" +
-	"tableToken\"\xd2\x01\n" +
+	"tableToken\"\x8e\x02\n" +
 	"\tTableInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bstore_id\x18\x02 \x01(\tR\astoreId\x12\x1d\n" +
@@ -1579,7 +1596,8 @@ const file_selforder_v1_selforder_proto_rawDesc = "" +
 	"\x04code\x18\x04 \x01(\tR\x04code\x12\x12\n" +
 	"\x04name\x18\x05 \x01(\tR\x04name\x12,\n" +
 	"\x12self_order_enabled\x18\x06 \x01(\bR\x10selfOrderEnabled\x12%\n" +
-	"\x0eqris_available\x18\a \x01(\bR\rqrisAvailable\"B\n" +
+	"\x0eqris_available\x18\a \x01(\bR\rqrisAvailable\x12:\n" +
+	"\x19cashier_payment_available\x18\b \x01(\bR\x17cashierPaymentAvailable\"B\n" +
 	"\x11TableInfoResponse\x12-\n" +
 	"\x05table\x18\x01 \x01(\v2\x17.selforder.v1.TableInfoR\x05table\"7\n" +
 	"\x14GetPublicMenuRequest\x12\x1f\n" +
@@ -1601,7 +1619,7 @@ const file_selforder_v1_selforder_proto_rawDesc = "" +
 	"\x16service_charge_taxable\x18\b \x01(\bR\x14serviceChargeTaxable\"4\n" +
 	"\x0ePublicCategory\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"\xf1\x01\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\x8f\x02\n" +
 	"\rPublicProduct\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -1610,7 +1628,8 @@ const file_selforder_v1_selforder_proto_rawDesc = "" +
 	"categoryId\x12#\n" +
 	"\rcategory_name\x18\x05 \x01(\tR\fcategoryName\x12\x1b\n" +
 	"\timage_url\x18\x06 \x01(\tR\bimageUrl\x127\n" +
-	"\bvariants\x18\a \x03(\v2\x1b.selforder.v1.PublicVariantR\bvariants\"\xc8\x01\n" +
+	"\bvariants\x18\a \x03(\v2\x1b.selforder.v1.PublicVariantR\bvariants\x12\x1c\n" +
+	"\tavailable\x18\b \x01(\bR\tavailable\"\xc8\x01\n" +
 	"\rPublicVariant\x12\x15\n" +
 	"\x06sku_id\x18\x01 \x01(\tR\x05skuId\x12\x19\n" +
 	"\bsku_code\x18\x02 \x01(\tR\askuCode\x12\x18\n" +

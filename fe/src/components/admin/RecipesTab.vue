@@ -517,8 +517,8 @@ watch(isReady, (ready) => {
 
         <div v-else class="grid gap-4 border-t pt-4 sm:grid-cols-2">
           <div class="space-y-2 sm:col-span-2">
-            <Label>{{ t('admin.products.recipeOutputName') }}</Label>
-            <Input v-model="form.name" :placeholder="t('admin.products.namePlaceholder')" />
+            <Label>{{ t('admin.products.recipeOutputName') }} <span class="text-destructive" aria-hidden="true">*</span></Label>
+            <Input v-model="form.name" :placeholder="t('admin.products.namePlaceholder')" required />
           </div>
           <div class="space-y-2 sm:col-span-2">
             <Label>{{ t('admin.products.category') }}</Label>
@@ -530,8 +530,8 @@ watch(isReady, (ready) => {
             </Select>
           </div>
           <div class="space-y-2">
-            <Label>{{ t('admin.products.recipeOutputSKU') }}</Label>
-            <Input v-model="form.sku" :placeholder="t('admin.products.skuCodePlaceholder')" />
+            <Label>{{ t('admin.products.recipeOutputSKU') }} <span class="text-destructive" aria-hidden="true">*</span></Label>
+            <Input v-model="form.sku" :placeholder="t('admin.products.skuCodePlaceholder')" required />
           </div>
           <div class="space-y-2">
             <Label>{{ t('admin.products.recipeSellingPrice') }}</Label>

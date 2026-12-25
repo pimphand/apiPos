@@ -179,6 +179,8 @@ func toProtoPayment(p *gormdb.Payment) *paymentv1.Payment {
 		SaleId:        p.SaleID.String(),
 		PaymentMethod: p.PaymentMethod,
 		Amount:        p.Amount,
+		CashReceived:  p.CashReceived,
+		ChangeAmount:  p.ChangeAmount,
 		Reference:     p.Reference,
 		PaidAt:        p.PaidAt.Format("2006-01-02T15:04:05Z07:00"),
 		CreatedAt:     p.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),

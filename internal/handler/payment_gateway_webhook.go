@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -15,11 +16,15 @@ import (
 )
 
 type PaymentGatewayWebhookHandler struct {
-	service *gateway.Service
+	service paymentGatewayNotificationService
 	logs    *ActivityLogger
 }
 
-func NewPaymentGatewayWebhookHandler(service *gateway.Service, logs *ActivityLogger) *PaymentGatewayWebhookHandler {
+type paymentGatewayNotificationService interface {
+	HandleNotification(context.Context, []byte) (*gateway.NotificationResult, error)
+}
+
+func NewPaymentGatewayWebhookHandler(service paymentGatewayNotificationService, logs *ActivityLogger) *PaymentGatewayWebhookHandler {
 	return &PaymentGatewayWebhookHandler{service: service, logs: logs}
 }
 
@@ -82,6 +87,8 @@ func notificationHTTPStatus(err error) int {
 			return http.StatusNotFound
 		case codes.Unauthenticated:
 			return http.StatusUnauthorized
+		case codes.PermissionDenied:
+			return http.StatusForbidden
 		case codes.Internal:
 			return http.StatusInternalServerError
 		default:

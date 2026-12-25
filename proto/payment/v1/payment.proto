@@ -127,6 +127,8 @@ message Payment {
   string reference = 5;
   string paid_at = 6;
   string created_at = 7;
+  double cash_received = 8;
+  double change_amount = 9;
 }
 
 message CreateGatewayCheckoutRequest { string sale_id = 1; }

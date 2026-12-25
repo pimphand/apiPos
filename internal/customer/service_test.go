@@ -6,12 +6,22 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
+	"apiPos/internal/apperror"
 	gormdb "apiPos/internal/database/gorm"
 	"apiPos/internal/repository"
+	"google.golang.org/grpc/codes"
 )
 
 type mockCustomerRepo struct{}
+
+func TestCreateCustomerRejectsInvalidEmailBeforePersistence(t *testing.T) {
+	svc := NewService(&repository.Repositories{})
+	_, err := svc.CreateCustomer(context.Background(), CreateCustomerRequest{Name: "Test", Email: "bukan-email"})
+	require.Error(t, err)
+	require.Equal(t, codes.InvalidArgument, apperror.MapError(err).Code)
+}
 
 func (m *mockCustomerRepo) Create(ctx context.Context, customer *gormdb.Customer) error {
 	return nil

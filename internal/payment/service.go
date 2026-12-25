@@ -150,6 +150,17 @@ func (s *Service) CreatePayment(ctx context.Context, req CreatePaymentRequest) (
 		if !amount.IsPositive() {
 			return apperror.Wrap(apperror.ErrInvalidRequest, "Amount must be at least 0.01", nil)
 		}
+		cashReceived, change := accounting.COGSMoney(0), accounting.COGSMoney(0)
+		if req.PaymentMethod == PaymentMethodCash {
+			cashReceived = amount
+			if amount.GreaterThan(remaining) {
+				change = amount.Sub(remaining)
+				amount = remaining
+			}
+		}
+		if !amount.IsPositive() {
+			return apperror.Wrap(apperror.ErrInvalidRequest, "Payment amount exceeds the remaining sale total", nil)
+		}
 		isSelfOrder := sale.OrderSource == "SELF_ORDER"
 		if isSelfOrder && !sale.CashierPaymentRequested {
 			return apperror.Wrap(apperror.ErrFailedPrecondition, "Self order has not requested cashier payment", nil)
@@ -188,7 +199,8 @@ func (s *Service) CreatePayment(ctx context.Context, req CreatePaymentRequest) (
 		}
 		payment = gormdb.Payment{
 			SaleID: sale.ID, StoreID: storeID, PaymentMethod: req.PaymentMethod,
-			Amount: req.Amount, Reference: req.Reference, PaidAt: time.Now(),
+			Amount: amount.InexactFloat64(), CashReceived: cashReceived.InexactFloat64(),
+			ChangeAmount: change.InexactFloat64(), Reference: req.Reference, PaidAt: time.Now(),
 		}
 		if err := tx.Create(&payment).Error; err != nil {
 			return apperror.Wrap(apperror.ErrInternal, "Failed to create payment", err)
@@ -422,9 +434,9 @@ func (s *Service) GetPaymentSummary(ctx context.Context, saleID string) (*Paymen
 		remaining = 0
 	}
 
-	change := totalPaid - sale.GrandTotal
-	if change < 0 {
-		change = 0
+	var change float64
+	for _, record := range payments {
+		change += record.ChangeAmount
 	}
 
 	status := "PENDING"

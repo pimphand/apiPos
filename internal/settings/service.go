@@ -369,8 +369,8 @@ func (s *Service) UpdateStoreTimeZone(ctx context.Context, timeZone string) (*go
 	if claims.RoleName != "admin" && claims.RoleName != "manager" {
 		return nil, apperror.ErrForbidden
 	}
-	timeZone = strings.TrimSpace(timeZone)
-	if _, err := time.LoadLocation(timeZone); err != nil {
+	timeZone, err := normalizeStoreTimeZone(timeZone)
+	if err != nil {
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid IANA time zone", nil)
 	}
 	storeID, err := s.SettingsStoreID(ctx)
@@ -386,6 +386,17 @@ func (s *Service) UpdateStoreTimeZone(ctx context.Context, timeZone string) (*go
 		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to save store time zone", err)
 	}
 	return store, nil
+}
+
+func normalizeStoreTimeZone(timeZone string) (string, error) {
+	timeZone = strings.TrimSpace(timeZone)
+	if timeZone == "" {
+		timeZone = "Asia/Jakarta"
+	}
+	if _, err := time.LoadLocation(timeZone); err != nil {
+		return "", err
+	}
+	return timeZone, nil
 }
 
 // SaveResult bundles settings and store info so callers get both in one trip.

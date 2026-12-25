@@ -449,7 +449,12 @@ watch(isReady, (r) => {
             <div class="space-y-1 text-sm">
               <div v-for="p in detail.payments" :key="p.id" class="flex justify-between">
                 <span>{{ paymentMethodLabel(p.payment_method) }} <span v-if="p.reference" class="text-muted-foreground">· {{ p.reference }}</span></span>
-                <span>{{ formatCurrency(p.amount) }}</span>
+                <span class="text-right">
+                  <span class="block">{{ formatCurrency(p.amount) }}</span>
+                  <span v-if="p.cash_received > p.amount" class="block text-xs text-muted-foreground">
+                    {{ t('admin.sales.paymentReceived') }} {{ formatCurrency(p.cash_received) }} · {{ t('admin.sales.change') }} {{ formatCurrency(p.change_amount) }}
+                  </span>
+                </span>
               </div>
             </div>
           </div>

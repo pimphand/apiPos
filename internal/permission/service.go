@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -28,6 +29,10 @@ func NewService(repos *repository.Repositories) *Service {
 func (s *Service) CreatePermission(ctx context.Context, name, resource, action, description string) (*gormdb.Permission, error) {
 	if err := auth.RequireSuperadmin(ctx); err != nil {
 		return nil, err
+	}
+	name, resource, action = strings.TrimSpace(name), strings.TrimSpace(resource), strings.TrimSpace(action)
+	if name == "" || resource == "" || action == "" || len(name) > 100 || len(resource) > 50 || len(action) > 50 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Permission name, resource, and action are required and must fit their limits", nil)
 	}
 	// Check if permission with same name exists
 	_, err := s.repos.Permission.GetByName(ctx, name)

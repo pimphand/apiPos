@@ -33,7 +33,7 @@ const gatewayError = ref('');
 const gatewayExpiresAt = ref('');
 const currentTime = ref(Date.now());
 const errorMessage = ref('');
-const tableInfo = ref<{ code: string; name: string; store_name: string; qris_available: boolean } | null>(null);
+const tableInfo = ref<{ code: string; name: string; store_name: string; qris_available: boolean; cashier_payment_available: boolean } | null>(null);
 const menu = ref<PublicMenu | null>(null);
 const activeCategory = ref<string>('all');
 const searchQuery = ref('');
@@ -181,7 +181,7 @@ async function boot() {
       errorMessage.value = t('selfOrder.tableDisabled');
       return;
     }
-    tableInfo.value = { code: info.code, name: info.name, store_name: info.store_name, qris_available: info.qris_available };
+    tableInfo.value = { code: info.code, name: info.name, store_name: info.store_name, qris_available: info.qris_available, cashier_payment_available: info.cashier_payment_available };
     const m = await selfOrderService.getMenu(token);
     menu.value = m;
     stage.value = 'menu';
@@ -429,7 +429,7 @@ onUnmounted(() => {
             <!-- No variants: product-level sale -->
             <div v-else class="mt-2 flex items-center justify-between">
               <span class="text-sm font-semibold tabular-nums">{{ formatCurrency(p.variants[0]?.selling_price ?? 0) }}</span>
-              <Button size="sm" @click="addToCart(p)">{{ t('selfOrder.add') }}</Button>
+              <Button size="sm" :disabled="!p.available" @click="addToCart(p)">{{ p.available ? t('selfOrder.add') : t('selfOrder.soldOut') }}</Button>
             </div>
           </div>
           <div v-if="filteredProducts.length === 0" class="col-span-full py-10 text-center text-muted-foreground text-sm">
@@ -543,7 +543,7 @@ onUnmounted(() => {
         <div v-if="order.status === 'PENDING' && !paymentExpired" class="mt-4 space-y-3">
           <p class="text-sm font-medium">{{ t('selfOrder.choosePaymentMethod') }}</p>
           <p class="text-sm text-muted-foreground">{{ t('selfOrder.paymentTimeRemaining', { time: paymentCountdown }) }}</p>
-          <Button :variant="order.cashier_payment_requested ? 'default' : 'outline'" :aria-pressed="order.cashier_payment_requested" :disabled="cashierPaymentBusy || gatewayBusy || order.cashier_payment_requested" class="w-full" @click="requestCashierPayment">
+          <Button v-if="tableInfo?.cashier_payment_available" :variant="order.cashier_payment_requested ? 'default' : 'outline'" :aria-pressed="order.cashier_payment_requested" :disabled="cashierPaymentBusy || gatewayBusy || order.cashier_payment_requested" class="w-full" @click="requestCashierPayment">
             {{ cashierPaymentBusy ? t('common.loading') : t('selfOrder.payAtCashier') }}
           </Button>
           <Button v-if="tableInfo?.qris_available" variant="outline" class="w-full" :disabled="gatewayBusy || cashierPaymentBusy || order.cashier_payment_requested" @click="payOnline">

@@ -7,6 +7,7 @@ import { usePageGuard } from '@/composables/usePageGuard';
 import { apiMessage } from '@/lib/apiError';
 import { can } from '@/lib/rbac';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
+import { customerSchema } from '@/lib/validators';
 import type { Customer, Sale } from '@/types';
 import DashboardShell from '@/components/layout/DashboardShell.vue';
 import Button from '@/components/ui/button/Button.vue';
@@ -44,6 +45,7 @@ const form = ref<{ code: string; name: string; email: string; phone: string; add
   phone: '',
   address: '',
 });
+const customerFormValid = computed(() => customerSchema.safeParse(form.value).success);
 
 const profileOpen = ref(false);
 const selected = ref<Customer | null>(null);
@@ -116,6 +118,7 @@ function openEdit(c: Customer) {
 }
 
 async function save() {
+  if (!customerFormValid.value) return;
   saving.value = true;
   try {
     if (editing.value) {
@@ -304,8 +307,8 @@ watch(isReady, (r) => { if (r) load(); }, { immediate: true });
         </DialogHeader>
         <div class="grid gap-4">
           <div class="space-y-2">
-            <Label>{{ t('admin.shared.name') }}</Label>
-            <Input v-model="form.name" :placeholder="t('admin.customers.namePlaceholder')" autocomplete="off" />
+            <Label>{{ t('admin.shared.name') }} <span class="text-destructive" aria-hidden="true">*</span></Label>
+            <Input v-model="form.name" :placeholder="t('admin.customers.namePlaceholder')" autocomplete="off" required />
           </div>
           <div class="space-y-2">
             <Label>{{ t('admin.customers.code') }}</Label>
@@ -328,7 +331,7 @@ watch(isReady, (r) => { if (r) load(); }, { immediate: true });
         </div>
         <DialogFooter>
           <Button variant="outline" @click="formOpen = false">{{ t('admin.shared.cancel') }}</Button>
-          <Button :disabled="saving" @click="save">{{ saving ? t('admin.shared.saving') : t('admin.shared.save') }}</Button>
+          <Button :disabled="saving || !customerFormValid" @click="save">{{ saving ? t('admin.shared.saving') : t('admin.shared.save') }}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -88,12 +88,21 @@ func TestStorePrivilegesAndSelfOrderConfirmation(t *testing.T) {
 			SaleID: order.ID, StoreID: tenant.store.ID, ProductID: tenant.product.ID,
 			Quantity: 1, UnitPrice: 125, Subtotal: 125,
 		}).Error)
+		productSKU := gormdb.ProductSKU{ID: uuid.New(), StoreID: tenant.store.ID, ProductID: tenant.product.ID, SKU: "SKU-SECURITY-ORDER", Stock: 1, IsActive: true}
+		require.NoError(t, db.Create(&productSKU).Error)
+		require.NoError(t, db.Create(&gormdb.InventoryTransaction{
+			ID: uuid.New(), ProductID: tenant.product.ID, ProductSKUID: &productSKU.ID, StoreID: tenant.store.ID,
+			Type: "SALE", Quantity: 1, ReferenceType: "SALE", ReferenceID: order.ID,
+			BeforeStock: 2, AfterStock: 1, CreatedBy: tenant.user.ID,
+		}).Error)
 		orders := selforder.NewService(repos)
 		_, err := orders.PayPublicOrder(t.Context(), orderToken.String(), payment.PaymentMethodBankTransfer)
 		require.Equal(t, codes.FailedPrecondition, apperror.MapError(err).GRPCStatus().Code())
 		state, err := orders.GetOrderStatus(t.Context(), orderToken.String())
 		require.NoError(t, err)
 		require.Equal(t, "PENDING", state.Status)
+		require.NoError(t, db.Model(&gormdb.StorePaymentMethod{}).
+			Where("store_id = ? AND code = ?", tenant.store.ID, "CASH").Update("enabled", true).Error)
 		_, err = orders.RequestCashierPayment(ctx, orderToken.String())
 		require.NoError(t, err)
 		shift := gormdb.CashierShift{
@@ -105,7 +114,9 @@ func TestStorePrivilegesAndSelfOrderConfirmation(t *testing.T) {
 		req := payment.CreatePaymentRequest{SaleID: order.ID.String(), PaymentMethod: payment.PaymentMethodCash, Amount: 125}
 		_, err = payments.CreatePayment(t.Context(), req)
 		require.ErrorIs(t, err, apperror.ErrUnauthorized)
-		outsideStore := auth.ContextWithClaims(t.Context(), &auth.Claims{RoleName: "cashier", StoreID: uuid.NewString()})
+		outsideStoreID := uuid.New()
+		require.NoError(t, db.Create(&gormdb.StorePaymentMethod{ID: uuid.New(), StoreID: outsideStoreID, Code: "CASH", Enabled: true}).Error)
+		outsideStore := auth.ContextWithClaims(t.Context(), &auth.Claims{RoleName: "cashier", StoreID: outsideStoreID.String()})
 		_, err = payments.CreatePayment(outsideStore, req)
 		requireDenied(t, err)
 

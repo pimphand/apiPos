@@ -42,6 +42,16 @@ func NewService(repos *repository.Repositories) *Service {
 
 // CreateProduct creates a new product
 func (s *Service) CreateProduct(ctx context.Context, req CreateProductRequest) (*gormdb.Product, error) {
+	req.Name = strings.TrimSpace(req.Name)
+	if req.Name == "" || len(req.Name) > 200 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Product name is required and must be at most 200 characters", nil)
+	}
+	if !validProductAmounts(req.CostPrice, req.SellingPrice, req.Weight, req.Volume) || req.Stock < 0 || req.MinimumStock < 0 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Product prices, stock, weight, and volume cannot be negative or invalid", nil)
+	}
+	if len(req.SKUUpdates) == 0 && strings.TrimSpace(req.SKU) == "" {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "At least one product SKU is required", nil)
+	}
 	kdsStation, err := normalizeKDSStation(req.KDSStation)
 	if err != nil {
 		return nil, err
@@ -266,6 +276,13 @@ func (s *Service) SearchProductsFiltered(ctx context.Context, name, isActiveStr 
 
 // UpdateProduct updates a product and its SKUs
 func (s *Service) UpdateProduct(ctx context.Context, req UpdateProductRequest) (*gormdb.Product, error) {
+	req.Name = strings.TrimSpace(req.Name)
+	if req.Name == "" || len(req.Name) > 200 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Product name is required and must be at most 200 characters", nil)
+	}
+	if !validProductAmounts(req.CostPrice, req.SellingPrice, 0, 0) || req.MinimumStock < 0 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Product prices and minimum stock cannot be negative or invalid", nil)
+	}
 	if !isValidUUID(req.ID) {
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid product ID format", fmt.Errorf("id: %s", req.ID))
 	}
@@ -554,6 +571,15 @@ type SKUUpdateItem struct {
 	RecipeIngredients []RecipeIngredientUpdate
 }
 
+func validProductAmounts(values ...float64) bool {
+	for _, value := range values {
+		if math.IsNaN(value) || math.IsInf(value, 0) || value < 0 {
+			return false
+		}
+	}
+	return true
+}
+
 type RecipeIngredientUpdate struct {
 	IngredientSKUID string
 	Quantity        int32
@@ -622,6 +648,12 @@ func (s *Service) CreateRecipeProductFromImport(ctx context.Context, params Crea
 }
 
 func skuConfiguration(item SKUUpdateItem, productID uuid.UUID, creating bool) (repository.ProductSKUConfiguration, error) {
+	if creating && strings.TrimSpace(item.SKU) == "" {
+		return repository.ProductSKUConfiguration{}, fmt.Errorf("SKU is required")
+	}
+	if !validProductAmounts(item.CostPrice, item.SellingPrice, item.Weight, item.Volume) || item.MinimumStock < 0 || (item.Stock != nil && *item.Stock < 0) {
+		return repository.ProductSKUConfiguration{}, fmt.Errorf("SKU prices, stock, weight, and volume cannot be negative or invalid")
+	}
 	config := repository.ProductSKUConfiguration{StockTrackingMode: item.StockTrackingMode, IsIngredient: item.IsIngredient}
 	if item.Stock != nil {
 		config.StockProvided = true
@@ -732,6 +764,9 @@ func applySKUUpdate(sku *gormdb.ProductSKU, item SKUUpdateItem) {
 }
 
 func mapProductConfigurationError(err error) error {
+	if errors.Is(err, repository.ErrDuplicateProductSKU) {
+		return apperror.Wrap(apperror.ErrAlreadyExists, "Product SKU already exists", err)
+	}
 	if errors.Is(err, repository.ErrInvalidSKUConfiguration) || errors.Is(err, repository.ErrRecipeManagedStock) || errors.Is(err, repository.ErrSKUUsedAsIngredient) || errors.Is(err, gorm.ErrRecordNotFound) {
 		return apperror.Wrap(apperror.ErrInvalidRequest, "Invalid SKU or recipe configuration", err)
 	}
@@ -756,6 +791,10 @@ type CreateProductFromImportParams struct {
 
 // CreateProductFromImport creates a product + default SKU from an import row.
 func (s *Service) CreateProductSKUForImport(ctx context.Context, productID uuid.UUID, p CreateProductFromImportParams) (*gormdb.ProductSKU, error) {
+	p.SKU, p.Name = strings.TrimSpace(p.SKU), strings.TrimSpace(p.Name)
+	if p.SKU == "" || len(p.SKU) > 100 || p.Name == "" || p.Stock < 0 || p.MinimumStock < 0 || !validProductAmounts(p.CostPrice, p.SellingPrice) {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Product SKU import requires a name, SKU, and valid non-negative amounts", nil)
+	}
 	unit := p.Unit
 	if unit == "" {
 		unit = "pcs"
@@ -774,7 +813,7 @@ func (s *Service) CreateProductSKUForImport(ctx context.Context, productID uuid.
 		IsActive:     true,
 	}
 	if err := s.repos.ProductSKU.Create(ctx, sku); err != nil {
-		return nil, err
+		return nil, mapProductConfigurationError(err)
 	}
 	return sku, nil
 }
@@ -784,6 +823,10 @@ func (s *Service) CreateProductSKUForImport(ctx context.Context, productID uuid.
 // store, the SKU is added to that existing product instead of creating a
 // duplicate product.
 func (s *Service) CreateProductFromImport(ctx context.Context, p CreateProductFromImportParams) (*gormdb.Product, error) {
+	p.Name, p.SKU = strings.TrimSpace(p.Name), strings.TrimSpace(p.SKU)
+	if p.Name == "" || len(p.Name) > 200 || p.SKU == "" || len(p.SKU) > 100 || p.Stock < 0 || p.MinimumStock < 0 || !validProductAmounts(p.CostPrice, p.SellingPrice) {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Product import requires a name, SKU, and valid non-negative amounts", nil)
+	}
 	var catID uuid.UUID
 	if p.CategoryID != "" {
 		catID, _ = uuid.Parse(p.CategoryID)

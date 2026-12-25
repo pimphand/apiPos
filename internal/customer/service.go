@@ -10,6 +10,7 @@ import (
 	"apiPos/internal/apperror"
 	gormdb "apiPos/internal/database/gorm"
 	"apiPos/internal/repository"
+	"apiPos/pkg/validation"
 )
 
 // Service handles customer business logic
@@ -62,8 +63,15 @@ func (s *Service) CreateCustomer(ctx context.Context, req CreateCustomerRequest)
 	if req.Name == "" {
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Customer name is required", nil)
 	}
+	if len(req.Name) > 100 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Customer name must be at most 100 characters", nil)
+	}
 	if req.Code == "" {
 		req.Code = generateCustomerCode()
+	}
+	req.Email = strings.TrimSpace(req.Email)
+	if req.Email != "" && (len(req.Email) > 100 || !validation.Email(req.Email)) {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Customer email must be a valid email address", nil)
 	}
 
 	customer := &gormdb.Customer{
@@ -162,6 +170,10 @@ func (s *Service) SearchCustomers(ctx context.Context, query string, page, perPa
 func (s *Service) UpdateCustomer(ctx context.Context, req UpdateCustomerRequest) (*gormdb.Customer, error) {
 	if !isValidUUID(req.ID) {
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid customer ID", nil)
+	}
+	req.Email = strings.TrimSpace(req.Email)
+	if req.Email != "" && (len(req.Email) > 100 || !validation.Email(req.Email)) {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Customer email must be a valid email address", nil)
 	}
 
 	customer, err := s.repos.Customer.GetByID(ctx, req.ID)

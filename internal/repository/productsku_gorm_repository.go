@@ -40,6 +40,16 @@ func (r *productSKURepository) Create(ctx context.Context, productSKU *gormdb.Pr
 	productSKU.CreatedAt = time.Now()
 	productSKU.UpdatedAt = time.Now()
 	return r.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if productSKU.StoreID == uuid.Nil {
+			var parent gormdb.Product
+			if err := tx.Select("store_id").Where("id = ?", productSKU.ProductID).First(&parent).Error; err != nil {
+				return err
+			}
+			productSKU.StoreID = parent.StoreID
+		}
+		if err := ensureUniqueProductSKU(tx, productSKU.StoreID, productSKU.SKU, uuid.Nil); err != nil {
+			return err
+		}
 		if err := tx.Create(productSKU).Error; err != nil {
 			return err
 		}
@@ -233,6 +243,9 @@ func (r *productSKURepository) applyRecipeStocks(ctx context.Context, skus []gor
 func (r *productSKURepository) Update(ctx context.Context, productSKU *gormdb.ProductSKU) error {
 	productSKU.UpdatedAt = time.Now()
 	return r.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := ensureUniqueProductSKU(tx, productSKU.StoreID, productSKU.SKU, productSKU.ID); err != nil {
+			return err
+		}
 		var err error
 		if productSKU.StockTrackingMode == "RECIPE" {
 			err = tx.Omit("stock").Save(productSKU).Error
@@ -242,7 +255,13 @@ func (r *productSKURepository) Update(ctx context.Context, productSKU *gormdb.Pr
 		if err != nil {
 			return err
 		}
-		return RecomputeProductStocksForSKUs(tx, []uuid.UUID{productSKU.ID}, productSKU.ProductID)
+		if err := RecomputeProductStocksForSKUs(tx, []uuid.UUID{productSKU.ID}, productSKU.ProductID); err != nil {
+			return err
+		}
+		if !productSKU.IsActive {
+			return deactivateProductWithoutSellableSKUs(tx, productSKU.StoreID, productSKU.ProductID)
+		}
+		return nil
 	})
 }
 
@@ -264,8 +283,24 @@ func (r *productSKURepository) Delete(ctx context.Context, id uuid.UUID) error {
 		if err := tx.Delete(&sku).Error; err != nil {
 			return err
 		}
-		return RecomputeProductStocksForSKUs(tx, []uuid.UUID{id}, sku.ProductID)
+		if err := RecomputeProductStocksForSKUs(tx, []uuid.UUID{id}, sku.ProductID); err != nil {
+			return err
+		}
+		return deactivateProductWithoutSellableSKUs(tx, sku.StoreID, sku.ProductID)
 	})
+}
+
+func deactivateProductWithoutSellableSKUs(tx *gorm.DB, storeID, productID uuid.UUID) error {
+	var count int64
+	if err := tx.Model(&gormdb.ProductSKU{}).
+		Where("store_id = ? AND product_id = ? AND is_active = ? AND is_ingredient = ?", storeID, productID, true, false).
+		Count(&count).Error; err != nil {
+		return err
+	}
+	if count == 0 {
+		return tx.Model(&gormdb.Product{}).Where("store_id = ? AND id = ?", storeID, productID).Update("is_active", false).Error
+	}
+	return nil
 }
 
 func RecomputeProductStocksForSKUs(tx *gorm.DB, skuIDs []uuid.UUID, productIDs ...uuid.UUID) error {

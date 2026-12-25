@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -28,6 +29,10 @@ func NewService(repos *repository.Repositories) *Service {
 func (s *Service) CreateRole(ctx context.Context, name, description string) (*gormdb.Role, error) {
 	if err := auth.RequireSuperadmin(ctx); err != nil {
 		return nil, err
+	}
+	name = strings.TrimSpace(name)
+	if name == "" || len(name) > 50 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Role name is required and must be at most 50 characters", nil)
 	}
 	// Check by listing roles
 	roles, err := s.repos.Role.List(ctx)

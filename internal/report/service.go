@@ -2,6 +2,8 @@ package report
 
 import (
 	"context"
+	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -19,6 +21,49 @@ type Service struct {
 // NewService creates a new report Service
 func NewService(repos *repository.Repositories) *Service {
 	return &Service{repos: repos}
+}
+
+func (s *Service) dateBounds(ctx context.Context, storeID, startDate, endDate string) (string, string, string, error) {
+	zone := "Asia/Jakarta"
+	if storeID != "" {
+		id, err := uuid.Parse(storeID)
+		if err != nil {
+			return "", "", "", apperror.Wrap(apperror.ErrInvalidRequest, "Invalid store ID", nil)
+		}
+		store, err := s.repos.Store.GetByID(ctx, id.String())
+		if err != nil {
+			return "", "", "", apperror.Wrap(apperror.ErrInternal, "Failed to load store time zone", err)
+		}
+		if strings.TrimSpace(store.TimeZone) != "" {
+			zone = strings.TrimSpace(store.TimeZone)
+		}
+	}
+	location, err := time.LoadLocation(zone)
+	if err != nil {
+		return "", "", "", apperror.Wrap(apperror.ErrFailedPrecondition, "Store time zone is invalid", nil)
+	}
+	parse := func(value string, exclusiveEnd bool) (string, error) {
+		if value == "" {
+			return "", nil
+		}
+		day, err := time.ParseInLocation("2006-01-02", value, location)
+		if err != nil {
+			return "", apperror.Wrap(apperror.ErrInvalidRequest, "Report dates must use YYYY-MM-DD", nil)
+		}
+		if exclusiveEnd {
+			day = day.AddDate(0, 0, 1)
+		}
+		return day.Format(time.RFC3339), nil
+	}
+	start, err := parse(startDate, false)
+	if err != nil {
+		return "", "", "", err
+	}
+	end, err := parse(endDate, true)
+	if err != nil {
+		return "", "", "", err
+	}
+	return start, end, location.String(), nil
 }
 
 // DailySalesReport holds daily sales report data
@@ -123,10 +168,15 @@ type LowStockReport struct {
 
 // GetDailySalesReport gets daily sales report
 func (s *Service) GetDailySalesReport(ctx context.Context, startDate, endDate, storeID string) (*DailySalesResult, error) {
+	start, end, zone, err := s.dateBounds(ctx, storeID, startDate, endDate)
+	if err != nil {
+		return nil, err
+	}
 	reports, err := s.repos.Report.GetDailySalesReport(ctx, repository.ReportParams{
-		StartDate: startDate,
-		EndDate:   endDate,
+		StartDate: start,
+		EndDate:   end,
 		StoreID:   storeID,
+		TimeZone:  zone,
 	})
 	if err != nil {
 		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to get daily sales report", err)
@@ -158,9 +208,13 @@ func (s *Service) GetDailySalesReport(ctx context.Context, startDate, endDate, s
 
 // GetSalesByDateRange gets sales by date range
 func (s *Service) GetSalesByDateRange(ctx context.Context, startDate, endDate, storeID, cashierID string) (*SalesByDateResult, error) {
+	start, end, _, err := s.dateBounds(ctx, storeID, startDate, endDate)
+	if err != nil {
+		return nil, err
+	}
 	sales, err := s.repos.Report.GetSalesByDateRange(ctx, repository.ReportParams{
-		StartDate: startDate,
-		EndDate:   endDate,
+		StartDate: start,
+		EndDate:   end,
 		StoreID:   storeID,
 		CashierID: cashierID,
 	})
@@ -219,6 +273,10 @@ func (s *Service) GetSalesByDateRange(ctx context.Context, startDate, endDate, s
 
 // GetSalesByCashier gets sales grouped by cashier
 func (s *Service) GetSalesByCashier(ctx context.Context, startDate, endDate, storeID string) ([]CashierSalesReport, error) {
+	start, end, _, err := s.dateBounds(ctx, storeID, startDate, endDate)
+	if err != nil {
+		return nil, err
+	}
 	var results []struct {
 		CashierID         string
 		CashierName       string
@@ -233,10 +291,10 @@ func (s *Service) GetSalesByCashier(ctx context.Context, startDate, endDate, sto
 		Where("sales.status = ?", "PAID")
 
 	if startDate != "" {
-		query = query.Where("sales.created_at >= ?", startDate)
+		query = query.Where("sales.created_at >= ?", start)
 	}
 	if endDate != "" {
-		query = query.Where("sales.created_at <= ?", endDate)
+		query = query.Where("sales.created_at < ?", end)
 	}
 	if storeID != "" {
 		query = query.Where("sales.store_id = ?", storeID)
@@ -261,13 +319,17 @@ func (s *Service) GetSalesByCashier(ctx context.Context, startDate, endDate, sto
 
 // GetSalesByProduct gets sales grouped by product
 func (s *Service) GetSalesByProduct(ctx context.Context, startDate, endDate, storeID string, limit int32) ([]ProductSalesReport, error) {
+	start, end, _, err := s.dateBounds(ctx, storeID, startDate, endDate)
+	if err != nil {
+		return nil, err
+	}
 	if limit <= 0 {
 		limit = 10
 	}
 
 	reports, err := s.repos.Report.GetTopSellingProducts(ctx, repository.ReportParams{
-		StartDate: startDate,
-		EndDate:   endDate,
+		StartDate: start,
+		EndDate:   end,
 		StoreID:   storeID,
 		Limit:     limit,
 	})
@@ -290,6 +352,10 @@ func (s *Service) GetSalesByProduct(ctx context.Context, startDate, endDate, sto
 
 // GetSalesByCategory gets sales grouped by category
 func (s *Service) GetSalesByCategory(ctx context.Context, startDate, endDate, storeID string) ([]CategorySalesReport, error) {
+	start, end, _, err := s.dateBounds(ctx, storeID, startDate, endDate)
+	if err != nil {
+		return nil, err
+	}
 	var results []struct {
 		CategoryID   string
 		CategoryName string
@@ -300,23 +366,23 @@ func (s *Service) GetSalesByCategory(ctx context.Context, startDate, endDate, st
 
 	query := s.repos.DB().WithContext(ctx).
 		Model(&gormdb.SaleItem{}).
-		Select("categories.id as category_id, categories.name as category_name, COUNT(DISTINCT sale_items.product_id) as product_count, SUM(sale_items.quantity) as quantity_sold, SUM(sale_items.subtotal) as total_amount").
+		Select("MIN(categories.id::text) as category_id, MIN(TRIM(categories.name)) as category_name, COUNT(DISTINCT sale_items.product_id) as product_count, SUM(sale_items.quantity) as quantity_sold, SUM(sale_items.subtotal) as total_amount").
 		Joins("JOIN products ON products.id = sale_items.product_id").
 		Joins("JOIN categories ON categories.id = products.category_id").
 		Joins("JOIN sales ON sales.id = sale_items.sale_id").
 		Where("sales.status = ?", "PAID")
 
 	if startDate != "" {
-		query = query.Where("sales.created_at >= ?", startDate)
+		query = query.Where("sales.created_at >= ?", start)
 	}
 	if endDate != "" {
-		query = query.Where("sales.created_at <= ?", endDate)
+		query = query.Where("sales.created_at < ?", end)
 	}
 	if storeID != "" {
 		query = query.Where("sales.store_id = ?", storeID)
 	}
 
-	if err := query.Group("categories.id, categories.name").Order("total_amount DESC").Find(&results).Error; err != nil {
+	if err := query.Group("LOWER(TRIM(categories.name))").Order("total_amount DESC").Find(&results).Error; err != nil {
 		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to get sales by category", err)
 	}
 
@@ -336,9 +402,13 @@ func (s *Service) GetSalesByCategory(ctx context.Context, startDate, endDate, st
 
 // GetPaymentMethodSummary gets payment method summary
 func (s *Service) GetPaymentMethodSummary(ctx context.Context, startDate, endDate, storeID string) (*PaymentMethodResult, error) {
+	start, end, _, err := s.dateBounds(ctx, storeID, startDate, endDate)
+	if err != nil {
+		return nil, err
+	}
 	reports, err := s.repos.Report.GetPaymentMethodSummary(ctx, repository.ReportParams{
-		StartDate: startDate,
-		EndDate:   endDate,
+		StartDate: start,
+		EndDate:   end,
 		StoreID:   storeID,
 	})
 	if err != nil {

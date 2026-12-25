@@ -430,6 +430,8 @@ export interface Payment {
   sale_id: string;
   payment_method: 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'QRIS' | 'EWALLET' | 'OTHER';
   amount: number;
+  cash_received: number;
+  change_amount: number;
   reference: string;
   paid_at: string;
   created_at: string;
@@ -932,6 +934,7 @@ export interface PublicTableInfo {
   name: string;
   self_order_enabled: boolean;
   qris_available: boolean;
+  cashier_payment_available: boolean;
 }
 
 export interface PublicCategory {
@@ -956,6 +959,7 @@ export interface PublicProduct {
   category_id: string;
   category_name: string;
   image_url: string;
+  available: boolean;
   variants: PublicVariant[];
 }
 

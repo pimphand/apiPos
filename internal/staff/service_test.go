@@ -1,13 +1,24 @@
 package staff
 
 import (
+	"context"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
+	"github.com/stretchr/testify/require"
 
 	gormdb "apiPos/internal/database/gorm"
 )
+
+func TestCreateEmployeeRejectsInvalidEmailBeforePersistence(t *testing.T) {
+	svc := NewService(nil)
+	_, err := svc.CreateEmployee(context.Background(), uuid.NewString(), EmployeeParams{
+		EmployeeNo: "EMP-1", FullName: "Employee", PositionTitle: "Cashier", Email: "bukan-email",
+	})
+	require.Error(t, err)
+}
 
 func TestProrateMonthly(t *testing.T) {
 	monthStart := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { loginSchema, registerSchema, paginationSchema } from '@/lib/validators';
+import { categorySchema, customerSchema, editUserSchema, employeeSchema, loginSchema, paginationSchema, permissionSchema, productSchema, registerSchema, roleSchema, supplierSchema, userSchema } from '@/lib/validators';
 
 describe('loginSchema', () => {
   it('accepts valid credentials', () => {
@@ -89,6 +89,35 @@ describe('registerSchema', () => {
         confirm_password: 'secret123',
       }).success
     ).toBe(false);
+  });
+});
+
+describe('master data create schemas', () => {
+  it('rejects blank products, categories, and required SKU fields', () => {
+    expect(productSchema.safeParse({ name: '', minimum_stock: 0, sku_updates: [] }).success).toBe(false);
+    expect(categorySchema.safeParse({ name: '  ' }).success).toBe(false);
+    expect(productSchema.safeParse({
+      name: 'Coffee', minimum_stock: 0,
+      sku_updates: [{ sku: '', cost_price: 0, selling_price: 0, stock: 0, minimum_stock: 0 }],
+    }).success).toBe(false);
+  });
+
+  it('rejects negative prices, invalid customer emails, and weak user credentials', () => {
+    expect(productSchema.safeParse({
+      name: 'Coffee', minimum_stock: 0,
+      sku_updates: [{ sku: 'COF-1', cost_price: 0, selling_price: -1, stock: 0, minimum_stock: 0 }],
+    }).success).toBe(false);
+    expect(customerSchema.safeParse({ name: 'Customer', email: 'bukan-email' }).success).toBe(false);
+    expect(userSchema.safeParse({
+      full_name: 'Cashier', username: 'cashier', email: 'cashier@example.com', role_id: 'role', password: 'password',
+    }).success).toBe(false);
+    expect(editUserSchema.safeParse({
+      full_name: 'Cashier', username: 'cashier', email: 'cashier@example.com', role_id: 'role', password: '',
+    }).success).toBe(true);
+    expect(supplierSchema.safeParse({ code: 'S-1', name: 'Supplier', email: 'bad' }).success).toBe(false);
+    expect(employeeSchema.safeParse({ employee_no: '', full_name: '', position_title: '', email: '' }).success).toBe(false);
+    expect(roleSchema.safeParse({ name: ' ' }).success).toBe(false);
+    expect(permissionSchema.safeParse({ name: '', resource: 'users', action: 'read' }).success).toBe(false);
   });
 });
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -14,6 +15,7 @@ import (
 	"apiPos/internal/auth"
 	gormdb "apiPos/internal/database/gorm"
 	"apiPos/internal/repository"
+	"apiPos/pkg/validation"
 )
 
 // Service handles user business logic
@@ -32,6 +34,14 @@ func NewService(repos *repository.Repositories, authService *auth.AuthService) *
 
 // CreateUser creates a new user
 func (s *Service) CreateUser(ctx context.Context, username, email, password, fullName, roleIDStr, storeIDStr string) (*gormdb.User, error) {
+	username, email, fullName = strings.TrimSpace(username), strings.TrimSpace(email), strings.TrimSpace(fullName)
+	if err := validateUserInput(username, email, password, fullName); err != nil {
+		return nil, err
+	}
+	roleUUID := parseUUID(roleIDStr)
+	if roleUUID == "" {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "A valid role is required", nil)
+	}
 	// Check if username already exists
 	_, err := s.repos.User.GetByUsername(ctx, username)
 	if err == nil {
@@ -54,12 +64,6 @@ func (s *Service) CreateUser(ctx context.Context, username, email, password, ful
 	hashedPassword, err := s.auth.HashPassword(password)
 	if err != nil {
 		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to hash password", err)
-	}
-
-	// Parse role_id - required
-	roleUUID := parseUUID(roleIDStr)
-	if roleUUID == "" {
-		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid role_id format", fmt.Errorf("role_id: %s", roleIDStr))
 	}
 
 	if err := s.authorizeRoleAssignment(ctx, roleUUID); err != nil {
@@ -208,6 +212,7 @@ func storeScopeFromClaims(ctx context.Context) string {
 // fields that weren't loaded (e.g. Store relation) which would cause
 // foreign-key violations.
 func (s *Service) UpdateUser(ctx context.Context, idStr, email, fullName, roleIDStr, storeIDStr string, isActive bool) (*gormdb.User, error) {
+	email, fullName = strings.TrimSpace(email), strings.TrimSpace(fullName)
 	if !isValidUUID(idStr) {
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid user ID format", fmt.Errorf("id: %s", idStr))
 	}
@@ -225,6 +230,12 @@ func (s *Service) UpdateUser(ctx context.Context, idStr, email, fullName, roleID
 	}
 	if err := authorizeUserChange(ctx, existing); err != nil {
 		return nil, err
+	}
+	if email != "" && (len(email) > 100 || !validation.Email(email)) {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "A valid email address is required", nil)
+	}
+	if len(fullName) > 100 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Full name must be at most 100 characters", nil)
 	}
 
 	// Build a map of fields to update so we only touch columns that were
@@ -354,6 +365,10 @@ func (s *Service) UpdateUserRole(ctx context.Context, idStr, roleIDStr, storeID 
 
 // Register creates a new user with default role (Cashier)
 func (s *Service) Register(ctx context.Context, username, email, password, fullName, deviceID, storeName string) (*auth.TokenPair, *gormdb.User, error) {
+	username, email, fullName = strings.TrimSpace(username), strings.TrimSpace(email), strings.TrimSpace(fullName)
+	if err := validateUserInput(username, email, password, fullName); err != nil {
+		return nil, nil, err
+	}
 	// Store name is required for SaaS onboarding
 	if strings.TrimSpace(storeName) == "" {
 		return nil, nil, apperror.Wrap(apperror.ErrInvalidRequest, "Store name is required", fmt.Errorf("store name required"))
@@ -440,6 +455,27 @@ func (s *Service) Register(ctx context.Context, username, email, password, fullN
 	}
 
 	return tokenPair, user, nil
+}
+
+func validateUserInput(username, email, password, fullName string) error {
+	if username == "" || len(username) > 50 {
+		return apperror.Wrap(apperror.ErrInvalidRequest, "Username is required and must be at most 50 characters", nil)
+	}
+	if email == "" || len(email) > 100 || !validation.Email(email) {
+		return apperror.Wrap(apperror.ErrInvalidRequest, "A valid email address is required", nil)
+	}
+	if fullName == "" || len(fullName) > 100 {
+		return apperror.Wrap(apperror.ErrInvalidRequest, "Full name is required and must be at most 100 characters", nil)
+	}
+	hasLetter, hasDigit := false, false
+	for _, character := range password {
+		hasLetter = hasLetter || unicode.IsLetter(character)
+		hasDigit = hasDigit || unicode.IsDigit(character)
+	}
+	if len(password) < 8 || len(password) > 72 || !hasLetter || !hasDigit {
+		return apperror.Wrap(apperror.ErrInvalidRequest, "Password must be 8–72 bytes and include a letter and a number", nil)
+	}
+	return nil
 }
 
 // DecodeAccessToken validates a JWT access token and returns its claims.

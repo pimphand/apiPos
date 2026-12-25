@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"strconv"
 
 	"google.golang.org/grpc/metadata"
@@ -62,7 +63,9 @@ func (l *ActivityLogger) write(ctx context.Context, params activitylog.LogParams
 	if l.service == nil {
 		return
 	}
-	_, _ = l.service.CreateLog(ctx, params)
+	if _, err := l.service.CreateLog(ctx, params); err != nil {
+		slog.WarnContext(ctx, "activity log write failed", "action", params.Action, "resource", params.Resource, "resource_id", params.ResourceID, "error", err)
+	}
 }
 
 // Log records an activity with metadata derived from the current user.

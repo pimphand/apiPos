@@ -117,7 +117,7 @@ export const settingsService = {
   },
 
   async updateStoreTimeZone(time_zone: string): Promise<StoreInfo> {
-    const response = await http.put<Record<string, unknown>>('/v1/settings/store-time-zone', { time_zone });
+    const response = await http.put<Record<string, unknown>>('/v1/settings/store-time-zone', { time_zone: time_zone.trim() || 'Asia/Jakarta' });
     const body = (response.data ?? {}) as Record<string, unknown>;
     return normalizeStoreInfo((body.store_info ?? body) as Record<string, unknown>);
   },
@@ -133,11 +133,10 @@ export const settingsService = {
     merchant_id: string;
     server_key: string;
     client_key: string;
-    signature_secret_key: string;
   }): Promise<PaymentGatewayAccountStatus[]> {
     const response = await http.put<{ accounts?: PaymentGatewayAccountStatus[] }>(
       `/v1/settings/payment-gateways/${data.provider}/${data.environment}`,
-      { merchant_id: data.merchant_id, server_key: data.server_key, client_key: data.client_key, signature_secret_key: data.signature_secret_key }
+      { merchant_id: data.merchant_id, server_key: data.server_key, client_key: data.client_key, signature_secret_key: data.server_key }
     );
     return response.data.accounts ?? [];
   },

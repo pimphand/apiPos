@@ -81,6 +81,8 @@ const stocktakeSelection = computed({
   set: (value: string) => { stocktakeForm.product_sku_id = value.startsWith('sku:') ? value.slice(4) : ''; },
 });
 const selectedStocktakeSKU = computed(() => skuOptions.value.find((option) => option.sku.id === stocktakeForm.product_sku_id));
+const stocktakeValid = computed(() => Boolean(selectedStocktakeSKU.value)
+  && Number.isInteger(stocktakeForm.counted_stock) && stocktakeForm.counted_stock >= 0);
 
 const typeLabels: Record<string, string> = {
   PURCHASE: 'admin.inventory.typePurchase',
@@ -241,7 +243,7 @@ async function openStocktake() {
 async function saveStocktake() {
   const selected = selectedStocktakeSKU.value;
   const storeId = authStore.user?.store_id ?? '';
-  if (!selected || !storeId || !Number.isInteger(stocktakeForm.counted_stock) || stocktakeForm.counted_stock < 0) {
+  if (!selected || !storeId || !stocktakeValid.value) {
     ui.addToast('error', t('admin.inventory.stocktakeInvalid'));
     return;
   }
@@ -562,13 +564,13 @@ onUnmounted(() => {
           <div v-if="selectedStocktakeSKU" class="text-sm text-muted-foreground">{{ t('admin.inventory.systemStock') }}: {{ selectedStocktakeSKU.sku.stock }} {{ selectedStocktakeSKU.sku.unit }}</div>
           <div class="space-y-2">
             <Label>{{ t('admin.inventory.counted') }}<span v-if="selectedStocktakeSKU"> ({{ selectedStocktakeSKU.sku.unit }})</span></Label>
-            <Input v-model.number="stocktakeForm.counted_stock" type="number" min="0" step="1" />
+            <Input v-model.number="stocktakeForm.counted_stock" type="number" min="0" step="1" required />
           </div>
           <div class="space-y-2"><Label>{{ t('admin.shared.description') }}</Label><Input v-model="stocktakeForm.note" :placeholder="t('admin.inventory.descriptionPlaceholder')" /></div>
         </div>
         <DialogFooter>
           <Button variant="outline" @click="stocktakeOpen = false">{{ t('admin.shared.cancel') }}</Button>
-          <Button :disabled="stocktakeSaving" @click="saveStocktake">{{ stocktakeSaving ? t('admin.shared.saving') : t('admin.inventory.stocktake') }}</Button>
+          <Button :disabled="stocktakeSaving || !stocktakeValid" @click="saveStocktake">{{ stocktakeSaving ? t('admin.shared.saving') : t('admin.inventory.stocktake') }}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

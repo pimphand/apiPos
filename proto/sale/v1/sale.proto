@@ -277,4 +277,6 @@ message Payment {
   double amount = 4;
   string reference = 5;
   string paid_at = 6;
+  double cash_received = 7;
+  double change_amount = 8;
 }

@@ -479,15 +479,32 @@ func (s *Service) CreateSale(ctx context.Context, req CreateSaleRequest) (*SaleD
 
 		// 3. Create one immutable payment row per tender.
 		payments := make([]gormdb.Payment, 0, len(tenders))
+		remainingPayment := accounting.COGSMoney(grandTotal)
 		for _, tender := range tenders {
+			tenderAmount := accounting.COGSMoney(tender.Amount)
+			amount, cashReceived, change := tenderAmount, accounting.COGSMoney(0), accounting.COGSMoney(0)
+			if tender.Method == PaymentMethodCash {
+				cashReceived = tenderAmount
+				if amount.GreaterThan(remainingPayment) {
+					change = amount.Sub(remainingPayment)
+					amount = remainingPayment
+				}
+			} else if amount.GreaterThan(remainingPayment) {
+				return apperror.Wrap(apperror.ErrInvalidRequest, "Non-cash payment cannot exceed the remaining sale total", nil)
+			}
+			if !amount.IsPositive() {
+				return apperror.Wrap(apperror.ErrInvalidRequest, "Payment amount exceeds the sale total", nil)
+			}
 			payment := gormdb.Payment{
 				SaleID: sale.ID, PaymentMethod: tender.Method,
-				Amount: tender.Amount, Reference: tender.Reference, PaidAt: time.Now(),
+				Amount: amount.InexactFloat64(), CashReceived: cashReceived.InexactFloat64(),
+				ChangeAmount: change.InexactFloat64(), Reference: tender.Reference, PaidAt: time.Now(),
 			}
 			if err := tx.Create(&payment).Error; err != nil {
 				return apperror.Wrap(apperror.ErrInternal, "Failed to create payment", err)
 			}
 			payments = append(payments, payment)
+			remainingPayment = remainingPayment.Sub(amount)
 		}
 		if len(payments) > 0 {
 			// Update sale status to PAID
@@ -1175,10 +1192,19 @@ func (s *Service) restoreSaleIntoShift(ctx context.Context, tx *gorm.DB, sale *g
 			// Restore stock at the exact level it was taken from: SKU sales
 			// decremented product_skus.stock (products.stock is their sum), while
 			// product-level sales decremented products.stock directly.
+			var beforeStock, afterStock int32
 			if item.ProductSKUID != nil {
+				var sku gormdb.ProductSKU
+				if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+					Where("id = ? AND product_id = ? AND store_id = ?", *item.ProductSKUID, item.ProductID, sale.StoreID).
+					First(&sku).Error; err != nil {
+					return nil, apperror.Wrap(apperror.ErrNotFound, "Product SKU not found", err)
+				}
+				beforeStock = sku.Stock
+				afterStock = beforeStock + item.Quantity
 				if err := tx.Model(&gormdb.ProductSKU{}).
-					Where("id = ?", *item.ProductSKUID).
-					Update("stock", gorm.Expr("stock + ?", item.Quantity)).Error; err != nil {
+					Where("id = ? AND store_id = ?", *item.ProductSKUID, sale.StoreID).
+					Update("stock", afterStock).Error; err != nil {
 					return nil, apperror.Wrap(apperror.ErrInternal, "Failed to restore SKU stock", err)
 				}
 
@@ -1187,9 +1213,11 @@ func (s *Service) restoreSaleIntoShift(ctx context.Context, tx *gorm.DB, sale *g
 					return nil, apperror.Wrap(apperror.ErrInternal, "Failed to update product stock", err)
 				}
 			} else {
+				beforeStock = product.Stock
+				afterStock = beforeStock + item.Quantity
 				if err := tx.Model(&gormdb.Product{}).
-					Where("id = ?", item.ProductID).
-					Update("stock", gorm.Expr("stock + ?", item.Quantity)).Error; err != nil {
+					Where("id = ? AND store_id = ?", item.ProductID, sale.StoreID).
+					Update("stock", afterStock).Error; err != nil {
 					return nil, apperror.Wrap(apperror.ErrInternal, "Failed to restore stock", err)
 				}
 			}
@@ -1197,6 +1225,7 @@ func (s *Service) restoreSaleIntoShift(ctx context.Context, tx *gorm.DB, sale *g
 			inventoryTxn := &gormdb.InventoryTransaction{
 				ProductID: item.ProductID, StoreID: sale.StoreID, Type: "RETURN", Quantity: item.Quantity,
 				ReferenceType: referenceType, ReferenceID: sale.ID, CreatedBy: actorID,
+				BeforeStock: beforeStock, AfterStock: afterStock,
 			}
 			if item.ProductSKUID != nil {
 				inventoryTxn.ProductSKUID = item.ProductSKUID

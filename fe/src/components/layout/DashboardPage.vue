@@ -4,6 +4,8 @@ import { useAuthStore } from '@/stores/auth';
 import { useUiStore } from '@/stores/ui';
 import { useLocaleStore } from '@/stores/locale';
 import { navigateTo } from '@/lib/navigation';
+import { formatCurrency } from '@/lib/utils';
+import { loadDashboardStats } from '@/lib/dashboardStats';
 import { can } from '@/lib/rbac';
 import { BarChart3, DollarSign, Hand, Package, ShoppingCart, TriangleAlert, Users } from '@lucide/vue';
 import AppSidebar from './AppSidebar.vue';
@@ -17,13 +19,31 @@ const t = localeStore.t;
 const isReady = ref(false);
 
 const userName = ref('User');
+const salesToday = ref<number | null>(null);
+const productCount = ref<number | null>(null);
+const customerCount = ref<number | null>(null);
+const lowStockCount = ref<number | null>(null);
 
 const stats = computed(() => [
-  { label: t('dashboard.totalSales'), value: 'Rp 0', icon: DollarSign, href: '/admin/sales', permission: 'sales.read' as const },
-  { label: t('dashboard.products'), value: '0', icon: Package, href: '/admin/products', permission: 'products.read' as const },
-  { label: t('dashboard.customers'), value: '0', icon: Users, href: '/admin/customers', permission: 'customers.read' as const },
-  { label: t('dashboard.lowStock'), value: '0', icon: TriangleAlert, href: '/admin/inventory', permission: 'inventory.read' as const },
+  { label: t('dashboard.totalSales'), value: salesToday.value === null ? '—' : formatCurrency(salesToday.value), icon: DollarSign, href: '/admin/sales', permission: 'reports.read' as const },
+  { label: t('dashboard.products'), value: productCount.value === null ? '—' : String(productCount.value), icon: Package, href: '/admin/products', permission: 'products.read' as const },
+  { label: t('dashboard.customers'), value: customerCount.value === null ? '—' : String(customerCount.value), icon: Users, href: '/admin/customers', permission: 'customers.read' as const },
+  { label: t('dashboard.lowStock'), value: lowStockCount.value === null ? '—' : String(lowStockCount.value), icon: TriangleAlert, href: '/admin/inventory', permission: 'inventory.read' as const },
 ].filter(s => can(authStore.currentUser, s.permission)));
+
+async function loadStats() {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+  const result = await loadDashboardStats(today, {
+    sales: can(authStore.currentUser, 'reports.read'),
+    products: can(authStore.currentUser, 'products.read'),
+    customers: can(authStore.currentUser, 'customers.read'),
+    lowStock: can(authStore.currentUser, 'inventory.read'),
+  });
+  salesToday.value = result.salesToday;
+  productCount.value = result.productCount;
+  customerCount.value = result.customerCount;
+  lowStockCount.value = result.lowStockCount;
+}
 
 onMounted(async () => {
   uiStore.loadTheme();
@@ -41,6 +61,7 @@ onMounted(async () => {
   }
 
   isReady.value = true;
+  void loadStats();
 });
 </script>
 

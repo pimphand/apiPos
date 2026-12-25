@@ -1769,6 +1769,8 @@ type Payment struct {
 	Amount        float64                `protobuf:"fixed64,4,opt,name=amount,proto3" json:"amount,omitempty"`
 	Reference     string                 `protobuf:"bytes,5,opt,name=reference,proto3" json:"reference,omitempty"`
 	PaidAt        string                 `protobuf:"bytes,6,opt,name=paid_at,json=paidAt,proto3" json:"paid_at,omitempty"`
+	CashReceived  float64                `protobuf:"fixed64,7,opt,name=cash_received,json=cashReceived,proto3" json:"cash_received,omitempty"`
+	ChangeAmount  float64                `protobuf:"fixed64,8,opt,name=change_amount,json=changeAmount,proto3" json:"change_amount,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1843,6 +1845,20 @@ func (x *Payment) GetPaidAt() string {
 		return x.PaidAt
 	}
 	return ""
+}
+
+func (x *Payment) GetCashReceived() float64 {
+	if x != nil {
+		return x.CashReceived
+	}
+	return 0
+}
+
+func (x *Payment) GetChangeAmount() float64 {
+	if x != nil {
+		return x.ChangeAmount
+	}
+	return 0
 }
 
 var File_sale_v1_sale_proto protoreflect.FileDescriptor
@@ -2010,14 +2026,16 @@ const file_sale_v1_sale_proto_rawDesc = "" +
 	" \x01(\x01R\bsubtotal\x12\x1d\n" +
 	"\n" +
 	"created_at\x18\v \x01(\tR\tcreatedAt\x12\x18\n" +
-	"\avariant\x18\r \x01(\tR\avariant\"\xa8\x01\n" +
+	"\avariant\x18\r \x01(\tR\avariant\"\xf2\x01\n" +
 	"\aPayment\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\asale_id\x18\x02 \x01(\tR\x06saleId\x12%\n" +
 	"\x0epayment_method\x18\x03 \x01(\tR\rpaymentMethod\x12\x16\n" +
 	"\x06amount\x18\x04 \x01(\x01R\x06amount\x12\x1c\n" +
 	"\treference\x18\x05 \x01(\tR\treference\x12\x17\n" +
-	"\apaid_at\x18\x06 \x01(\tR\x06paidAt2\x8a\t\n" +
+	"\apaid_at\x18\x06 \x01(\tR\x06paidAt\x12#\n" +
+	"\rcash_received\x18\a \x01(\x01R\fcashReceived\x12#\n" +
+	"\rchange_amount\x18\b \x01(\x01R\fchangeAmount2\x8a\t\n" +
 	"\vSaleService\x12Y\n" +
 	"\n" +
 	"CreateSale\x12\x1a.sale.v1.CreateSaleRequest\x1a\x15.sale.v1.SaleResponse\"\x18\x82\xd3\xe4\x93\x02\x12:\x01*\"\r/api/v1/sales\x12[\n" +

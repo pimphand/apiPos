@@ -100,13 +100,14 @@ func (h *SelfOrderHandler) ResolveTable(ctx context.Context, req *selforderv1.Re
 	}
 	return &selforderv1.TableInfoResponse{
 		Table: &selforderv1.TableInfo{
-			Id:               info.Table.ID.String(),
-			StoreId:          info.Table.StoreID.String(),
-			StoreName:        info.Store.Name,
-			Code:             info.Table.Code,
-			Name:             info.Table.Name,
-			SelfOrderEnabled: info.Setting != nil && info.Setting.SelfOrderEnabled,
-			QrisAvailable:    info.QRISAvailable,
+			Id:                      info.Table.ID.String(),
+			StoreId:                 info.Table.StoreID.String(),
+			StoreName:               info.Store.Name,
+			Code:                    info.Table.Code,
+			Name:                    info.Table.Name,
+			SelfOrderEnabled:        info.Setting != nil && info.Setting.SelfOrderEnabled,
+			QrisAvailable:           info.QRISAvailable,
+			CashierPaymentAvailable: info.CashierPaymentAvailable,
 		},
 	}, nil
 }
@@ -143,6 +144,7 @@ func (h *SelfOrderHandler) GetPublicMenu(ctx context.Context, req *selforderv1.G
 			Description:  p.Product.Description,
 			CategoryId:   p.Product.CategoryID.String(),
 			CategoryName: p.CategoryName,
+			Available:    p.Product.Stock > 0,
 		}
 		for _, sku := range p.Variants {
 			if proto.ImageUrl == "" {

@@ -9571,6 +9571,14 @@
         },
         "createdAt": {
           "type": "string"
+        },
+        "cashReceived": {
+          "type": "number",
+          "format": "double"
+        },
+        "changeAmount": {
+          "type": "number",
+          "format": "double"
         }
       }
     },
@@ -9890,6 +9898,14 @@
         },
         "paidAt": {
           "type": "string"
+        },
+        "cashReceived": {
+          "type": "number",
+          "format": "double"
+        },
+        "changeAmount": {
+          "type": "number",
+          "format": "double"
         }
       }
     },
@@ -11335,6 +11351,12 @@
         },
         "status": {
           "type": "string"
+        },
+        "employeeName": {
+          "type": "string"
+        },
+        "isCurrentEmployee": {
+          "type": "boolean"
         }
       }
     },
@@ -13223,6 +13245,15 @@
         },
         "amount": {
           "type": "string"
+        },
+        "deductionCategory": {
+          "type": "string"
+        },
+        "legalBasis": {
+          "type": "string"
+        },
+        "authorizationReference": {
+          "type": "string"
         }
       }
     },
@@ -13245,6 +13276,15 @@
           "type": "string"
         },
         "amount": {
+          "type": "string"
+        },
+        "deductionCategory": {
+          "type": "string"
+        },
+        "legalBasis": {
+          "type": "string"
+        },
+        "authorizationReference": {
           "type": "string"
         }
       }
@@ -13749,6 +13789,9 @@
             "type": "object",
             "$ref": "#/definitions/v1PublicVariant"
           }
+        },
+        "available": {
+          "type": "boolean"
         }
       }
     },
@@ -15593,6 +15636,10 @@
         "qrisAvailable": {
           "type": "boolean",
           "description": "Whether QRIS is enabled and backed by an active payment gateway."
+        },
+        "cashierPaymentAvailable": {
+          "type": "boolean",
+          "description": "Whether counter payment is enabled for this store."
         }
       }
     },

@@ -16,6 +16,7 @@ import (
 	"apiPos/internal/accounting"
 	"apiPos/internal/apperror"
 	gormdb "apiPos/internal/database/gorm"
+	"apiPos/pkg/validation"
 )
 
 const (
@@ -136,6 +137,10 @@ func (s *Service) CreateSupplier(ctx context.Context, storeID uuid.UUID, in Supp
 	if in.Code == "" || in.Name == "" {
 		return nil, invalid("supplier code and name are required")
 	}
+	in.Email = strings.TrimSpace(in.Email)
+	if in.Email != "" && (len(in.Email) > 150 || !validation.Email(in.Email)) {
+		return nil, invalid("supplier email must be a valid email address")
+	}
 	row := &gormdb.Supplier{StoreID: storeID, Code: in.Code, Name: in.Name, Email: strings.TrimSpace(in.Email), Phone: strings.TrimSpace(in.Phone), Address: strings.TrimSpace(in.Address), TaxNumber: strings.TrimSpace(in.TaxNumber), IsActive: in.IsActive}
 	if err := s.db.WithContext(ctx).Create(row).Error; err != nil {
 		return nil, dbFailure("failed to create supplier", err)
@@ -150,6 +155,10 @@ func (s *Service) UpdateSupplier(ctx context.Context, storeID, id uuid.UUID, in 
 	}
 	if strings.TrimSpace(in.Code) == "" || strings.TrimSpace(in.Name) == "" {
 		return nil, invalid("supplier code and name are required")
+	}
+	in.Email = strings.TrimSpace(in.Email)
+	if in.Email != "" && (len(in.Email) > 150 || !validation.Email(in.Email)) {
+		return nil, invalid("supplier email must be a valid email address")
 	}
 	row.Code, row.Name = strings.TrimSpace(in.Code), strings.TrimSpace(in.Name)
 	row.Email, row.Phone, row.Address, row.TaxNumber, row.IsActive = strings.TrimSpace(in.Email), strings.TrimSpace(in.Phone), strings.TrimSpace(in.Address), strings.TrimSpace(in.TaxNumber), in.IsActive

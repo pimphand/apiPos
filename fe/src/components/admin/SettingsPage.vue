@@ -88,7 +88,6 @@ const gatewayEnvironment = ref('SANDBOX');
 const serverKey = ref('');
 const merchantId = ref('');
 const clientKey = ref('');
-const signatureSecretKey = ref('');
 const savingGateway = ref(false);
 const activatingGateway = ref(false);
 
@@ -149,12 +148,10 @@ async function saveGateway() {
       merchant_id: merchantId.value,
       server_key: serverKey.value,
       client_key: clientKey.value,
-      signature_secret_key: signatureSecretKey.value,
     });
     merchantId.value = '';
     serverKey.value = '';
     clientKey.value = '';
-    signatureSecretKey.value = '';
     ui.addToast('success', t('admin.settings.gatewaySaved'));
   } catch (err) {
     ui.addToast('error', apiMessage(err));
@@ -489,12 +486,8 @@ watch(isReady, (r) => { if (r) void load(); }, { immediate: true });
                   <Label>{{ t('admin.settings.gatewayClientKey') }}</Label>
                   <Input v-model="clientKey" type="password" autocomplete="new-password" />
                 </div>
-                <div class="space-y-2">
-                  <Label>{{ t('admin.settings.gatewaySignatureKey') }}</Label>
-                  <Input v-model="signatureSecretKey" type="password" autocomplete="new-password" />
-                </div>
                 <div class="flex flex-wrap gap-2">
-                  <Button variant="outline" :disabled="savingGateway || !merchantId || !serverKey || !clientKey || !signatureSecretKey" @click="saveGateway">
+                  <Button variant="outline" :disabled="savingGateway || !merchantId || !serverKey || !clientKey" @click="saveGateway">
                     {{ savingGateway ? t('admin.settings.saving') : t('admin.settings.gatewaySave') }}
                   </Button>
                   <Button :disabled="activatingGateway || !selectedGateway?.configured || selectedGateway.active" @click="activateGateway">

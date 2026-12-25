@@ -43,6 +43,7 @@ function normalizeTable(raw: Record<string, unknown>): PublicTableInfo {
     name: str(raw.name),
     self_order_enabled: bool(raw.self_order_enabled ?? raw.selfOrderEnabled),
     qris_available: bool(raw.qris_available ?? raw.qrisAvailable),
+    cashier_payment_available: bool(raw.cashier_payment_available ?? raw.cashierPaymentAvailable),
   };
 }
 
@@ -55,6 +56,7 @@ function normalizeMenu(raw: Record<string, unknown>): PublicMenu {
         category_id: str(p.category_id ?? p.categoryId),
         category_name: str(p.category_name ?? p.categoryName),
         image_url: str(p.image_url ?? p.imageUrl),
+        available: bool(p.available),
         variants: Array.isArray(p.variants)
           ? (p.variants as Record<string, unknown>[]).map((v) => ({
               sku_id: str(v.sku_id ?? v.skuId),

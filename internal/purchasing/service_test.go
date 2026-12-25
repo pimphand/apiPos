@@ -1,12 +1,21 @@
 package purchasing
 
 import (
+	"context"
 	"math"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestCreateSupplierRejectsInvalidEmailBeforePersistence(t *testing.T) {
+	svc := NewService(nil, nil)
+	_, err := svc.CreateSupplier(context.Background(), uuid.New(), SupplierInput{Code: "S-1", Name: "Supplier", Email: "bukan-email"})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "valid email address")
+}
 
 func TestPurchaseOrderQtyRoundsUpToWholePurchaseUnits(t *testing.T) {
 	tests := []struct {

@@ -7,6 +7,7 @@ import { useLocaleStore } from '@/stores/locale';
 import { usePageGuard } from '@/composables/usePageGuard';
 import { apiMessage } from '@/lib/apiError';
 import { can } from '@/lib/rbac';
+import { roleSchema } from '@/lib/validators';
 import type { Role, Permission } from '@/types';
 import Button from '@/components/ui/button/Button.vue';
 import DashboardShell from '@/components/layout/DashboardShell.vue';
@@ -38,6 +39,7 @@ const formOpen = ref(false);
 const editing = ref<Role | null>(null);
 const saving = ref(false);
 const form = ref({ name: '', description: '' });
+const roleFormValid = computed(() => roleSchema.safeParse(form.value).success);
 
 // Permissions dialog
 const permOpen = ref(false);
@@ -81,6 +83,7 @@ function openEdit(r: Role) {
 }
 
 async function save() {
+  if (!roleFormValid.value) return;
   saving.value = true;
   try {
     if (editing.value) {
@@ -246,8 +249,8 @@ watch(isReady, (r) => { if (r) load(); }, { immediate: true });
         </DialogHeader>
         <div class="grid gap-4">
           <div class="space-y-2">
-            <Label>{{ t('admin.shared.name') }}</Label>
-            <Input v-model="form.name" :placeholder="t('admin.roles.namePlaceholder')" autocomplete="off" />
+            <Label>{{ t('admin.shared.name') }} <span class="text-destructive" aria-hidden="true">*</span></Label>
+            <Input v-model="form.name" :placeholder="t('admin.roles.namePlaceholder')" autocomplete="off" required />
           </div>
           <div class="space-y-2">
             <Label>{{ t('admin.shared.description') }}</Label>
@@ -256,7 +259,7 @@ watch(isReady, (r) => { if (r) load(); }, { immediate: true });
         </div>
         <DialogFooter>
           <Button variant="outline" @click="formOpen = false">{{ t('admin.shared.cancel') }}</Button>
-          <Button :disabled="saving" @click="save">{{ saving ? t('admin.shared.saving') : t('admin.shared.save') }}</Button>
+          <Button :disabled="saving || !roleFormValid" @click="save">{{ saving ? t('admin.shared.saving') : t('admin.shared.save') }}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

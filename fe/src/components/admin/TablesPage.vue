@@ -3,7 +3,7 @@
  * /admin/tables — per-store dine-in tables for self ordering
  * (docs/pos-self-order.md §7). CRUD + QR print + token rotation.
  */
-import { ref, onMounted, watch } from 'vue';
+import { computed, ref, onMounted, watch } from 'vue';
 import QRCode from 'qrcode';
 import { tableService } from '@/services/table';
 import { useUiStore } from '@/stores/ui';
@@ -34,6 +34,7 @@ const saving = ref(false);
 const dialogOpen = ref(false);
 const editing = ref<Table | null>(null);
 const form = ref({ code: '', name: '' });
+const formValid = computed(() => form.value.code.trim().length > 0 && form.value.code.trim().length <= 20);
 
 // QR dialog
 const qrOpen = ref(false);
@@ -243,8 +244,8 @@ onMounted(() => { void load(); });
           </DialogHeader>
           <div class="space-y-3">
             <div class="space-y-1.5">
-              <Label>{{ t('admin.tables.code') }}</Label>
-              <Input v-model="form.code" :placeholder="t('admin.tables.codePlaceholder')" class="h-9" />
+              <Label>{{ t('admin.tables.code') }} <span class="text-destructive" aria-hidden="true">*</span></Label>
+              <Input v-model="form.code" :placeholder="t('admin.tables.codePlaceholder')" class="h-9" required />
             </div>
             <div class="space-y-1.5">
               <Label>{{ t('admin.tables.name') }}</Label>
@@ -253,7 +254,7 @@ onMounted(() => { void load(); });
           </div>
           <DialogFooter>
             <Button variant="outline" @click="dialogOpen = false">{{ t('admin.shared.cancel') }}</Button>
-            <Button :disabled="saving" @click="save">
+            <Button :disabled="saving || !formValid" @click="save">
               {{ saving ? t('admin.shared.saving') : t('admin.shared.save') }}
             </Button>
           </DialogFooter>

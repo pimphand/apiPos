@@ -245,6 +245,7 @@ func toProtoTransaction(txn *gormdb.InventoryTransaction, svc *inventory.Service
 	protoTxn := &inventoryv1.InventoryTransaction{
 		Id:            txn.ID.String(),
 		ProductId:     txn.ProductID.String(),
+		ProductName:   txn.ProductName,
 		StoreId:       txn.StoreID.String(),
 		Type:          txn.Type,
 		Quantity:      txn.Quantity,
@@ -252,6 +253,7 @@ func toProtoTransaction(txn *gormdb.InventoryTransaction, svc *inventory.Service
 		BeforeStock:   txn.BeforeStock,
 		AfterStock:    txn.AfterStock,
 		CreatedBy:     txn.CreatedBy.String(),
+		CreatorName:   txn.CreatorName,
 		CreatedAt:     txn.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
 	}
 	if txn.ProductSKUID != nil {

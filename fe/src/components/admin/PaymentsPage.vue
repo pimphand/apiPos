@@ -153,7 +153,12 @@ watch(isReady, (r) => { if (r) load(); }, { immediate: true });
                   <TableCell>
                     <Badge :variant="methodBadgeVariant(p.payment_method)">{{ methodLabel(p.payment_method) }}</Badge>
                   </TableCell>
-                  <TableCell class="text-right font-medium tabular-nums">{{ formatCurrency(p.amount) }}</TableCell>
+                  <TableCell class="text-right font-medium tabular-nums">
+                    {{ formatCurrency(p.amount) }}
+                    <span v-if="p.cash_received > p.amount" class="block text-xs font-normal text-muted-foreground">
+                      {{ t('admin.sales.paymentReceived') }} {{ formatCurrency(p.cash_received) }} · {{ t('admin.sales.change') }} {{ formatCurrency(p.change_amount) }}
+                    </span>
+                  </TableCell>
                   <TableCell class="text-muted-foreground">{{ p.reference || '—' }}</TableCell>
                   <TableCell class="text-muted-foreground whitespace-nowrap">{{ formatDateTime(p.paid_at || p.created_at) }}</TableCell>
                 </TableRow>

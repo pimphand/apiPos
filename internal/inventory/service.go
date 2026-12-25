@@ -389,6 +389,30 @@ func (s *Service) ListTransactions(ctx context.Context, productID, storeID, txnT
 	if err != nil {
 		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to list transactions", err)
 	}
+	creatorIDs := make([]uuid.UUID, 0, len(txns))
+	for i := range txns {
+		txns[i].ProductName = txns[i].Product.Name
+		if txns[i].CreatedBy != uuid.Nil {
+			creatorIDs = append(creatorIDs, txns[i].CreatedBy)
+		}
+	}
+	if len(creatorIDs) > 0 {
+		var users []gormdb.User
+		if err := s.repos.DB().WithContext(ctx).Select("id, full_name, username").Where("store_id = ? AND id IN ?", storeID, creatorIDs).Find(&users).Error; err != nil {
+			return nil, apperror.Wrap(apperror.ErrInternal, "Failed to load inventory transaction actors", err)
+		}
+		userNames := make(map[uuid.UUID]string, len(users))
+		for _, user := range users {
+			name := strings.TrimSpace(user.FullName)
+			if name == "" {
+				name = user.Username
+			}
+			userNames[user.ID] = name
+		}
+		for i := range txns {
+			txns[i].CreatorName = userNames[txns[i].CreatedBy]
+		}
+	}
 
 	return &ListResult{
 		Transactions: txns,

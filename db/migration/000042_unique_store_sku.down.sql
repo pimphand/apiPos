@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS uq_product_skus_store_sku_normalized;

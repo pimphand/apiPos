@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { usePageGuard } from '@/composables/usePageGuard';
 import { useUiStore } from '@/stores/ui';
 import { apiMessage } from '@/lib/apiError';
+import { employeeSchema } from '@/lib/validators';
 import { recordsWithId } from '@/lib/records';
 import { can } from '@/lib/rbac';
 import { staffService, type Employee, type EmployeeDocument, type Schedule, type TimeOff, type ShiftSwap, type Attendance, type PayrollRun, type PerformanceReview, type Payslip } from '@/services/staff';
@@ -62,6 +63,7 @@ const canAcknowledgeReview = computed(() => can(authStore.currentUser, 'evaluati
 const selfService = computed(() => ['employee', 'cashier'].includes(authStore.currentUser?.role_name ?? ''));
 
 const employeeForm = ref({ user_id: '', employee_no: '', full_name: '', position_title: '', phone: '', email: '', started_at: '' });
+const employeeFormValid = computed(() => employeeSchema.safeParse(employeeForm.value).success);
 const editingEmployee = ref('');
 const scheduleForm = ref({ employee_id: '', kind: 'WORK', title: '', starts_at: '', ends_at: '', break_minutes: 0 });
 const timeOffForm = ref({ starts_at: '', ends_at: '', reason: '' });
@@ -151,6 +153,7 @@ function editEmployee(employee: Employee) {
 }
 function clearEmployeeForm() { editingEmployee.value = ''; employeeForm.value = { user_id: '', employee_no: '', full_name: '', position_title: '', phone: '', email: '', started_at: '' }; }
 async function saveEmployee() {
+  if (!employeeFormValid.value) return;
   try {
     if (editingEmployee.value) await staffService.updateEmployee(editingEmployee.value, employeeForm.value);
     else await staffService.createEmployee(employeeForm.value);
@@ -254,7 +257,7 @@ async function removeDocument(document: EmployeeDocument) {
         <Card v-if="canCreateEmployee || editingEmployee"><CardContent class="space-y-3 pt-5">
           <h2 class="font-semibold">{{ editingEmployee ? 'Ubah profil' : 'Tambah karyawan' }}</h2>
           <div class="grid gap-3 sm:grid-cols-2"><div class="space-y-1"><Label>Nomor karyawan</Label><Input v-model="employeeForm.employee_no" /></div><div class="space-y-1"><Label>Nama lengkap</Label><Input v-model="employeeForm.full_name" /></div><div class="space-y-1"><Label>Jabatan</Label><Input v-model="employeeForm.position_title" /></div><div class="space-y-1"><Label>Tanggal mulai</Label><Input v-model="employeeForm.started_at" type="date" /></div><div class="space-y-1"><Label>Telepon</Label><Input v-model="employeeForm.phone" /></div><div class="space-y-1"><Label>Email</Label><Input v-model="employeeForm.email" type="email" /></div><div class="space-y-1"><Label>Akun login (buat akun di menu Pengguna, role employee)</Label><select v-model="employeeForm.user_id" class="h-10 w-full rounded-md border bg-background px-3"><option v-if="!editingEmployee || !employeeForm.user_id" value="">Tanpa akun login</option><option v-for="user in loginUsers" :key="user.id" :value="user.id">{{ user.full_name }} · {{ user.username }} ({{ user.role_name }})</option></select></div></div>
-          <Button :disabled="!employeeForm.employee_no || !employeeForm.full_name || !employeeForm.position_title" @click="saveEmployee">Simpan karyawan</Button>
+          <Button :disabled="!employeeFormValid" @click="saveEmployee">Simpan karyawan</Button>
         </CardContent></Card>
         <Card v-if="selectedEmployee"><CardContent class="space-y-3 pt-5"><h2 class="font-semibold">Dokumen karyawan</h2><Input v-if="canUpdateEmployee" type="file" accept="application/pdf,image/jpeg,image/png" @change="uploadDocument" /><div v-for="doc in documents" :key="doc.id" class="flex items-center justify-between gap-2 border-b py-2 text-sm"><span>{{ doc.file_name }} · {{ doc.document_type }}</span><span class="flex gap-2"><Button size="sm" variant="outline" :disabled="!doc.download_url" @click="staffService.downloadDocument(doc)">Unduh</Button><Button v-if="canDeleteEmployeeDocument" size="sm" variant="destructive" @click="removeDocument(doc)">Hapus</Button></span></div></CardContent></Card>
       </div>

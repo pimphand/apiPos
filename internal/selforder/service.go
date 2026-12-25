@@ -58,10 +58,11 @@ func NewService(repos *repository.Repositories) *Service {
 
 // TableInfo is the resolved table + store for the public flow.
 type TableInfo struct {
-	Table         *gormdb.Table
-	Store         *gormdb.Store
-	Setting       *gormdb.StoreSetting
-	QRISAvailable bool
+	Table                   *gormdb.Table
+	Store                   *gormdb.Store
+	Setting                 *gormdb.StoreSetting
+	QRISAvailable           bool
+	CashierPaymentAvailable bool
 }
 
 // ResolveTable looks up a table by its globally-unique QR token and verifies
@@ -124,11 +125,15 @@ func (s *Service) tableInfo(ctx context.Context, table *gormdb.Table) (*TableInf
 	if err != nil {
 		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to check QRIS settings", err)
 	}
+	cashierPaymentEnabled, err := s.repos.PaymentMethod.IsEnabled(ctx, store.ID.String(), "CASH")
+	if err != nil {
+		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to check cashier payment settings", err)
+	}
 	gatewayReady, err := s.repos.PaymentMethod.HasActiveGateway(ctx, store.ID.String())
 	if err != nil {
 		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to check payment gateway", err)
 	}
-	return &TableInfo{Table: table, Store: &store, Setting: setting, QRISAvailable: qrisEnabled && gatewayReady}, nil
+	return &TableInfo{Table: table, Store: &store, Setting: setting, QRISAvailable: qrisEnabled && gatewayReady, CashierPaymentAvailable: cashierPaymentEnabled}, nil
 }
 
 // PublicProduct is a menu product with safe fields only.
@@ -174,27 +179,58 @@ func (s *Service) GetPublicMenu(ctx context.Context, tableToken string) (*TableI
 			productIDs = append(productIDs, p.ID.String())
 		}
 		if err := s.repos.DB().WithContext(ctx).
-			Where("store_id = ? AND is_active = ? AND product_id IN ?", storeID, true, productIDs).
+			Where("store_id = ? AND product_id IN ?", storeID, productIDs).
 			Find(&skus).Error; err != nil {
 			return nil, nil, nil, apperror.Wrap(apperror.ErrInternal, "Failed to load menu", err)
 		}
 	}
+	var recipes []gormdb.ProductSKURecipeItem
+	if err := s.repos.DB().WithContext(ctx).Where("store_id = ?", storeID).Find(&recipes).Error; err != nil {
+		return nil, nil, nil, apperror.Wrap(apperror.ErrInternal, "Failed to load menu recipes", err)
+	}
+	recipeOutputs := make(map[uuid.UUID]bool, len(recipes))
+	for _, recipe := range recipes {
+		recipeOutputs[recipe.OutputSKUID] = true
+	}
 
 	skusByProduct := map[string][]gormdb.ProductSKU{}
 	for _, sku := range skus {
+		if !sku.IsActive || sku.IsIngredient || (sku.StockTrackingMode == "RECIPE" && !recipeOutputs[sku.ID]) {
+			continue
+		}
+		if sku.StockTrackingMode == "RECIPE" {
+			available, err := s.repos.ProductSKU.GetByID(ctx, sku.ID)
+			if err != nil {
+				return nil, nil, nil, apperror.Wrap(apperror.ErrInternal, "Failed to load menu stock", err)
+			}
+			sku.Stock = available.Stock
+		}
 		skusByProduct[sku.ProductID.String()] = append(skusByProduct[sku.ProductID.String()], sku)
 	}
 
 	menu := make([]PublicProduct, 0, len(products))
 	for _, p := range products {
+		variants := skusByProduct[p.ID.String()]
+		if len(variants) == 0 && hasProductSKUs(skus, p.ID) {
+			continue
+		}
 		menu = append(menu, PublicProduct{
 			Product:      p,
 			CategoryName: catName[p.CategoryID.String()],
-			Variants:     skusByProduct[p.ID.String()],
+			Variants:     variants,
 		})
 	}
 
 	return info, categories, menu, nil
+}
+
+func hasProductSKUs(skus []gormdb.ProductSKU, productID uuid.UUID) bool {
+	for _, sku := range skus {
+		if sku.ProductID == productID {
+			return true
+		}
+	}
+	return false
 }
 
 // CreatePublicOrder validates the cart and creates a PENDING self-order sale,
@@ -284,6 +320,9 @@ func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, item
 				if !sku.IsActive {
 					return apperror.Wrap(apperror.ErrFailedPrecondition, "Product tidak tersedia", nil)
 				}
+				if sku.IsIngredient {
+					return apperror.Wrap(apperror.ErrFailedPrecondition, "Bahan baku tidak dapat dipesan", nil)
+				}
 				if sku.StockTrackingMode != "RECIPE" && sku.Stock < item.Quantity {
 					return apperror.Wrap(apperror.ErrInsufficientStock, fmt.Sprintf("Stok tidak cukup untuk %s", sku.SKU), nil)
 				}
@@ -309,6 +348,13 @@ func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, item
 				skuIDRef = &id
 				unitPrice = sku.SellingPrice
 			} else {
+				var ingredientCount int64
+				if err := tx.Model(&gormdb.ProductSKU{}).Where("store_id = ? AND product_id = ? AND is_ingredient = ?", storeID, productID, true).Count(&ingredientCount).Error; err != nil {
+					return apperror.Wrap(apperror.ErrInternal, "Failed to validate product type", err)
+				}
+				if ingredientCount > 0 {
+					return apperror.Wrap(apperror.ErrFailedPrecondition, "Bahan baku tidak dapat dipesan", nil)
+				}
 				if product.Stock < item.Quantity {
 					return apperror.Wrap(apperror.ErrInsufficientStock, fmt.Sprintf("Stok tidak cukup untuk %s", product.Name), nil)
 				}
@@ -468,6 +514,13 @@ func (s *Service) RequestCashierPayment(ctx context.Context, orderToken string) 
 		}
 		if PaymentExpiredAt(sale.CreatedAt, time.Now()) {
 			return apperror.Wrap(apperror.ErrFailedPrecondition, "Order has expired, please submit again", nil)
+		}
+		cashEnabled, err := s.repos.PaymentMethod.IsEnabled(ctx, sale.StoreID.String(), "CASH")
+		if err != nil {
+			return apperror.Wrap(apperror.ErrInternal, "Failed to check cashier payment settings", err)
+		}
+		if !cashEnabled {
+			return apperror.Wrap(apperror.ErrFailedPrecondition, "Cashier payment is disabled for this store", nil)
 		}
 
 		var activeAttempts int64

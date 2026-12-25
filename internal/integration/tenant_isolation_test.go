@@ -168,8 +168,8 @@ func TestTenantIsolation(t *testing.T) {
 
 	t.Run("report", func(t *testing.T) {
 		svc := report.NewService(repos)
-		start := time.Now().Add(-time.Hour).Format(time.RFC3339)
-		end := time.Now().Add(time.Hour).Format(time.RFC3339)
+		start := time.Now().Format("2006-01-02")
+		end := start
 		storeA := tenantA.store.ID.String()
 
 		daily, err := svc.GetDailySalesReport(ctx, start, end, storeA)
@@ -265,7 +265,7 @@ func TestTenantIsolation(t *testing.T) {
 		}
 
 		ctxA := auth.ContextWithClaims(ctx, &auth.Claims{
-			UserID: tenantA.user.ID.String(), RoleName: "cashier", StoreID: tenantA.store.ID.String(),
+			UserID: tenantA.user.ID.String(), RoleName: "kitchen", StoreID: tenantA.store.ID.String(),
 		})
 		svc := kds.NewService(db)
 		bar, err := svc.ListTickets(ctxA, tenantA.store.Name, kds.StationBar, "", 1, 20)
@@ -325,6 +325,8 @@ func newTestDB(t *testing.T, dsn string) *gorm.DB {
 
 	require.NoError(t, scoped.AutoMigrate(
 		&gormdb.Store{},
+		&gormdb.StoreSetting{},
+		&gormdb.ActivityLog{},
 		&gormdb.Role{},
 		&gormdb.Permission{},
 		&gormdb.RolePermission{},
@@ -358,6 +360,7 @@ func newTestDB(t *testing.T, dsn string) *gorm.DB {
 		&gormdb.SupplierInvoiceItem{},
 		&gormdb.SupplierPayment{},
 		&gormdb.SupplierPaymentAllocation{},
+		&gormdb.Expense{},
 		&gormdb.PurchasingAttachment{},
 		&gormdb.AccountingPeriod{},
 		&gormdb.ChartOfAccount{},

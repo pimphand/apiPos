@@ -65,7 +65,8 @@ func (s *Service) MergePendingSales(ctx context.Context, targetID, sourceID, sto
 			return apperror.Wrap(apperror.ErrNotFound, "Sale not found", nil)
 		}
 		byID := map[string]gormdb.Sale{locked[0].ID.String(): locked[0], locked[1].ID.String(): locked[1]}
-		target, source := byID[targetID], byID[sourceID]
+		target = byID[targetID]
+		source := byID[sourceID]
 		if target.Status != StatusPending || source.Status != StatusPending {
 			return apperror.Wrap(apperror.ErrFailedPrecondition, "Only pending orders can be merged", nil)
 		}

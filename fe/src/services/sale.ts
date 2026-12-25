@@ -79,6 +79,8 @@ function normalizePayment(raw: Record<string, unknown>): Payment {
     sale_id: str(raw.sale_id ?? raw.saleId),
     payment_method: (str(raw.payment_method ?? raw.paymentMethod) || 'OTHER') as Payment['payment_method'],
     amount: num(raw.amount),
+    cash_received: num(raw.cash_received ?? raw.cashReceived),
+    change_amount: num(raw.change_amount ?? raw.changeAmount),
     reference: str(raw.reference),
     paid_at: str(raw.paid_at ?? raw.paidAt),
     created_at: str(raw.created_at ?? raw.createdAt),

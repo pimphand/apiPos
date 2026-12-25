@@ -392,7 +392,7 @@ func toProtoSale(s *gormdb.Sale, repos *repository.Repositories) *salev1.Sale {
 
 		// Count items
 		var itemCount int64
-		repos.DB().Model(&gormdb.SaleItem{}).Where("sale_id = ?", s.ID).Count(&itemCount)
+		repos.DB().Model(&gormdb.SaleItem{}).Where("sale_id = ?", s.ID).Select("COALESCE(SUM(quantity), 0)").Scan(&itemCount)
 		proto.ItemCount = int32(itemCount)
 	}
 
@@ -453,6 +453,8 @@ func toProtoSaleDetail(detail *sale.SaleDetail, repos *repository.Repositories) 
 			SaleId:        p.SaleID.String(),
 			PaymentMethod: p.PaymentMethod,
 			Amount:        p.Amount,
+			CashReceived:  p.CashReceived,
+			ChangeAmount:  p.ChangeAmount,
 			Reference:     p.Reference,
 			PaidAt:        p.PaidAt.Format("2006-01-02T15:04:05Z07:00"),
 		})

@@ -120,6 +120,13 @@ func TestCategoryService_CreateCategory(t *testing.T) {
 	})
 }
 
+func TestCategoryService_RejectsBlankNameBeforePersistence(t *testing.T) {
+	svc := NewService(&repository.Repositories{})
+	_, err := svc.CreateCategory(context.Background(), " \t", "")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "Category name is required")
+}
+
 func TestCategoryService_GetCategory(t *testing.T) {
 	ctx := context.Background()
 	validID := uuid.New().String()

@@ -201,6 +201,15 @@ func TestProductSKUService_CreateProductSKU(t *testing.T) {
 	})
 }
 
+func TestProductSKUService_RejectsInvalidProductAndNegativeStock(t *testing.T) {
+	svc := NewService(&mockProductSKURepo{})
+	_, err := svc.CreateProductSKU(context.Background(), "not-a-uuid", "SKU-1", "", "", "", "", "pcs", 0, 0, 0, 0, 0, 0, nil, "", "", "", true, nil)
+	require.Error(t, err)
+
+	_, err = svc.CreateProductSKU(context.Background(), uuid.NewString(), "SKU-1", "", "", "", "", "pcs", 0, 0, -1, 0, 0, 0, nil, "", "", "", true, nil)
+	require.Error(t, err)
+}
+
 func TestProductSKUService_GetProductSKU(t *testing.T) {
 	ctx := context.Background()
 	validID := uuid.New()

@@ -65,8 +65,8 @@ export const accountingService = {
     const r = await http.get<AccountingExpenseListResponse>('/v1/accounting/expenses', { params });
     return r.data;
   },
-  async recordExpense(payload: { expense_account_id: string; payment_account_id: string; amount: string; description: string; vendor?: string; reference?: string; proof_url?: string; paid_at?: string; store_id?: string }): Promise<AccountingExpense> {
-    const r = await http.post<AccountingExpense>('/v1/accounting/expenses', payload);
+  async recordExpense(payload: { expense_account_id: string; payment_account_id: string; amount: string | number; description: string; vendor?: string; reference?: string; proof_url?: string; paid_at?: string; store_id?: string }): Promise<AccountingExpense> {
+    const r = await http.post<AccountingExpense>('/v1/accounting/expenses', { ...payload, amount: String(payload.amount) });
     return r.data;
   },
   async voidExpense(id: string, store_id?: string): Promise<AccountingExpense> {

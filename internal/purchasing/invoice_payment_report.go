@@ -628,21 +628,22 @@ func (s *Service) PurchasingSummary(ctx context.Context, storeID uuid.UUID, supp
 	for _, invoice := range invoices {
 		result.InvoicedAmount += invoice.TotalAmount.InexactFloat64()
 	}
-	var payments []gormdb.SupplierPayment
-	paymentQ := s.db.WithContext(ctx).Where("store_id = ?", storeID)
+	var paid decimal.Decimal
+	paymentQ := s.db.WithContext(ctx).Model(&gormdb.SupplierPaymentAllocation{}).
+		Joins("JOIN supplier_payments ON supplier_payments.id = supplier_payment_allocations.supplier_payment_id AND supplier_payments.store_id = supplier_payment_allocations.store_id").
+		Joins("JOIN supplier_invoices ON supplier_invoices.id = supplier_payment_allocations.supplier_invoice_id AND supplier_invoices.store_id = supplier_payment_allocations.store_id").
+		Where("supplier_payment_allocations.store_id = ? AND supplier_invoices.status = ?", storeID, InvoicePosted)
 	if supplierID != uuid.Nil {
-		paymentQ = paymentQ.Where("supplier_id = ?", supplierID)
+		paymentQ = paymentQ.Where("supplier_payments.supplier_id = ?", supplierID)
 	}
-	paymentQ, err = applyDateRange(paymentQ, "paid_at", start, end)
+	paymentQ, err = applyDateRange(paymentQ, "supplier_payments.paid_at", start, end)
 	if err != nil {
 		return nil, err
 	}
-	if err := paymentQ.Find(&payments).Error; err != nil {
+	if err := paymentQ.Select("COALESCE(SUM(supplier_payment_allocations.amount), 0)").Scan(&paid).Error; err != nil {
 		return nil, dbFailure("failed to total supplier payments", err)
 	}
-	for _, payment := range payments {
-		result.PaidAmount += payment.Amount.InexactFloat64()
-	}
+	result.PaidAmount = paid.InexactFloat64()
 	return result, nil
 }
 

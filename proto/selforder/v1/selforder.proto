@@ -96,6 +96,8 @@ message TableInfo {
   bool self_order_enabled = 6;
   // Whether QRIS is enabled and backed by an active payment gateway.
   bool qris_available = 7;
+  // Whether counter payment is enabled for this store.
+  bool cashier_payment_available = 8;
 }
 
 message TableInfoResponse {
@@ -130,6 +132,7 @@ message PublicProduct {
   string category_name = 5;
   string image_url = 6;
   repeated PublicVariant variants = 7;
+  bool available = 8;
 }
 
 message PublicVariant {

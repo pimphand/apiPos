@@ -21,6 +21,7 @@ import PaginationBar from '@/components/ui/PaginationBar.vue';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent } from '@/components/ui/card';
 import ProductImportDialog from '@/components/admin/ProductImportDialog.vue';
+import { productSchema } from '@/lib/validators';
 
 const { isReady, allowed, authStore } = usePageGuard('products.read');
 const ui = useUiStore();
@@ -55,6 +56,11 @@ type SKUFormRow = ProductSKU & {
   recipe_ingredients: Array<{ ingredient_sku_id: string; quantity: number }>;
 };
 const skuRows = ref<SKUFormRow[]>([]);
+const productFormValid = computed(() => productSchema.safeParse({
+  name: baseForm.name,
+  minimum_stock: baseForm.minimum_stock,
+  sku_updates: skuRows.value.filter((row) => !row._deleted),
+}).success);
 
 const initialSKUsLoading = ref(false);
 
@@ -197,6 +203,7 @@ function undoDelete(row: ProductSKU & { _deleted?: boolean }) {
 }
 
 async function save() {
+  if (!productFormValid.value) return;
   saving.value = true;
   try {
     const skuUpdates = skuRows.value
@@ -541,8 +548,8 @@ onUnmounted(() => {
 
         <div class="grid gap-4">
           <div class="space-y-2">
-            <Label>{{ t('admin.shared.name') }}</Label>
-            <Input v-model="baseForm.name" :placeholder="t('admin.products.namePlaceholder')" autocomplete="off" />
+            <Label>{{ t('admin.shared.name') }} <span class="text-destructive" aria-hidden="true">*</span></Label>
+            <Input v-model="baseForm.name" :placeholder="t('admin.products.namePlaceholder')" autocomplete="off" required />
           </div>
           <div class="space-y-2">
             <Label>{{ t('admin.shared.description') }}</Label>
@@ -601,8 +608,8 @@ onUnmounted(() => {
             </p>
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <div class="space-y-1">
-                <Label class="text-xs">{{ t('admin.products.skuCode') }}</Label>
-                <Input v-model="sku.sku" :placeholder="t('admin.products.skuCodePlaceholder')" autocomplete="off" />
+                <Label class="text-xs">{{ t('admin.products.skuCode') }} <span class="text-destructive" aria-hidden="true">*</span></Label>
+                <Input v-model="sku.sku" :placeholder="t('admin.products.skuCodePlaceholder')" autocomplete="off" required />
               </div>
               <div class="space-y-1">
                 <Label class="text-xs">{{ t('admin.products.barcode') }}</Label>
@@ -668,7 +675,7 @@ onUnmounted(() => {
 
         <DialogFooter>
           <Button variant="outline" @click="formOpen = false">{{ t('admin.shared.cancel') }}</Button>
-          <Button :disabled="saving" @click="save">{{ saving ? t('admin.shared.saving') : t('admin.shared.save') }}</Button>
+          <Button :disabled="saving || !productFormValid" @click="save">{{ saving ? t('admin.shared.saving') : t('admin.shared.save') }}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

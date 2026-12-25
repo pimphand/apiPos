@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue';
 import { apiMessage } from '@/lib/apiError';
+import { supplierSchema } from '@/lib/validators';
 import { formatCurrency } from '@/lib/utils';
 import { can } from '@/lib/rbac';
 import { usePageGuard } from '@/composables/usePageGuard';
@@ -265,12 +266,13 @@ function applyReportRange() {
 // Supplier and price list
 const supplierDialogOpen = ref(false);
 const supplierForm = reactive({ id: '', code: '', name: '', email: '', phone: '', address: '', tax_number: '', is_active: true });
+const supplierFormValid = computed(() => supplierSchema.safeParse(supplierForm).success);
 function openSupplier(supplier?: Supplier) {
   Object.assign(supplierForm, supplier ? { ...supplier } : { id: '', code: '', name: '', email: '', phone: '', address: '', tax_number: '', is_active: true });
   supplierDialogOpen.value = true;
 }
 async function saveSupplier() {
-  if (!supplierForm.code.trim() || !supplierForm.name.trim()) {
+  if (!supplierFormValid.value) {
     ui.addToast('error', t('admin.purchasing.supplierRequired'));
     return;
   }
@@ -930,15 +932,15 @@ onUnmounted(stopCamera);
       <Dialog v-model:open="supplierDialogOpen">
         <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-xl"><DialogHeader><DialogTitle>{{ supplierForm.id ? t('admin.purchasing.editSupplier') : t('admin.purchasing.newSupplier') }}</DialogTitle><DialogDescription>{{ t('admin.purchasing.supplierFormDescription') }}</DialogDescription></DialogHeader>
           <div class="grid gap-4 sm:grid-cols-2">
-            <div class="space-y-2"><Label for="supplier-code">{{ t('admin.purchasing.code') }}</Label><Input id="supplier-code" v-model="supplierForm.code" autocomplete="off" /></div>
-            <div class="space-y-2"><Label for="supplier-name">{{ t('admin.purchasing.supplierName') }}</Label><Input id="supplier-name" v-model="supplierForm.name" autocomplete="organization" /></div>
+            <div class="space-y-2"><Label for="supplier-code">{{ t('admin.purchasing.code') }} <span class="text-destructive" aria-hidden="true">*</span></Label><Input id="supplier-code" v-model="supplierForm.code" autocomplete="off" required /></div>
+            <div class="space-y-2"><Label for="supplier-name">{{ t('admin.purchasing.supplierName') }} <span class="text-destructive" aria-hidden="true">*</span></Label><Input id="supplier-name" v-model="supplierForm.name" autocomplete="organization" required /></div>
             <div class="space-y-2"><Label for="supplier-email">{{ t('admin.shared.email') }}</Label><Input id="supplier-email" v-model="supplierForm.email" type="email" autocomplete="email" /></div>
             <div class="space-y-2"><Label for="supplier-phone">{{ t('admin.purchasing.phone') }}</Label><Input id="supplier-phone" v-model="supplierForm.phone" autocomplete="tel" /></div>
             <div class="space-y-2 sm:col-span-2"><Label for="supplier-address">{{ t('admin.purchasing.address') }}</Label><Input id="supplier-address" v-model="supplierForm.address" autocomplete="street-address" /></div>
             <div class="space-y-2"><Label for="supplier-tax">{{ t('admin.purchasing.taxNumber') }}</Label><Input id="supplier-tax" v-model="supplierForm.tax_number" /></div>
             <label class="flex min-h-10 items-center gap-2 self-end text-sm"><input v-model="supplierForm.is_active" type="checkbox" class="size-4 accent-primary" />{{ t('admin.shared.active') }}</label>
           </div>
-          <DialogFooter><Button variant="outline" @click="supplierDialogOpen = false">{{ t('admin.shared.cancel') }}</Button><Button :disabled="pending" @click="saveSupplier">{{ pending ? t('admin.shared.saving') : t('admin.shared.save') }}</Button></DialogFooter>
+          <DialogFooter><Button variant="outline" @click="supplierDialogOpen = false">{{ t('admin.shared.cancel') }}</Button><Button :disabled="pending || !supplierFormValid" @click="saveSupplier">{{ pending ? t('admin.shared.saving') : t('admin.shared.save') }}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 

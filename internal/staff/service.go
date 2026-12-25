@@ -16,6 +16,7 @@ import (
 	"apiPos/internal/apperror"
 	gormdb "apiPos/internal/database/gorm"
 	"apiPos/internal/repository"
+	"apiPos/pkg/validation"
 )
 
 type Service struct{ repos *repository.Repositories }
@@ -167,8 +168,12 @@ func (s *Service) CreateEmployee(ctx context.Context, storeID string, params Emp
 		return nil, err
 	}
 	params.EmployeeNo, params.FullName, params.PositionTitle = strings.TrimSpace(params.EmployeeNo), strings.TrimSpace(params.FullName), strings.TrimSpace(params.PositionTitle)
+	params.Email = strings.TrimSpace(params.Email)
 	if params.EmployeeNo == "" || params.FullName == "" || params.PositionTitle == "" {
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Employee number, name, and position are required", nil)
+	}
+	if params.Email != "" && (len(params.Email) > 150 || !validation.Email(params.Email)) {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Employee email must be a valid email address", nil)
 	}
 	started, err := parseDate(params.StartedAt, "started_at", false)
 	if err != nil {
@@ -222,6 +227,10 @@ func (s *Service) ListEmployees(ctx context.Context, storeID, statusFilter, sear
 }
 
 func (s *Service) UpdateEmployee(ctx context.Context, storeID, id string, params EmployeeParams) (*gormdb.Employee, error) {
+	params.Email = strings.TrimSpace(params.Email)
+	if params.Email != "" && (len(params.Email) > 150 || !validation.Email(params.Email)) {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Employee email must be a valid email address", nil)
+	}
 	employee, err := s.employee(ctx, storeID, id)
 	if err != nil {
 		return nil, err

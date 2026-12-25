@@ -19,6 +19,7 @@ import PaginationBar from '@/components/ui/PaginationBar.vue';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent } from '@/components/ui/card';
 import ProductImportDialog from '@/components/admin/ProductImportDialog.vue';
+import { productSchema } from '@/lib/validators';
 
 const { isReady, allowed, authStore } = usePageGuard('products.read');
 const ui = useUiStore();
@@ -38,6 +39,11 @@ const editingSKU = ref<ProductSKU | null>(null);
 const saving = ref(false);
 const costPriceBasis = ref<'1' | '1000'>('1');
 const form = reactive({ name: '', description: '', category_id: '', sku: '', unit: 'g', cost_price: 0, stock: 0, minimum_stock: 0 });
+const formValid = computed(() => productSchema.safeParse({
+  name: form.name,
+  minimum_stock: form.minimum_stock,
+  sku_updates: [{ sku: form.sku, cost_price: form.cost_price, selling_price: editingSKU.value?.selling_price ?? 0, stock: form.stock, minimum_stock: form.minimum_stock }],
+}).success);
 
 const rows = computed(() => products.value.flatMap((product) =>
   (product.skus ?? []).filter((sku) => sku.is_ingredient).map((sku) => ({ product, sku })),
@@ -108,6 +114,7 @@ function openEdit(product: Product, sku: ProductSKU) {
 }
 
 async function save() {
+  if (!formValid.value) return;
   saving.value = true;
   const costPricePerUnit = form.cost_price / Number(costPriceBasis.value);
   const skuUpdate = {
@@ -311,8 +318,8 @@ watch(importOpen, (open, wasOpen) => {
         </DialogHeader>
         <div class="grid gap-4 sm:grid-cols-2">
           <div class="space-y-2 sm:col-span-2">
-            <Label>{{ t('admin.shared.name') }}</Label>
-            <Input v-model="form.name" :placeholder="t('admin.products.namePlaceholder')" />
+            <Label>{{ t('admin.shared.name') }} <span class="text-destructive" aria-hidden="true">*</span></Label>
+            <Input v-model="form.name" :placeholder="t('admin.products.namePlaceholder')" required />
           </div>
           <div class="space-y-2 sm:col-span-2">
             <Label>{{ t('admin.shared.description') }}</Label>
@@ -328,8 +335,8 @@ watch(importOpen, (open, wasOpen) => {
             </Select>
           </div>
           <div class="space-y-2">
-            <Label>{{ t('admin.products.skuCode') }}</Label>
-            <Input v-model="form.sku" :placeholder="t('admin.products.skuCodePlaceholder')" />
+            <Label>{{ t('admin.products.skuCode') }} <span class="text-destructive" aria-hidden="true">*</span></Label>
+            <Input v-model="form.sku" :placeholder="t('admin.products.skuCodePlaceholder')" required />
           </div>
           <div class="space-y-2">
             <Label>{{ t('admin.products.unit') }}</Label>
@@ -368,7 +375,7 @@ watch(importOpen, (open, wasOpen) => {
         </div>
         <DialogFooter>
           <Button variant="outline" @click="formOpen = false">{{ t('admin.shared.cancel') }}</Button>
-          <Button :disabled="saving || !form.category_id || !form.name || !form.sku" @click="save">{{ saving ? t('admin.shared.saving') : t('admin.shared.save') }}</Button>
+          <Button :disabled="saving || !formValid" @click="save">{{ saving ? t('admin.shared.saving') : t('admin.shared.save') }}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

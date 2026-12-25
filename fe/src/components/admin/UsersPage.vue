@@ -8,6 +8,7 @@ import { usePageGuard } from '@/composables/usePageGuard';
 import { apiMessage } from '@/lib/apiError';
 import { recordsWithId } from '@/lib/records';
 import { can } from '@/lib/rbac';
+import { editUserSchema, userSchema } from '@/lib/validators';
 import type { User } from '@/types';
 import Button from '@/components/ui/button/Button.vue';
 import DashboardShell from '@/components/layout/DashboardShell.vue';
@@ -55,6 +56,7 @@ const form = ref({
   role_id: '',
   store_id: '',
 });
+const userFormValid = computed(() => (editing.value ? editUserSchema : userSchema).safeParse(form.value).success);
 
 const filteredTotal = computed(() => total.value);
 
@@ -99,7 +101,7 @@ function applyFilters() {
 
 function openCreate() {
   editing.value = null;
-  form.value = { username: '', email: '', full_name: '', password: '', role_id: roles.value[0]?.id || '', store_id: '' };
+  form.value = { username: '', email: '', full_name: '', password: '', role_id: roles.value.find((role) => role.name === 'cashier')?.id || '', store_id: '' };
   dialogOpen.value = true;
 }
 
@@ -117,6 +119,7 @@ function openEdit(u: User) {
 }
 
 async function save() {
+  if (!userFormValid.value) return;
   saving.value = true;
   try {
     if (editing.value) {
@@ -297,23 +300,23 @@ watch(isReady, async (r) => {
         </DialogHeader>
         <div class="grid gap-4">
           <div class="space-y-2">
-            <Label>{{ t('admin.users.fullName') }}</Label>
-            <Input v-model="form.full_name" :placeholder="t('admin.users.fullNamePlaceholder')" />
+            <Label>{{ t('admin.users.fullName') }} <span class="text-destructive" aria-hidden="true">*</span></Label>
+            <Input v-model="form.full_name" :placeholder="t('admin.users.fullNamePlaceholder')" required />
           </div>
           <div class="space-y-2">
-            <Label>{{ t('admin.users.username') }}</Label>
-            <Input v-model="form.username" :placeholder="t('admin.users.usernamePlaceholder')" autocomplete="off" />
+            <Label>{{ t('admin.users.username') }} <span class="text-destructive" aria-hidden="true">*</span></Label>
+            <Input v-model="form.username" :placeholder="t('admin.users.usernamePlaceholder')" autocomplete="off" required />
           </div>
           <div class="space-y-2">
-            <Label>{{ t('admin.shared.email') }}</Label>
-            <Input v-model="form.email" type="email" :placeholder="t('admin.users.emailPlaceholder')" autocomplete="off" />
+            <Label>{{ t('admin.shared.email') }} <span class="text-destructive" aria-hidden="true">*</span></Label>
+            <Input v-model="form.email" type="email" :placeholder="t('admin.users.emailPlaceholder')" autocomplete="off" required />
           </div>
           <div class="space-y-2">
-            <Label>{{ t('admin.users.password') }}</Label>
-            <Input v-model="form.password" type="password" :placeholder="t('admin.users.passwordPlaceholder')" autocomplete="new-password" />
+            <Label>{{ t('admin.users.password') }} <span v-if="!editing" class="text-destructive" aria-hidden="true">*</span></Label>
+            <Input v-model="form.password" type="password" :placeholder="t('admin.users.passwordPlaceholder')" autocomplete="new-password" :required="!editing" />
           </div>
           <div class="space-y-2">
-            <Label>{{ t('admin.users.role') }}</Label>
+            <Label>{{ t('admin.users.role') }} <span class="text-destructive" aria-hidden="true">*</span></Label>
             <Select v-model="form.role_id">
               <SelectTrigger><SelectValue :placeholder="t('admin.users.selectRole')" /></SelectTrigger>
               <SelectContent>
@@ -324,7 +327,7 @@ watch(isReady, async (r) => {
         </div>
         <DialogFooter>
           <Button variant="outline" @click="dialogOpen = false">{{ t('admin.shared.cancel') }}</Button>
-          <Button :disabled="saving" @click="save">{{ saving ? t('admin.shared.saving') : t('admin.shared.save') }}</Button>
+          <Button :disabled="saving || !userFormValid" @click="save">{{ saving ? t('admin.shared.saving') : t('admin.shared.save') }}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

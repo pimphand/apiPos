@@ -134,3 +134,25 @@ func TestPurchasingFlowAndTenantIsolation(t *testing.T) {
 	assert.EqualValues(t, 1, invoiceJournals)
 	assert.EqualValues(t, 1, paymentJournals)
 }
+
+func TestPurchasingSummaryCountsOnlyPaymentsAllocatedToPostedInvoices(t *testing.T) {
+	dsn := os.Getenv("TEST_DATABASE_DSN")
+	if strings.TrimSpace(dsn) == "" {
+		t.Skip("TEST_DATABASE_DSN is not set; skipping database-backed purchasing summary test")
+	}
+	db := newTestDB(t, dsn)
+	role := gormdb.Role{ID: uuid.New(), Name: "admin"}
+	require.NoError(t, db.Create(&role).Error)
+	tenant := seedTenant(t, db, role, "unallocated-payment", 100)
+	supplier := gormdb.Supplier{ID: uuid.New(), StoreID: tenant.store.ID, Code: "SUP-UNALLOCATED", Name: "Supplier", IsActive: true}
+	require.NoError(t, db.Create(&supplier).Error)
+	require.NoError(t, db.Create(&gormdb.SupplierPayment{
+		ID: uuid.New(), StoreID: tenant.store.ID, SupplierID: supplier.ID, PaymentMethod: "BANK_TRANSFER",
+		Amount: decimal.NewFromInt(100000), PaidAt: time.Now(), CreatedBy: tenant.user.ID,
+	}).Error)
+
+	summary, err := purchasing.NewService(db, accounting.NewPostingService(db)).PurchasingSummary(context.Background(), tenant.store.ID, supplier.ID.String(), "", "")
+	require.NoError(t, err)
+	assert.Zero(t, summary.InvoicedAmount)
+	assert.Zero(t, summary.PaidAmount, "unallocated supplier cash must not be reported as paid invoices")
+}

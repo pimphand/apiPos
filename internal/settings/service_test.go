@@ -266,3 +266,20 @@ func TestStoreInfo_UpdateAddressAndPhone(t *testing.T) {
 	assert.Error(t, err)
 	assert.Equal(t, codes.PermissionDenied, grpcCode(err))
 }
+
+func TestNormalizeStoreTimeZoneDefaultsAndValidates(t *testing.T) {
+	t.Run("blank defaults to Jakarta", func(t *testing.T) {
+		zone, err := normalizeStoreTimeZone(" ")
+		assert.NoError(t, err)
+		assert.Equal(t, "Asia/Jakarta", zone)
+	})
+	t.Run("valid zone is preserved", func(t *testing.T) {
+		zone, err := normalizeStoreTimeZone("Asia/Makassar")
+		assert.NoError(t, err)
+		assert.Equal(t, "Asia/Makassar", zone)
+	})
+	t.Run("invalid zone is rejected", func(t *testing.T) {
+		_, err := normalizeStoreTimeZone("Not/A_Zone")
+		assert.Error(t, err)
+	})
+}

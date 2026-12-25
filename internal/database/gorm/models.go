@@ -291,6 +291,8 @@ type Payment struct {
 	StoreID       uuid.UUID `gorm:"type:uuid;not null;index:idx_payments_store_id;default:00000000-0000-0000-0000-000000000001" json:"store_id"`
 	PaymentMethod string    `gorm:"type:varchar(20);not null" json:"payment_method"`
 	Amount        float64   `gorm:"type:numeric(15,2);not null" json:"amount"`
+	CashReceived  float64   `gorm:"type:numeric(15,2);not null;default:0" json:"cash_received"`
+	ChangeAmount  float64   `gorm:"type:numeric(15,2);not null;default:0" json:"change_amount"`
 	Reference     string    `gorm:"type:varchar(100)" json:"reference"`
 	PaidAt        time.Time `gorm:"type:timestamptz;not null" json:"paid_at"`
 	CreatedAt     time.Time `gorm:"autoCreateTime" json:"created_at"`
@@ -377,8 +379,10 @@ type InventoryTransaction struct {
 	// CreatedBy is NULL for customer/system actions (e.g. self-order submit /
 	// expired-order cleanup). Kept as plain uuid.UUID; NULL is written via
 	// tx.Omit("CreatedBy") like Sale.CashierID/CustomerID.
-	CreatedBy uuid.UUID `gorm:"type:uuid" json:"created_by"`
-	CreatedAt time.Time `gorm:"autoCreateTime" json:"created_at"`
+	CreatedBy   uuid.UUID `gorm:"type:uuid" json:"created_by"`
+	CreatedAt   time.Time `gorm:"autoCreateTime" json:"created_at"`
+	ProductName string    `gorm:"-" json:"product_name,omitempty"`
+	CreatorName string    `gorm:"-" json:"creator_name,omitempty"`
 
 	// Relations
 	Product Product `gorm:"foreignKey:ProductID" json:"product,omitempty"`

@@ -14,6 +14,7 @@ import (
 )
 
 var ErrInvalidSKUConfiguration = errors.New("invalid SKU or recipe configuration")
+var ErrDuplicateProductSKU = errors.New("product SKU already exists in this store")
 
 func normalizeStockTrackingMode(mode string) string {
 	return strings.ToUpper(strings.TrimSpace(mode))
@@ -82,6 +83,12 @@ func SaveProductConfiguration(ctx context.Context, db *gorm.DB, product *gormdb.
 				config.SKU.Unit = "pcs"
 			}
 			config.SKU.ProductID = product.ID
+			if config.SKU.StoreID == uuid.Nil {
+				config.SKU.StoreID = product.StoreID
+			}
+			if err := ensureUniqueProductSKU(tx, config.SKU.StoreID, config.SKU.SKU, config.SKU.ID); err != nil {
+				return err
+			}
 			config.SKU.StockTrackingMode = mode
 			if config.SKU.Stock < 0 {
 				return ErrInvalidSKUConfiguration
@@ -196,6 +203,36 @@ func SaveProductConfiguration(ctx context.Context, db *gorm.DB, product *gormdb.
 		}
 		return nil
 	})
+}
+
+func ensureUniqueProductSKU(tx *gorm.DB, storeID uuid.UUID, sku string, excludeID uuid.UUID) error {
+	sku = strings.TrimSpace(sku)
+	if sku == "" {
+		return nil
+	}
+	if excludeID != uuid.Nil {
+		var current gormdb.ProductSKU
+		err := tx.Select("sku").Where("id = ? AND store_id = ?", excludeID, storeID).First(&current).Error
+		if err == nil && strings.EqualFold(strings.TrimSpace(current.SKU), sku) {
+			return nil
+		}
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+	}
+	query := tx.Model(&gormdb.ProductSKU{}).
+		Where("store_id = ? AND lower(btrim(sku)) = lower(?)", storeID, sku)
+	if excludeID != uuid.Nil {
+		query = query.Where("id <> ?", excludeID)
+	}
+	var count int64
+	if err := query.Count(&count).Error; err != nil {
+		return err
+	}
+	if count > 0 {
+		return ErrDuplicateProductSKU
+	}
+	return nil
 }
 
 func validIngredientUnit(unit string) bool {

@@ -600,6 +600,8 @@ type Payment struct {
 	Reference     string                 `protobuf:"bytes,5,opt,name=reference,proto3" json:"reference,omitempty"`
 	PaidAt        string                 `protobuf:"bytes,6,opt,name=paid_at,json=paidAt,proto3" json:"paid_at,omitempty"`
 	CreatedAt     string                 `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	CashReceived  float64                `protobuf:"fixed64,8,opt,name=cash_received,json=cashReceived,proto3" json:"cash_received,omitempty"`
+	ChangeAmount  float64                `protobuf:"fixed64,9,opt,name=change_amount,json=changeAmount,proto3" json:"change_amount,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -681,6 +683,20 @@ func (x *Payment) GetCreatedAt() string {
 		return x.CreatedAt
 	}
 	return ""
+}
+
+func (x *Payment) GetCashReceived() float64 {
+	if x != nil {
+		return x.CashReceived
+	}
+	return 0
+}
+
+func (x *Payment) GetChangeAmount() float64 {
+	if x != nil {
+		return x.ChangeAmount
+	}
+	return 0
 }
 
 type CreateGatewayCheckoutRequest struct {
@@ -947,7 +963,7 @@ const file_payment_v1_payment_proto_rawDesc = "" +
 	"\x06status\x18\x06 \x01(\tR\x06status\x12/\n" +
 	"\bpayments\x18\a \x03(\v2\x13.payment.v1.PaymentR\bpayments\"@\n" +
 	"\x0fPaymentResponse\x12-\n" +
-	"\apayment\x18\x01 \x01(\v2\x13.payment.v1.PaymentR\apayment\"\xc7\x01\n" +
+	"\apayment\x18\x01 \x01(\v2\x13.payment.v1.PaymentR\apayment\"\x91\x02\n" +
 	"\aPayment\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\asale_id\x18\x02 \x01(\tR\x06saleId\x12%\n" +
@@ -956,7 +972,9 @@ const file_payment_v1_payment_proto_rawDesc = "" +
 	"\treference\x18\x05 \x01(\tR\treference\x12\x17\n" +
 	"\apaid_at\x18\x06 \x01(\tR\x06paidAt\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\a \x01(\tR\tcreatedAt\"7\n" +
+	"created_at\x18\a \x01(\tR\tcreatedAt\x12#\n" +
+	"\rcash_received\x18\b \x01(\x01R\fcashReceived\x12#\n" +
+	"\rchange_amount\x18\t \x01(\x01R\fchangeAmount\"7\n" +
 	"\x1cCreateGatewayCheckoutRequest\x12\x17\n" +
 	"\asale_id\x18\x01 \x01(\tR\x06saleId\"@\n" +
 	"\x1fGetGatewayCheckoutStatusRequest\x12\x1d\n" +

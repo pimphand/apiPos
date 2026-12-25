@@ -2,6 +2,10 @@ package gateway
 
 import (
 	"context"
+	"crypto/sha512"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -9,10 +13,13 @@ import (
 	"testing"
 	"time"
 
+	"apiPos/internal/accounting"
+	"apiPos/internal/apperror"
 	gormdb "apiPos/internal/database/gorm"
 	"apiPos/internal/repository"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -20,6 +27,118 @@ import (
 
 type lateRefundProvider struct {
 	refunds []RefundInput
+}
+
+type webhookTestProvider struct {
+	Provider
+	statusCalls int
+}
+
+func (p *webhookTestProvider) VerifyNotification(credentials Credentials, body []byte) (*ProviderStatus, error) {
+	return NewMidtrans(nil).VerifyNotification(credentials, body)
+}
+
+func (p *webhookTestProvider) GetStatus(context.Context, Credentials, string, string) (*ProviderStatus, error) {
+	p.statusCalls++
+	return nil, errors.New("webhook must not re-query provider status")
+}
+
+func TestHandleNotificationSettlesIdempotentlyFromSignedPayload(t *testing.T) {
+	db := gatewayTestDB(t)
+	store, _, sale, attempt := seedGatewayAttempt(t, db, "PENDING", "PENDING")
+	sale.Subtotal = sale.GrandTotal
+	require.NoError(t, db.Save(&sale).Error)
+
+	credentials := Credentials{MerchantID: "G123456789", ServerKey: "rotated-server-key", SignatureSecretKey: "old-signature-key"}
+	key := make([]byte, 32)
+	encrypted, err := encryptCredentials(key, credentials)
+	require.NoError(t, err)
+	require.NoError(t, db.Create(&gormdb.PaymentGatewayAccount{
+		ID: uuid.New(), StoreID: store.ID, Provider: ProviderMidtrans, Environment: EnvironmentSandbox,
+		Enabled: true, EncryptedCredentials: encrypted,
+	}).Error)
+	require.NoError(t, db.Create(&[]gormdb.ChartOfAccount{
+		{StoreID: store.ID, Code: accounting.CodeBank, Name: "Bank", AccountType: accounting.AccountTypeAsset, NormalBalance: accounting.NormalBalanceDebit, IsCashEquiv: true},
+		{StoreID: store.ID, Code: accounting.CodeSalesRevenue, Name: "Sales Revenue", AccountType: accounting.AccountTypeRevenue, NormalBalance: accounting.NormalBalanceCredit},
+	}).Error)
+
+	provider := &webhookTestProvider{Provider: NewMidtrans(nil)}
+	svc := &Service{
+		repos: repository.New(db), key: key, providers: map[string]Provider{ProviderMidtrans: provider},
+		posting: accounting.NewPostingService(db),
+	}
+	body := signedSettlementNotification(attempt.InternalOrderID, sale.GrandTotal, credentials)
+
+	result, err := svc.HandleNotification(context.Background(), body)
+	require.NoError(t, err)
+	require.True(t, result.Transitioned)
+	require.Equal(t, "PAID", result.Attempt.Status)
+	require.Zero(t, provider.statusCalls, "a verified notification must not depend on a second provider API request")
+
+	result, err = svc.HandleNotification(context.Background(), body)
+	require.NoError(t, err)
+	require.False(t, result.Transitioned)
+	require.Equal(t, "PAID", result.Attempt.Status)
+	require.Zero(t, provider.statusCalls)
+
+	var storedSale gormdb.Sale
+	require.NoError(t, db.First(&storedSale, "id = ?", sale.ID).Error)
+	require.Equal(t, "PAID", storedSale.Status)
+	var payments []gormdb.Payment
+	require.NoError(t, db.Where("sale_id = ?", sale.ID).Find(&payments).Error)
+	require.Len(t, payments, 1)
+	require.Equal(t, "QRIS", payments[0].PaymentMethod)
+	require.Equal(t, sale.GrandTotal, payments[0].Amount)
+}
+
+func TestHandleNotificationRejectsInvalidSignatureAndUnknownOrder(t *testing.T) {
+	db := gatewayTestDB(t)
+	store, _, sale, attempt := seedGatewayAttempt(t, db, "PENDING", "PENDING")
+	credentials := Credentials{MerchantID: "G123456789", ServerKey: "server-key", SignatureSecretKey: "signature-key"}
+	key := make([]byte, 32)
+	encrypted, err := encryptCredentials(key, credentials)
+	require.NoError(t, err)
+	require.NoError(t, db.Create(&gormdb.PaymentGatewayAccount{
+		ID: uuid.New(), StoreID: store.ID, Provider: ProviderMidtrans, Environment: EnvironmentSandbox,
+		Enabled: true, EncryptedCredentials: encrypted,
+	}).Error)
+	svc := &Service{repos: repository.New(db), key: key, providers: map[string]Provider{ProviderMidtrans: NewMidtrans(nil)}}
+
+	badSignature := signedSettlementNotification(attempt.InternalOrderID, sale.GrandTotal, credentials)
+	var payload map[string]any
+	require.NoError(t, json.Unmarshal(badSignature, &payload))
+	payload["signature_key"] = strings.Repeat("0", 128)
+	badSignature, err = json.Marshal(payload)
+	require.NoError(t, err)
+	_, err = svc.HandleNotification(context.Background(), badSignature)
+	require.Error(t, err)
+	require.Equal(t, codes.PermissionDenied, apperror.MapError(err).Code)
+
+	_, err = svc.HandleNotification(context.Background(), []byte(`{"order_id":"POS-not-found"}`))
+	require.Error(t, err)
+	require.Equal(t, codes.NotFound, apperror.MapError(err).Code)
+	_, err = svc.HandleNotification(context.Background(), []byte(`not-json`))
+	require.Error(t, err)
+	require.Equal(t, codes.InvalidArgument, apperror.MapError(err).Code)
+
+	var storedSale gormdb.Sale
+	require.NoError(t, db.First(&storedSale, "id = ?", sale.ID).Error)
+	require.Equal(t, "PENDING", storedSale.Status)
+	var paymentCount int64
+	require.NoError(t, db.Model(&gormdb.Payment{}).Where("sale_id = ?", sale.ID).Count(&paymentCount).Error)
+	require.Zero(t, paymentCount)
+}
+
+func signedSettlementNotification(orderID string, amount float64, credentials Credentials) []byte {
+	grossAmount := fmt.Sprintf("%.2f", amount)
+	signature := sha512.Sum512([]byte(orderID + "200" + grossAmount + credentials.ServerKey))
+	body, _ := json.Marshal(map[string]string{
+		"order_id": orderID, "merchant_id": credentials.MerchantID, "status_code": "200",
+		"gross_amount": grossAmount, "signature_key": hex.EncodeToString(signature[:]),
+		"transaction_status": "settlement", "fraud_status": "accept", "transaction_id": "midtrans-tx-1",
+		"payment_type": "qris", "currency": "IDR",
+	})
+	return body
 }
 
 func (p *lateRefundProvider) CreateCheckout(context.Context, Credentials, string, CheckoutInput) (*Checkout, error) {
@@ -160,6 +279,8 @@ func gatewayTestDB(t *testing.T) *gorm.DB {
 	require.NoError(t, db.AutoMigrate(
 		&gormdb.Store{}, &gormdb.Role{}, &gormdb.User{}, &gormdb.Sale{},
 		&gormdb.PaymentGatewayAccount{}, &gormdb.PaymentAttempt{}, &gormdb.SaleRefund{}, &gormdb.Payment{},
+		&gormdb.SaleItem{}, &gormdb.ShiftItem{}, &gormdb.KDSTicket{}, &gormdb.StorePaymentMethod{},
+		&gormdb.ChartOfAccount{}, &gormdb.AccountingPeriod{}, &gormdb.JournalEntry{}, &gormdb.JournalLine{},
 	))
 	t.Cleanup(func() {
 		if sqlDB, err := db.DB(); err == nil {

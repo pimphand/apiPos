@@ -14,6 +14,7 @@ import (
 
 	"apiPos/internal/auth"
 	gormdb "apiPos/internal/database/gorm"
+	"apiPos/internal/productsku"
 	"apiPos/internal/repository"
 	"apiPos/internal/sale"
 )
@@ -53,6 +54,38 @@ func TestRecipeSaleConsumesIngredientsAtomically(t *testing.T) {
 	require.NoError(t, svc.CancelSale(context.Background(), detail.Sale.ID.String(), cashier.ID.String(), store.ID.String(), "recipe stock regression"))
 	assert.EqualValues(t, 500, loadSKUStock(t, db, coffee))
 	assert.EqualValues(t, 500, loadSKUStock(t, db, sugar))
+}
+
+func TestProductSKUIsUniqueAcrossProductAndIngredientRecords(t *testing.T) {
+	db := recipeTestDB(t)
+	role := gormdb.Role{ID: uuid.New(), Name: "admin"}
+	require.NoError(t, db.Create(&role).Error)
+	tenant := seedTenant(t, db, role, "sku-namespace", 100)
+	existing := gormdb.ProductSKU{
+		ID: uuid.New(), StoreID: tenant.store.ID, ProductID: tenant.product.ID,
+		SKU: tenant.product.SKU, Unit: "pcs", IsActive: true,
+	}
+	require.NoError(t, db.Create(&existing).Error)
+	ingredientProduct := gormdb.Product{ID: uuid.New(), StoreID: tenant.store.ID, Name: "Coffee bean", IsActive: true}
+	require.NoError(t, db.Create(&ingredientProduct).Error)
+	legacyDuplicate := gormdb.ProductSKU{
+		ID: uuid.New(), StoreID: tenant.store.ID, ProductID: ingredientProduct.ID,
+		SKU: existing.SKU, Unit: "g", IsIngredient: true, IsActive: true,
+	}
+	require.NoError(t, db.Create(&legacyDuplicate).Error, "existing duplicate data stays untouched until a manual cleanup decision")
+	existing.Stock = 3
+	require.NoError(t, repository.NewProductSKURepository(db).Update(context.Background(), &existing), "editing an existing duplicate without changing its SKU remains possible")
+
+	duplicate := gormdb.ProductSKU{
+		ID: uuid.New(), StoreID: tenant.store.ID, ProductID: ingredientProduct.ID,
+		SKU: existing.SKU, Unit: "g", IsIngredient: true, IsActive: true,
+	}
+	err := repository.NewProductSKURepository(db).Create(context.Background(), &duplicate)
+
+	require.ErrorIs(t, err, repository.ErrDuplicateProductSKU)
+	var count int64
+	require.NoError(t, db.Model(&gormdb.ProductSKU{}).Where("store_id = ? AND lower(btrim(sku)) = lower(?)", tenant.store.ID, existing.SKU).Count(&count).Error)
+	assert.EqualValues(t, 2, count)
 }
 
 func TestRecipeSaleShortageRollsBackSaleAndStock(t *testing.T) {
@@ -109,8 +142,8 @@ func TestPendingOrdersCanMoveMergeAndSplit(t *testing.T) {
 	store, cashier, menu, output, _, _ := seedRecipeSale(t, db, 1000, 1000)
 	repos := repository.New(db)
 	svc := sale.NewService(repos)
-	tableA := gormdb.Table{ID: uuid.New(), StoreID: store.ID, Code: "A1", IsActive: true}
-	tableB := gormdb.Table{ID: uuid.New(), StoreID: store.ID, Code: "B1", IsActive: true}
+	tableA := gormdb.Table{ID: uuid.New(), StoreID: store.ID, Code: "A1", QRToken: uuid.NewString(), IsActive: true}
+	tableB := gormdb.Table{ID: uuid.New(), StoreID: store.ID, Code: "B1", QRToken: uuid.NewString(), IsActive: true}
 	require.NoError(t, db.Create(&[]gormdb.Table{tableA, tableB}).Error)
 	request := func(quantity int32, tableID uuid.UUID) sale.CreateSaleRequest {
 		return sale.CreateSaleRequest{
@@ -188,6 +221,20 @@ func TestDeleteRecipeCopiesAvailableQuantityToDirectStock(t *testing.T) {
 	assert.EqualValues(t, 5, product.Stock)
 }
 
+func TestDeletingLastSellableRecipeSKUDeactivatesParentProduct(t *testing.T) {
+	db := recipeTestDB(t)
+	store, _, menu, output, _, _ := seedRecipeSale(t, db, 500, 500)
+	service := productsku.NewService(repository.NewProductSKURepository(db), repository.NewRecipeRepository(db))
+	require.NoError(t, service.DeleteProductSKU(context.Background(), output.ID.String()))
+
+	var product gormdb.Product
+	require.NoError(t, db.Where("id = ? AND store_id = ?", menu.ID, store.ID).First(&product).Error)
+	assert.False(t, product.IsActive)
+	var sku gormdb.ProductSKU
+	require.NoError(t, db.Where("id = ? AND store_id = ?", output.ID, store.ID).First(&sku).Error)
+	assert.False(t, sku.IsActive)
+}
+
 func TestProductConfigurationSavesRecipeAndDirectStockTransitionAtomically(t *testing.T) {
 	db := recipeTestDB(t)
 	store := gormdb.Store{ID: uuid.New(), Name: "Product config store", IsActive: true, IsVerified: true}
@@ -206,13 +253,13 @@ func TestProductConfigurationSavesRecipeAndDirectStockTransitionAtomically(t *te
 		RecipeIngredients: []repository.RecipeComponent{{IngredientSKUID: ingredient.ID, Quantity: 100}},
 	}}, nil))
 
-	var output gormdb.ProductSKU
-	require.NoError(t, db.Where("product_id = ?", menu.ID).First(&output).Error)
+	output, err := repository.New(db).ProductSKU.GetBySKUInStore(context.Background(), "LATTE-1", store.ID.String())
+	require.NoError(t, err)
 	assert.Equal(t, "RECIPE", output.StockTrackingMode)
 	assert.EqualValues(t, 3, output.Stock)
 
 	menu.Stock = 3
-	toDirect := output
+	toDirect := *output
 	toDirect.Stock = output.Stock
 	manual := false
 	require.NoError(t, repository.SaveProductConfiguration(context.Background(), db, &menu, []repository.ProductSKUConfiguration{{
@@ -323,7 +370,7 @@ func seedRecipeSale(t *testing.T, db *gorm.DB, coffeeStock, sugarStock int32) (g
 	coffeeProduct := gormdb.Product{ID: uuid.New(), StoreID: store.ID, CategoryID: category.ID, Name: "Coffee", IsActive: true}
 	sugarProduct := gormdb.Product{ID: uuid.New(), StoreID: store.ID, CategoryID: category.ID, Name: "Palm Sugar", IsActive: true}
 	require.NoError(t, db.Create(&[]gormdb.Product{menu, coffeeProduct, sugarProduct}).Error)
-	output := gormdb.ProductSKU{ID: uuid.New(), StoreID: store.ID, ProductID: menu.ID, SKU: "MENU-1", Unit: "pcs", StockTrackingMode: "RECIPE", IsActive: true}
+	output := gormdb.ProductSKU{ID: uuid.New(), StoreID: store.ID, ProductID: menu.ID, SKU: "MENU-1", Unit: "pcs", SellingPrice: 25000, StockTrackingMode: "RECIPE", IsActive: true}
 	coffee := gormdb.ProductSKU{ID: uuid.New(), StoreID: store.ID, ProductID: coffeeProduct.ID, SKU: "COFFEE-1", Unit: "g", Stock: coffeeStock, CostPrice: 150, IsActive: true, IsIngredient: true}
 	sugar := gormdb.ProductSKU{ID: uuid.New(), StoreID: store.ID, ProductID: sugarProduct.ID, SKU: "SUGAR-1", Unit: "g", Stock: sugarStock, CostPrice: 18, IsActive: true, IsIngredient: true}
 	require.NoError(t, db.Create(&[]gormdb.ProductSKU{output, coffee, sugar}).Error)

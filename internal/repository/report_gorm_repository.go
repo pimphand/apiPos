@@ -24,6 +24,7 @@ type ReportParams struct {
 	StoreID   string
 	CashierID string
 	Limit     int32
+	TimeZone  string
 }
 
 // DailySalesReport holds daily sales report data
@@ -70,22 +71,26 @@ func NewReportRepository(db *gorm.DB) ReportRepository {
 func (r *ReportRepo) GetDailySalesReport(ctx context.Context, params ReportParams) ([]DailySalesReport, error) {
 	var results []DailySalesReport
 
+	zone := params.TimeZone
+	if zone == "" {
+		zone = "Asia/Jakarta"
+	}
 	query := r.WithContext(ctx).
 		Model(&gormdb.Sale{}).
-		Select("DATE(created_at) as date, COUNT(*) as total_sales, COALESCE(SUM(grand_total), 0) as total_amount").
+		Select("DATE(created_at AT TIME ZONE ?) as date, COUNT(*) as total_sales, COALESCE(SUM(grand_total), 0) as total_amount", zone).
 		Where("status = ?", "PAID")
 
 	if params.StartDate != "" {
 		query = query.Where("created_at >= ?", params.StartDate)
 	}
 	if params.EndDate != "" {
-		query = query.Where("created_at <= ?", params.EndDate)
+		query = query.Where("created_at < ?", params.EndDate)
 	}
 	if params.StoreID != "" {
 		query = query.Where("store_id = ?", params.StoreID)
 	}
 
-	err := query.Group("DATE(created_at)").Order("date DESC").Find(&results).Error
+	err := query.Group("date").Order("date DESC").Find(&results).Error
 	return results, err
 }
 
@@ -100,7 +105,7 @@ func (r *ReportRepo) GetSalesByDateRange(ctx context.Context, params ReportParam
 		query = query.Where("created_at >= ?", params.StartDate)
 	}
 	if params.EndDate != "" {
-		query = query.Where("created_at <= ?", params.EndDate)
+		query = query.Where("created_at < ?", params.EndDate)
 	}
 	if params.StoreID != "" {
 		query = query.Where("store_id = ?", params.StoreID)
@@ -128,7 +133,7 @@ func (r *ReportRepo) GetTopSellingProducts(ctx context.Context, params ReportPar
 		query = query.Where("sales.created_at >= ?", params.StartDate)
 	}
 	if params.EndDate != "" {
-		query = query.Where("sales.created_at <= ?", params.EndDate)
+		query = query.Where("sales.created_at < ?", params.EndDate)
 	}
 	if params.StoreID != "" {
 		query = query.Where("sales.store_id = ?", params.StoreID)
@@ -180,7 +185,7 @@ func (r *ReportRepo) GetPaymentMethodSummary(ctx context.Context, params ReportP
 		query = query.Where("paid_at >= ?", params.StartDate)
 	}
 	if params.EndDate != "" {
-		query = query.Where("paid_at <= ?", params.EndDate)
+		query = query.Where("paid_at < ?", params.EndDate)
 	}
 	if params.StoreID != "" {
 		query = query.Where("store_id = ?", params.StoreID)

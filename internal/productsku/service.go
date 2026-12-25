@@ -3,6 +3,8 @@ package productsku
 import (
 	"context"
 	"errors"
+	"math"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -52,8 +54,16 @@ type Recipe struct {
 
 // CreateProductSKU creates a new product SKU
 func (s *Service) CreateProductSKU(ctx context.Context, productID, sku, barcode, variant, color, size, unit string, costPrice, sellingPrice float64, stock, minimumStock int32, weight, volume float64, expiryDate *time.Time, batchNumber, location, imageURL string, isActive bool, metadata map[string]string) (*gormdb.ProductSKU, error) {
+	productUUID, err := uuid.Parse(productID)
+	if err != nil {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid product ID", nil)
+	}
+	sku = strings.TrimSpace(sku)
+	if sku == "" || len(sku) > 100 || !validSKUValues(costPrice, sellingPrice, weight, volume) || stock < 0 || minimumStock < 0 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "SKU is required; prices, stock, weight, and volume must be valid and non-negative", nil)
+	}
 	productSKU := &gormdb.ProductSKU{
-		ProductID:         uuid.MustParse(productID),
+		ProductID:         productUUID,
 		SKU:               sku,
 		Barcode:           barcode,
 		Variant:           variant,
@@ -82,7 +92,7 @@ func (s *Service) CreateProductSKU(ctx context.Context, productID, sku, barcode,
 	}
 
 	if err := s.productSKURepo.Create(ctx, productSKU); err != nil {
-		return nil, err
+		return nil, mapProductSKUError(err)
 	}
 
 	realtime.PublishFromContext(ctx, realtime.Event{
@@ -276,6 +286,9 @@ func (s *Service) DeleteRecipe(ctx context.Context, storeID, outputSKUID string)
 
 // UpdateProductSKU updates a product SKU
 func (s *Service) UpdateProductSKU(ctx context.Context, id, sku, barcode, variant, color, size, unit string, costPrice, sellingPrice float64, stock, minimumStock int32, weight, volume float64, expiryDate *time.Time, batchNumber, location, imageURL string, isActive bool, metadata map[string]string) (*gormdb.ProductSKU, error) {
+	if !validSKUValues(costPrice, sellingPrice, weight, volume) || stock < 0 || minimumStock < 0 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "SKU prices, stock, weight, and volume must be valid and non-negative", nil)
+	}
 	productSKUID, err := uuid.Parse(id)
 	if err != nil {
 		return nil, err
@@ -344,7 +357,7 @@ func (s *Service) UpdateProductSKU(ctx context.Context, id, sku, barcode, varian
 	}
 
 	if err := s.productSKURepo.Update(ctx, productSKU); err != nil {
-		return nil, err
+		return nil, mapProductSKUError(err)
 	}
 
 	realtime.PublishFromContext(ctx, realtime.Event{
@@ -354,6 +367,22 @@ func (s *Service) UpdateProductSKU(ctx context.Context, id, sku, barcode, varian
 	})
 
 	return productSKU, nil
+}
+
+func mapProductSKUError(err error) error {
+	if errors.Is(err, repository.ErrDuplicateProductSKU) {
+		return apperror.Wrap(apperror.ErrAlreadyExists, "Product SKU already exists", err)
+	}
+	return err
+}
+
+func validSKUValues(values ...float64) bool {
+	for _, value := range values {
+		if math.IsNaN(value) || math.IsInf(value, 0) || value < 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // DeleteProductSKU deletes a product SKU

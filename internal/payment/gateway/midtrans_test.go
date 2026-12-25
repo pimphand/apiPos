@@ -73,9 +73,9 @@ func TestMidtransStatusCarriesBankConfirmedRefundKeys(t *testing.T) {
 	require.Equal(t, []ProviderRefund{{RefundKey: "refund-123", BankConfirmedAt: "2026-12-24 10:30:00"}}, status.Refunds)
 }
 
-func TestMidtransNotificationUsesSignatureSecretKey(t *testing.T) {
-	credentials := Credentials{ServerKey: "server-key-is-not-the-signature-key", SignatureSecretKey: "signature-secret"}
-	input := "order-123200110000.00" + credentials.SignatureSecretKey
+func TestMidtransNotificationUsesServerKey(t *testing.T) {
+	credentials := Credentials{ServerKey: "current-server-key", SignatureSecretKey: "stale-signature-key"}
+	input := "order-123200110000.00" + credentials.ServerKey
 	hash := sha512.Sum512([]byte(input))
 	body, err := json.Marshal(map[string]string{
 		"order_id": "order-123", "merchant_id": "G123456789", "status_code": "200", "gross_amount": "110000.00",
@@ -89,7 +89,7 @@ func TestMidtransNotificationUsesSignatureSecretKey(t *testing.T) {
 	require.Equal(t, "G123456789", status.MerchantID)
 	require.Equal(t, "settlement", status.Status)
 
-	credentials.SignatureSecretKey = "wrong-secret"
+	credentials.ServerKey = "rotated-server-key"
 	_, err = NewMidtrans(nil).VerifyNotification(credentials, body)
 	require.Error(t, err)
 }

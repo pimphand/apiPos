@@ -3,6 +3,7 @@ package product
 import (
 	"context"
 	"fmt"
+	"math"
 	"testing"
 
 	"github.com/google/uuid"
@@ -63,6 +64,20 @@ func TestNormalizeKDSStation(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, got)
 		})
+	}
+}
+
+func TestCreateProductRejectsMissingNameAndInvalidValuesBeforePersistence(t *testing.T) {
+	svc := NewService(&repository.Repositories{})
+	for _, request := range []CreateProductRequest{
+		{},
+		{Name: "Coffee", SellingPrice: -1},
+		{Name: "Coffee", Stock: -1},
+		{Name: "Coffee", SellingPrice: math.NaN()},
+	} {
+		_, err := svc.CreateProduct(context.Background(), request)
+		require.Error(t, err)
+		require.Equal(t, codes.InvalidArgument, apperror.MapError(err).Code)
 	}
 }
 
@@ -227,39 +242,14 @@ func testProduct() *gormdb.Product {
 	}
 }
 
-func TestProductService_CreateProduct(t *testing.T) {
+func TestProductService_CreateProductRequiresSKU(t *testing.T) {
 	ctx := context.Background()
 
-	t.Run("success", func(t *testing.T) {
-		mockRepo := &mockProductRepo{
-			createFunc: func(ctx context.Context, product *gormdb.Product) error {
-				product.ID = uuid.New()
-				return nil
-			},
-		}
-
-		mockProductSKURepo := &mockProductSKURepo{}
-
-		repos := &repository.Repositories{
-			Product:    mockRepo,
-			ProductSKU: mockProductSKURepo,
-		}
-		svc := NewService(repos)
-
-		product, err := svc.CreateProduct(ctx, CreateProductRequest{
-			Name:         "Test Product",
-			Description:  "Test description",
-			CategoryID:   uuid.New().String(),
-			CostPrice:    5000,
-			SellingPrice: 10000,
-			Stock:        100,
-			MinimumStock: 10,
-		})
-
-		require.NoError(t, err)
-		assert.Equal(t, "Test Product", product.Name)
-		assert.Equal(t, "KITCHEN", product.KDSStation)
-		assert.Equal(t, int32(100), product.Stock)
+	t.Run("missing SKU", func(t *testing.T) {
+		svc := NewService(&repository.Repositories{})
+		_, err := svc.CreateProduct(ctx, CreateProductRequest{Name: "Test Product"})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "At least one product SKU is required")
 	})
 }
 

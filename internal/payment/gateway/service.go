@@ -213,9 +213,10 @@ func (s *Service) SaveAccount(ctx context.Context, provider, environment string,
 	if provider != ProviderMidtrans || !validEnvironment(environment) {
 		return apperror.Wrap(apperror.ErrInvalidRequest, "Unsupported payment gateway or environment", nil)
 	}
-	if strings.TrimSpace(credentials.MerchantID) == "" || strings.TrimSpace(credentials.ServerKey) == "" || strings.TrimSpace(credentials.ClientKey) == "" || strings.TrimSpace(credentials.SignatureSecretKey) == "" {
-		return apperror.Wrap(apperror.ErrInvalidRequest, "Midtrans Merchant ID, Server Key, Client Key, and Signature Secret Key are required", nil)
+	if strings.TrimSpace(credentials.MerchantID) == "" || strings.TrimSpace(credentials.ServerKey) == "" || strings.TrimSpace(credentials.ClientKey) == "" {
+		return apperror.Wrap(apperror.ErrInvalidRequest, "Midtrans Merchant ID, Server Key, and Client Key are required", nil)
 	}
+	credentials.SignatureSecretKey = credentials.ServerKey
 	if s.keyErr != nil {
 		return apperror.Wrap(apperror.ErrFailedPrecondition, "Payment credential encryption is not configured", s.keyErr)
 	}
@@ -678,14 +679,7 @@ func (s *Service) HandleNotification(ctx context.Context, body []byte) (*Notific
 	if notification.OrderID != attempt.InternalOrderID || !matchesMerchant(credentials, notification) || !matchesExpected(&attempt, notification) {
 		return nil, apperror.Wrap(apperror.ErrFailedPrecondition, "Provider notification does not match payment attempt", nil)
 	}
-	status, err := provider.GetStatus(ctx, credentials, attempt.Environment, attempt.InternalOrderID)
-	if err != nil {
-		return nil, apperror.Wrap(apperror.ErrInternal, "Could not confirm payment status with provider", err)
-	}
-	if !matchesMerchant(credentials, status) {
-		return nil, apperror.Wrap(apperror.ErrFailedPrecondition, "Provider merchant does not match payment attempt", nil)
-	}
-	transitioned, err := s.applyProviderStatus(ctx, &attempt, status)
+	transitioned, err := s.applyProviderStatus(ctx, &attempt, notification)
 	if err != nil {
 		return nil, err
 	}

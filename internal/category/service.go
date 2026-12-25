@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -40,6 +41,10 @@ func NewService(repos *repository.Repositories) *Service {
 
 // CreateCategory creates a new category (tenant-scoped).
 func (s *Service) CreateCategory(ctx context.Context, name, description string) (*gormdb.Category, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || len(name) > 100 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Category name is required and must be at most 100 characters", nil)
+	}
 	// Check if category with same name exists
 	result, err := s.ListCategories(ctx, "", 1, 1000)
 	if err != nil {
@@ -124,6 +129,10 @@ func (s *Service) ListCategories(ctx context.Context, isActive string, page, per
 
 // UpdateCategory updates a category
 func (s *Service) UpdateCategory(ctx context.Context, idStr, name, description string, isActive bool) (*gormdb.Category, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || len(name) > 100 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Category name is required and must be at most 100 characters", nil)
+	}
 	if !isValidUUID(idStr) {
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid category ID format", fmt.Errorf("id: %s", idStr))
 	}

@@ -83,7 +83,7 @@ func (r *InventoryRepo) ListTransactions(ctx context.Context, params InventoryLi
 	}
 
 	normalized := PaginationParams{Page: params.Page, PerPage: params.PerPage}.normalize()
-	err := query.Order("created_at DESC").
+	err := query.Preload("Product", "store_id = ?", params.StoreID).Order("created_at DESC").
 		Offset(normalized.offset()).
 		Limit(normalized.limit()).
 		Find(&txns).Error
