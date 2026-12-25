@@ -12425,6 +12425,14 @@
         "qris_available": {
           "type": "boolean",
           "description": "Whether QRIS is enabled and backed by an active payment gateway."
+        },
+        "cashier_payment_available": {
+          "type": "boolean",
+          "description": "Whether counter payment is enabled for this store."
+        },
+        "store_address": {
+          "type": "string",
+          "description": "Store address for the public order details sheet."
         }
       }
     },
@@ -12472,6 +12480,9 @@
         "available": {
           "type": "boolean",
           "description": "True when the variant is active AND has stock > 0 at menu load time."
+        },
+        "image_url": {
+          "type": "string"
         }
       }
     },
@@ -12501,6 +12512,13 @@
           "items": {
             "$ref": "#/definitions/v1PublicVariant"
           }
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "selling_price": {
+          "type": "number",
+          "format": "double"
         }
       }
     },

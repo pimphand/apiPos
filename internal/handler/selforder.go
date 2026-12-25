@@ -108,6 +108,7 @@ func (h *SelfOrderHandler) ResolveTable(ctx context.Context, req *selforderv1.Re
 			SelfOrderEnabled:        info.Setting != nil && info.Setting.SelfOrderEnabled,
 			QrisAvailable:           info.QRISAvailable,
 			CashierPaymentAvailable: info.CashierPaymentAvailable,
+			StoreAddress:            info.Store.Address,
 		},
 	}, nil
 }
@@ -145,6 +146,7 @@ func (h *SelfOrderHandler) GetPublicMenu(ctx context.Context, req *selforderv1.G
 			CategoryId:   p.Product.CategoryID.String(),
 			CategoryName: p.CategoryName,
 			Available:    p.Product.Stock > 0,
+			SellingPrice: p.Product.SellingPrice,
 		}
 		for _, sku := range p.Variants {
 			if proto.ImageUrl == "" {
@@ -158,6 +160,7 @@ func (h *SelfOrderHandler) GetPublicMenu(ctx context.Context, req *selforderv1.G
 				Size:         sku.Size,
 				SellingPrice: sku.SellingPrice,
 				Available:    sku.IsActive && sku.Stock > 0,
+				ImageUrl:     sku.ImageURL,
 			})
 		}
 		resp.Products = append(resp.Products, proto)

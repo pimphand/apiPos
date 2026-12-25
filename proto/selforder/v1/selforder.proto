@@ -98,6 +98,7 @@ message TableInfo {
   bool qris_available = 7;
   // Whether counter payment is enabled for this store.
   bool cashier_payment_available = 8;
+  string store_address = 9;
 }
 
 message TableInfoResponse {
@@ -133,6 +134,7 @@ message PublicProduct {
   string image_url = 6;
   repeated PublicVariant variants = 7;
   bool available = 8;
+  double selling_price = 9;
 }
 
 message PublicVariant {
@@ -144,6 +146,7 @@ message PublicVariant {
   double selling_price = 6;
   // True when the variant is active AND has stock > 0 at menu load time.
   bool available = 7;
+  string image_url = 8;
 }
 
 message CreatePublicOrderRequest {

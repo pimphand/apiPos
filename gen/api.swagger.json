@@ -13792,6 +13792,10 @@
         },
         "available": {
           "type": "boolean"
+        },
+        "sellingPrice": {
+          "type": "number",
+          "format": "double"
         }
       }
     },
@@ -13847,6 +13851,9 @@
         "available": {
           "type": "boolean",
           "description": "True when the variant is active AND has stock \u003e 0 at menu load time."
+        },
+        "imageUrl": {
+          "type": "string"
         }
       }
     },
@@ -15640,6 +15647,9 @@
         "cashierPaymentAvailable": {
           "type": "boolean",
           "description": "Whether counter payment is enabled for this store."
+        },
+        "storeAddress": {
+          "type": "string"
         }
       }
     },

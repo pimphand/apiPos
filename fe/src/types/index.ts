@@ -946,6 +946,7 @@ export interface PublicTableInfo {
   self_order_enabled: boolean;
   qris_available: boolean;
   cashier_payment_available: boolean;
+  store_address: string;
 }
 
 export interface PublicCategory {
@@ -961,6 +962,7 @@ export interface PublicVariant {
   size: string;
   selling_price: number;
   available: boolean;
+  image_url: string;
 }
 
 export interface PublicProduct {
@@ -971,6 +973,7 @@ export interface PublicProduct {
   category_name: string;
   image_url: string;
   available: boolean;
+  selling_price: number;
   variants: PublicVariant[];
 }
 

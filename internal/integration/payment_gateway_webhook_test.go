@@ -35,9 +35,20 @@ func TestMidtransSettlementThroughHTTPHandlerIsIdempotent(t *testing.T) {
 	require.NoError(t, db.Create(&store).Error)
 	sale := gormdb.Sale{
 		ID: uuid.New(), StoreID: store.ID, InvoiceNumber: "WEBHOOK-" + uuid.NewString(),
-		Status: "PENDING", Subtotal: 23310, GrandTotal: 23310, OrderSource: "CASHIER",
+		Status: "PENDING", Subtotal: 23310, GrandTotal: 23310, OrderSource: "SELF_ORDER",
+		OrderChannel: "DINE_IN", OrderStatus: "ORDERED", TableNo: "BB3",
 	}
 	require.NoError(t, db.Create(&sale).Error)
+	product := gormdb.Product{ID: uuid.New(), StoreID: store.ID, Name: "Webhook stock check", SellingPrice: 23310, Stock: 4, IsActive: true}
+	require.NoError(t, db.Create(&product).Error)
+	require.NoError(t, db.Create(&gormdb.SaleItem{
+		ID: uuid.New(), SaleID: sale.ID, StoreID: store.ID, ProductID: product.ID,
+		Quantity: 1, UnitPrice: 23310, Subtotal: 23310,
+	}).Error)
+	require.NoError(t, db.Create(&gormdb.InventoryTransaction{
+		ID: uuid.New(), ProductID: product.ID, StoreID: store.ID, Type: "SALE", Quantity: 1,
+		ReferenceType: "SELF_ORDER", ReferenceID: sale.ID, BeforeStock: 5, AfterStock: 4,
+	}).Error)
 	attempt := gormdb.PaymentAttempt{
 		ID: uuid.New(), StoreID: store.ID, SaleID: sale.ID, Provider: gateway.ProviderMidtrans,
 		Environment: gateway.EnvironmentSandbox, InternalOrderID: "POS-" + uuid.NewString(),
@@ -89,6 +100,13 @@ func TestMidtransSettlementThroughHTTPHandlerIsIdempotent(t *testing.T) {
 	require.Len(t, payments, 1)
 	require.Equal(t, "QRIS", payments[0].PaymentMethod)
 	require.Equal(t, sale.GrandTotal, payments[0].Amount)
+	var storedProduct gormdb.Product
+	require.NoError(t, db.First(&storedProduct, "id = ?", product.ID).Error)
+	require.EqualValues(t, 4, storedProduct.Stock, "settlement must not reserve self-order stock a second time")
+	var inventoryCount int64
+	require.NoError(t, db.Model(&gormdb.InventoryTransaction{}).
+		Where("reference_id = ? AND reference_type = ? AND type = ?", sale.ID, "SELF_ORDER", "SALE").Count(&inventoryCount).Error)
+	require.EqualValues(t, 1, inventoryCount)
 }
 
 func signedHTTPSettlement(orderID, serverKey string, amount float64) []byte {

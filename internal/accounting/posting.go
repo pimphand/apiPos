@@ -251,10 +251,8 @@ func (p *PostingService) PostSale(ctx context.Context, tx *gorm.DB, sale *gormdb
 	}
 	cogs = cogs.Round(2)
 
-	// Revenue = subtotal - discount, tax, and cash are rounded at the 2dp
-	// boundary so debit/credit legs always balance even when float64 inputs
-	// (or split payments) have rounding artifacts.
-	rev := COGSMoney(sale.Subtotal - sale.Discount)
+	// Include service charge in revenue so the journal balances with the paid total.
+	rev := COGSMoney(sale.Subtotal - sale.Discount + sale.ServiceCharge)
 	taxAmt := COGSMoney(sale.Tax)
 	cashTotal := rev.Add(taxAmt)
 
