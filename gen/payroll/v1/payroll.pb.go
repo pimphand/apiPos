@@ -211,13 +211,16 @@ func (x *CreatePayrollRunRequest) GetAdjustments() []*PayrollAdjustment {
 }
 
 type PayrollAdjustment struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	EmployeeId    string                 `protobuf:"bytes,1,opt,name=employee_id,json=employeeId,proto3" json:"employee_id,omitempty"`
-	ItemType      string                 `protobuf:"bytes,2,opt,name=item_type,json=itemType,proto3" json:"item_type,omitempty"`
-	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
-	Amount        string                 `protobuf:"bytes,4,opt,name=amount,proto3" json:"amount,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                  protoimpl.MessageState `protogen:"open.v1"`
+	EmployeeId             string                 `protobuf:"bytes,1,opt,name=employee_id,json=employeeId,proto3" json:"employee_id,omitempty"`
+	ItemType               string                 `protobuf:"bytes,2,opt,name=item_type,json=itemType,proto3" json:"item_type,omitempty"`
+	Description            string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	Amount                 string                 `protobuf:"bytes,4,opt,name=amount,proto3" json:"amount,omitempty"`
+	DeductionCategory      string                 `protobuf:"bytes,5,opt,name=deduction_category,json=deductionCategory,proto3" json:"deduction_category,omitempty"`
+	LegalBasis             string                 `protobuf:"bytes,6,opt,name=legal_basis,json=legalBasis,proto3" json:"legal_basis,omitempty"`
+	AuthorizationReference string                 `protobuf:"bytes,7,opt,name=authorization_reference,json=authorizationReference,proto3" json:"authorization_reference,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *PayrollAdjustment) Reset() {
@@ -274,6 +277,27 @@ func (x *PayrollAdjustment) GetDescription() string {
 func (x *PayrollAdjustment) GetAmount() string {
 	if x != nil {
 		return x.Amount
+	}
+	return ""
+}
+
+func (x *PayrollAdjustment) GetDeductionCategory() string {
+	if x != nil {
+		return x.DeductionCategory
+	}
+	return ""
+}
+
+func (x *PayrollAdjustment) GetLegalBasis() string {
+	if x != nil {
+		return x.LegalBasis
+	}
+	return ""
+}
+
+func (x *PayrollAdjustment) GetAuthorizationReference() string {
+	if x != nil {
+		return x.AuthorizationReference
 	}
 	return ""
 }
@@ -995,15 +1019,18 @@ func (x *PayrollRun) GetCreatedAt() string {
 }
 
 type PayrollItem struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	EmployeeId    string                 `protobuf:"bytes,2,opt,name=employee_id,json=employeeId,proto3" json:"employee_id,omitempty"`
-	EmployeeName  string                 `protobuf:"bytes,3,opt,name=employee_name,json=employeeName,proto3" json:"employee_name,omitempty"`
-	ItemType      string                 `protobuf:"bytes,4,opt,name=item_type,json=itemType,proto3" json:"item_type,omitempty"`
-	Description   string                 `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
-	Amount        string                 `protobuf:"bytes,6,opt,name=amount,proto3" json:"amount,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                  protoimpl.MessageState `protogen:"open.v1"`
+	Id                     string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	EmployeeId             string                 `protobuf:"bytes,2,opt,name=employee_id,json=employeeId,proto3" json:"employee_id,omitempty"`
+	EmployeeName           string                 `protobuf:"bytes,3,opt,name=employee_name,json=employeeName,proto3" json:"employee_name,omitempty"`
+	ItemType               string                 `protobuf:"bytes,4,opt,name=item_type,json=itemType,proto3" json:"item_type,omitempty"`
+	Description            string                 `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
+	Amount                 string                 `protobuf:"bytes,6,opt,name=amount,proto3" json:"amount,omitempty"`
+	DeductionCategory      string                 `protobuf:"bytes,7,opt,name=deduction_category,json=deductionCategory,proto3" json:"deduction_category,omitempty"`
+	LegalBasis             string                 `protobuf:"bytes,8,opt,name=legal_basis,json=legalBasis,proto3" json:"legal_basis,omitempty"`
+	AuthorizationReference string                 `protobuf:"bytes,9,opt,name=authorization_reference,json=authorizationReference,proto3" json:"authorization_reference,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *PayrollItem) Reset() {
@@ -1078,121 +1105,87 @@ func (x *PayrollItem) GetAmount() string {
 	return ""
 }
 
+func (x *PayrollItem) GetDeductionCategory() string {
+	if x != nil {
+		return x.DeductionCategory
+	}
+	return ""
+}
+
+func (x *PayrollItem) GetLegalBasis() string {
+	if x != nil {
+		return x.LegalBasis
+	}
+	return ""
+}
+
+func (x *PayrollItem) GetAuthorizationReference() string {
+	if x != nil {
+		return x.AuthorizationReference
+	}
+	return ""
+}
+
 var File_payroll_v1_payroll_proto protoreflect.FileDescriptor
 
 const file_payroll_v1_payroll_proto_rawDesc = "" +
-	"\n" +
-	"\x18payroll/v1/payroll.proto\x12\n" +
-	"payroll.v1\x1a\x1cgoogle/api/annotations.proto\"\xa1\x01\n" +
-	"\x16SetCompensationRequest\x12\x1f\n" +
-	"\vemployee_id\x18\x01 \x01(\tR\n" +
-	"employeeId\x12\x1f\n" +
-	"\vbase_salary\x18\x02 \x01(\tR\n" +
-	"baseSalary\x12\x1e\n" +
-	"\n" +
-	"allowances\x18\x03 \x01(\tR\n" +
-	"allowances\x12%\n" +
-	"\x0eeffective_from\x18\x04 \x01(\tR\reffectiveFrom\"i\n" +
-	"\x17ListCompensationRequest\x12\x1f\n" +
-	"\vemployee_id\x18\x01 \x01(\tR\n" +
-	"employeeId\x12\x12\n" +
-	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x19\n" +
-	"\bper_page\x18\x03 \x01(\x05R\aperPage\"\x9c\x01\n" +
-	"\x17CreatePayrollRunRequest\x12!\n" +
-	"\fperiod_start\x18\x01 \x01(\tR\vperiodStart\x12\x1d\n" +
-	"\n" +
-	"period_end\x18\x02 \x01(\tR\tperiodEnd\x12?\n" +
-	"\vadjustments\x18\x03 \x03(\v2\x1d.payroll.v1.PayrollAdjustmentR\vadjustments\"\x8b\x01\n" +
-	"\x11PayrollAdjustment\x12\x1f\n" +
-	"\vemployee_id\x18\x01 \x01(\tR\n" +
-	"employeeId\x12\x1b\n" +
-	"\titem_type\x18\x02 \x01(\tR\bitemType\x12 \n" +
-	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x16\n" +
-	"\x06amount\x18\x04 \x01(\tR\x06amount\"G\n" +
-	"\x16ListPayrollRunsRequest\x12\x12\n" +
-	"\x04page\x18\x01 \x01(\x05R\x04page\x12\x19\n" +
-	"\bper_page\x18\x02 \x01(\x05R\aperPage\"*\n" +
-	"\x18ApprovePayrollRunRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"(\n" +
-	"\x16MarkPayrollPaidRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"K\n" +
-	"\x11GetPayslipRequest\x12\x15\n" +
-	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1f\n" +
-	"\vemployee_id\x18\x02 \x01(\tR\n" +
-	"employeeId\"\\\n" +
-	"\x14CompensationResponse\x12D\n" +
-	"\fcompensation\x18\x01 \x01(\v2 .payroll.v1.EmployeeCompensationR\fcompensation\"\xb0\x01\n" +
-	"\x18ListCompensationResponse\x12D\n" +
-	"\fcompensation\x18\x01 \x03(\v2 .payroll.v1.EmployeeCompensationR\fcompensation\x12\x1f\n" +
-	"\vtotal_count\x18\x02 \x01(\x03R\n" +
-	"totalCount\x12\x12\n" +
-	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x19\n" +
-	"\bper_page\x18\x04 \x01(\x05R\aperPage\">\n" +
-	"\x12PayrollRunResponse\x12(\n" +
-	"\x03run\x18\x01 \x01(\v2\x16.payroll.v1.PayrollRunR\x03run\"\x95\x01\n" +
-	"\x17ListPayrollRunsResponse\x12*\n" +
-	"\x04runs\x18\x01 \x03(\v2\x16.payroll.v1.PayrollRunR\x04runs\x12\x1f\n" +
-	"\vtotal_count\x18\x02 \x01(\x03R\n" +
-	"totalCount\x12\x12\n" +
-	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x19\n" +
-	"\bper_page\x18\x04 \x01(\x05R\aperPage\"\xff\x02\n" +
-	"\x0fPayslipResponse\x12\x15\n" +
-	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1f\n" +
-	"\vemployee_id\x18\x02 \x01(\tR\n" +
-	"employeeId\x12#\n" +
-	"\remployee_name\x18\x03 \x01(\tR\femployeeName\x12\x1f\n" +
-	"\vemployee_no\x18\x04 \x01(\tR\n" +
-	"employeeNo\x12!\n" +
-	"\fperiod_start\x18\x05 \x01(\tR\vperiodStart\x12\x1d\n" +
-	"\n" +
-	"period_end\x18\x06 \x01(\tR\tperiodEnd\x12\x16\n" +
-	"\x06status\x18\a \x01(\tR\x06status\x12\x1f\n" +
-	"\vgross_total\x18\b \x01(\tR\n" +
-	"grossTotal\x12'\n" +
-	"\x0fdeduction_total\x18\t \x01(\tR\x0edeductionTotal\x12\x1b\n" +
-	"\tnet_total\x18\n" +
-	" \x01(\tR\bnetTotal\x12-\n" +
-	"\x05items\x18\v \x03(\v2\x17.payroll.v1.PayrollItemR\x05items\"\xaf\x01\n" +
-	"\x14EmployeeCompensation\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
-	"\vemployee_id\x18\x02 \x01(\tR\n" +
-	"employeeId\x12\x1f\n" +
-	"\vbase_salary\x18\x03 \x01(\tR\n" +
-	"baseSalary\x12\x1e\n" +
-	"\n" +
-	"allowances\x18\x04 \x01(\tR\n" +
-	"allowances\x12%\n" +
-	"\x0eeffective_from\x18\x05 \x01(\tR\reffectiveFrom\"\xfc\x01\n" +
-	"\n" +
-	"PayrollRun\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
-	"\fperiod_start\x18\x02 \x01(\tR\vperiodStart\x12\x1d\n" +
-	"\n" +
-	"period_end\x18\x03 \x01(\tR\tperiodEnd\x12\x16\n" +
-	"\x06status\x18\x04 \x01(\tR\x06status\x12\x1f\n" +
-	"\vgross_total\x18\x05 \x01(\tR\n" +
-	"grossTotal\x12'\n" +
-	"\x0fdeduction_total\x18\x06 \x01(\tR\x0edeductionTotal\x12\x1b\n" +
-	"\tnet_total\x18\a \x01(\tR\bnetTotal\x12\x1d\n" +
-	"\n" +
-	"created_at\x18\b \x01(\tR\tcreatedAt\"\xba\x01\n" +
-	"\vPayrollItem\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
-	"\vemployee_id\x18\x02 \x01(\tR\n" +
-	"employeeId\x12#\n" +
-	"\remployee_name\x18\x03 \x01(\tR\femployeeName\x12\x1b\n" +
-	"\titem_type\x18\x04 \x01(\tR\bitemType\x12 \n" +
-	"\vdescription\x18\x05 \x01(\tR\vdescription\x12\x16\n" +
-	"\x06amount\x18\x06 \x01(\tR\x06amount2\xac\a\n" +
-	"\x0ePayrollService\x12\x80\x01\n" +
-	"\x0fSetCompensation\x12\".payroll.v1.SetCompensationRequest\x1a .payroll.v1.CompensationResponse\"'\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/api/v1/payroll/compensation\x12\x83\x01\n" +
-	"\x10ListCompensation\x12#.payroll.v1.ListCompensationRequest\x1a$.payroll.v1.ListCompensationResponse\"$\x82\xd3\xe4\x93\x02\x1e\x12\x1c/api/v1/payroll/compensation\x12x\n" +
-	"\x10CreatePayrollRun\x12#.payroll.v1.CreatePayrollRunRequest\x1a\x1e.payroll.v1.PayrollRunResponse\"\x1f\x82\xd3\xe4\x93\x02\x19:\x01*\"\x14/api/v1/payroll/runs\x12x\n" +
-	"\x0fListPayrollRuns\x12\".payroll.v1.ListPayrollRunsRequest\x1a#.payroll.v1.ListPayrollRunsResponse\"\x1c\x82\xd3\xe4\x93\x02\x16\x12\x14/api/v1/payroll/runs\x12\x87\x01\n" +
-	"\x11ApprovePayrollRun\x12$.payroll.v1.ApprovePayrollRunRequest\x1a\x1e.payroll.v1.PayrollRunResponse\",\x82\xd3\xe4\x93\x02&:\x01*\"!/api/v1/payroll/runs/{id}/approve\x12\x80\x01\n" +
-	"\x0fMarkPayrollPaid\x12\".payroll.v1.MarkPayrollPaidRequest\x1a\x1e.payroll.v1.PayrollRunResponse\")\x82\xd3\xe4\x93\x02#:\x01*\"\x1e/api/v1/payroll/runs/{id}/paid\x12\x8f\x01\n" +
-	"\n" +
-	"GetPayslip\x12\x1d.payroll.v1.GetPayslipRequest\x1a\x1b.payroll.v1.PayslipResponse\"E\x82\xd3\xe4\x93\x02?\x12=/api/v1/payroll/runs/{run_id}/employees/{employee_id}/payslipB!Z\x1fapiPos/gen/payroll/v1;payrollv1b\x06proto3"
+	"\n\x18payroll/v1/payroll.proto\x12\npayroll.v1\x1a\x1cgoogle/api/annotations.p" +
+	"roto\"\xa1\x01\n\x16SetCompensationRequest\x12\x1f\n\vemployee_id\x18\x01 \x01(\tR\nemployeeId" +
+	"\x12\x1f\n\vbase_salary\x18\x02 \x01(\tR\nbaseSalary\x12\x1e\n\nallowances\x18\x03 \x01(\tR\nallowance" +
+	"s\x12%\n\x0eeffective_from\x18\x04 \x01(\tR\reffectiveFrom\"i\n\x17ListCompensationRequ" +
+	"est\x12\x1f\n\vemployee_id\x18\x01 \x01(\tR\nemployeeId\x12\x12\n\x04page\x18\x02 \x01(\x05R\x04page\x12\x19\n\bper_" +
+	"page\x18\x03 \x01(\x05R\aperPage\"\x9c\x01\n\x17CreatePayrollRunRequest\x12!\n\fperiod_start\x18" +
+	"\x01 \x01(\tR\vperiodStart\x12\x1d\n\nperiod_end\x18\x02 \x01(\tR\tperiodEnd\x12?\n\vadjustments" +
+	"\x18\x03 \x03(\v2\x1d.payroll.v1.PayrollAdjustmentR\vadjustments\"\x94\x02\n\x11PayrollAd" +
+	"justment\x12\x1f\n\vemployee_id\x18\x01 \x01(\tR\nemployeeId\x12\x1b\n\titem_type\x18\x02 \x01(\tR\bit" +
+	"emType\x12 \n\vdescription\x18\x03 \x01(\tR\vdescription\x12\x16\n\x06amount\x18\x04 \x01(\tR\x06amount" +
+	"\x12-\n\x12deduction_category\x18\x05 \x01(\tR\x11deductionCategory\x12\x1f\n\vlegal_basis\x18\x06" +
+	" \x01(\tR\nlegalBasis\x127\n\x17authorization_reference\x18\a \x01(\tR\x16authorization" +
+	"Reference\"G\n\x16ListPayrollRunsRequest\x12\x12\n\x04page\x18\x01 \x01(\x05R\x04page\x12\x19\n\bper_p" +
+	"age\x18\x02 \x01(\x05R\aperPage\"*\n\x18ApprovePayrollRunRequest\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\"(" +
+	"\n\x16MarkPayrollPaidRequest\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\"K\n\x11GetPayslipRequest\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1f\n\vemployee_id\x18\x02 \x01(\tR\nemployeeId\"\\\n\x14Compens" +
+	"ationResponse\x12D\n\fcompensation\x18\x01 \x01(\v2 .payroll.v1.EmployeeCompens" +
+	"ationR\fcompensation\"\xb0\x01\n\x18ListCompensationResponse\x12D\n\fcompensation" +
+	"\x18\x01 \x03(\v2 .payroll.v1.EmployeeCompensationR\fcompensation\x12\x1f\n\vtotal_" +
+	"count\x18\x02 \x01(\x03R\ntotalCount\x12\x12\n\x04page\x18\x03 \x01(\x05R\x04page\x12\x19\n\bper_page\x18\x04 \x01(\x05R\ap" +
+	"erPage\">\n\x12PayrollRunResponse\x12(\n\x03run\x18\x01 \x01(\v2\x16.payroll.v1.PayrollRu" +
+	"nR\x03run\"\x95\x01\n\x17ListPayrollRunsResponse\x12*\n\x04runs\x18\x01 \x03(\v2\x16.payroll.v1.Pa" +
+	"yrollRunR\x04runs\x12\x1f\n\vtotal_count\x18\x02 \x01(\x03R\ntotalCount\x12\x12\n\x04page\x18\x03 \x01(\x05R\x04p" +
+	"age\x12\x19\n\bper_page\x18\x04 \x01(\x05R\aperPage\"\xff\x02\n\x0fPayslipResponse\x12\x15\n\x06run_id\x18\x01 \x01" +
+	"(\tR\x05runId\x12\x1f\n\vemployee_id\x18\x02 \x01(\tR\nemployeeId\x12#\n\remployee_name\x18\x03 \x01(" +
+	"\tR\femployeeName\x12\x1f\n\vemployee_no\x18\x04 \x01(\tR\nemployeeNo\x12!\n\fperiod_start" +
+	"\x18\x05 \x01(\tR\vperiodStart\x12\x1d\n\nperiod_end\x18\x06 \x01(\tR\tperiodEnd\x12\x16\n\x06status\x18\a \x01" +
+	"(\tR\x06status\x12\x1f\n\vgross_total\x18\b \x01(\tR\ngrossTotal\x12'\n\x0fdeduction_total\x18\t" +
+	" \x01(\tR\x0edeductionTotal\x12\x1b\n\tnet_total\x18\n \x01(\tR\bnetTotal\x12-\n\x05items\x18\v \x03(\v" +
+	"2\x17.payroll.v1.PayrollItemR\x05items\"\xaf\x01\n\x14EmployeeCompensation\x12\x0e\n\x02id\x18" +
+	"\x01 \x01(\tR\x02id\x12\x1f\n\vemployee_id\x18\x02 \x01(\tR\nemployeeId\x12\x1f\n\vbase_salary\x18\x03 \x01(\tR" +
+	"\nbaseSalary\x12\x1e\n\nallowances\x18\x04 \x01(\tR\nallowances\x12%\n\x0eeffective_from\x18\x05 " +
+	"\x01(\tR\reffectiveFrom\"\xfc\x01\n\nPayrollRun\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12!\n\fperiod_star" +
+	"t\x18\x02 \x01(\tR\vperiodStart\x12\x1d\n\nperiod_end\x18\x03 \x01(\tR\tperiodEnd\x12\x16\n\x06status\x18\x04 " +
+	"\x01(\tR\x06status\x12\x1f\n\vgross_total\x18\x05 \x01(\tR\ngrossTotal\x12'\n\x0fdeduction_total\x18" +
+	"\x06 \x01(\tR\x0edeductionTotal\x12\x1b\n\tnet_total\x18\a \x01(\tR\bnetTotal\x12\x1d\n\ncreated_at" +
+	"\x18\b \x01(\tR\tcreatedAt\"\xc3\x02\n\vPayrollItem\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n\vemployee_id" +
+	"\x18\x02 \x01(\tR\nemployeeId\x12#\n\remployee_name\x18\x03 \x01(\tR\femployeeName\x12\x1b\n\titem_" +
+	"type\x18\x04 \x01(\tR\bitemType\x12 \n\vdescription\x18\x05 \x01(\tR\vdescription\x12\x16\n\x06amount" +
+	"\x18\x06 \x01(\tR\x06amount\x12-\n\x12deduction_category\x18\a \x01(\tR\x11deductionCategory\x12\x1f\n" +
+	"\vlegal_basis\x18\b \x01(\tR\nlegalBasis\x127\n\x17authorization_reference\x18\t \x01(\tR" +
+	"\x16authorizationReference2\xac\a\n\x0ePayrollService\x12\x80\x01\n\x0fSetCompensation\x12\"" +
+	".payroll.v1.SetCompensationRequest\x1a .payroll.v1.CompensationResp" +
+	"onse\"'\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/api/v1/payroll/compensation\x12\x83\x01\n\x10ListCompensati" +
+	"on\x12#.payroll.v1.ListCompensationRequest\x1a$.payroll.v1.ListCompens" +
+	"ationResponse\"$\x82\xd3\xe4\x93\x02\x1e\x12\x1c/api/v1/payroll/compensation\x12x\n\x10CreatePay" +
+	"rollRun\x12#.payroll.v1.CreatePayrollRunRequest\x1a\x1e.payroll.v1.Payrol" +
+	"lRunResponse\"\x1f\x82\xd3\xe4\x93\x02\x19:\x01*\"\x14/api/v1/payroll/runs\x12x\n\x0fListPayrollRuns" +
+	"\x12\".payroll.v1.ListPayrollRunsRequest\x1a#.payroll.v1.ListPayrollRun" +
+	"sResponse\"\x1c\x82\xd3\xe4\x93\x02\x16\x12\x14/api/v1/payroll/runs\x12\x87\x01\n\x11ApprovePayrollRun\x12$." +
+	"payroll.v1.ApprovePayrollRunRequest\x1a\x1e.payroll.v1.PayrollRunRespo" +
+	"nse\",\x82\xd3\xe4\x93\x02&:\x01*\"!/api/v1/payroll/runs/{id}/approve\x12\x80\x01\n\x0fMarkPayrol" +
+	"lPaid\x12\".payroll.v1.MarkPayrollPaidRequest\x1a\x1e.payroll.v1.PayrollRu" +
+	"nResponse\")\x82\xd3\xe4\x93\x02#:\x01*\"\x1e/api/v1/payroll/runs/{id}/paid\x12\x8f\x01\n\nGetPays" +
+	"lip\x12\x1d.payroll.v1.GetPayslipRequest\x1a\x1b.payroll.v1.PayslipResponse\"" +
+	"E\x82\xd3\xe4\x93\x02?\x12=/api/v1/payroll/runs/{run_id}/employees/{employee_id}/p" +
+	"ayslipB!Z\x1fapiPos/gen/payroll/v1;payrollv1b\x06proto3"
 
 var (
 	file_payroll_v1_payroll_proto_rawDescOnce sync.Once

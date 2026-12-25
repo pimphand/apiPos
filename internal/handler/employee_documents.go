@@ -16,7 +16,6 @@ import (
 	"apiPos/internal/apperror"
 	"apiPos/internal/auth"
 	"apiPos/internal/objectstore"
-	"apiPos/internal/repository"
 	"apiPos/internal/staff"
 )
 
@@ -27,11 +26,10 @@ type EmployeeDocumentHandler struct {
 	auth    *auth.AuthService
 	logs    *ActivityLogger
 	store   *objectstore.R2
-	repos   *repository.Repositories
 }
 
-func NewEmployeeDocumentHandler(service *staff.Service, authService *auth.AuthService, activity *activitylog.Service, repos *repository.Repositories, store *objectstore.R2) *EmployeeDocumentHandler {
-	return &EmployeeDocumentHandler{service: service, auth: authService, logs: NewActivityLogger(activity), repos: repos, store: store}
+func NewEmployeeDocumentHandler(service *staff.Service, authService *auth.AuthService, activity *activitylog.Service, store *objectstore.R2) *EmployeeDocumentHandler {
+	return &EmployeeDocumentHandler{service: service, auth: authService, logs: NewActivityLogger(activity), store: store}
 }
 
 func (h *EmployeeDocumentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -49,13 +47,23 @@ func (h *EmployeeDocumentHandler) ServeHTTP(w http.ResponseWriter, r *http.Reque
 	employeeID := r.PathValue("employeeID")
 	switch {
 	case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/documents/upload"):
-		if !h.can(ctx, claims.RoleName, claims.RoleID, "employees.update") {
+		allowed, permissionErr := h.can(ctx, claims.RoleName, claims.RoleID, "employees.update")
+		if permissionErr != nil {
+			h.writeError(w, permissionErr)
+			return
+		}
+		if !allowed {
 			h.writeError(w, apperror.ErrForbidden)
 			return
 		}
 		h.upload(w, r, ctx, storeID, employeeID, claims.UserID)
 	case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/download"):
-		if !h.can(ctx, claims.RoleName, claims.RoleID, "employees.read") {
+		allowed, permissionErr := h.can(ctx, claims.RoleName, claims.RoleID, "employees.read")
+		if permissionErr != nil {
+			h.writeError(w, permissionErr)
+			return
+		}
+		if !allowed {
 			h.writeError(w, apperror.ErrForbidden)
 			return
 		}
@@ -77,12 +85,8 @@ func (h *EmployeeDocumentHandler) ServeHTTP(w http.ResponseWriter, r *http.Reque
 	}
 }
 
-func (h *EmployeeDocumentHandler) can(ctx context.Context, roleName, roleID, permission string) bool {
-	if roleName == "superadmin" {
-		return true
-	}
-	var count int64
-	return h.repos.DB().WithContext(ctx).Table("permissions").Joins("JOIN role_permissions ON role_permissions.permission_id = permissions.id").Where("role_permissions.role_id = ? AND permissions.name = ?", roleID, permission).Count(&count).Error == nil && count > 0
+func (h *EmployeeDocumentHandler) can(ctx context.Context, roleName, roleID, permission string) (bool, error) {
+	return h.service.HasPermission(ctx, roleName, roleID, permission)
 }
 
 func (h *EmployeeDocumentHandler) upload(w http.ResponseWriter, r *http.Request, ctx context.Context, storeID, employeeID, userID string) {

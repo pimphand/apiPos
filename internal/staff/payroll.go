@@ -99,42 +99,49 @@ func (s *Service) CreatePayrollRun(ctx context.Context, storeID, actorID, period
 			return e
 		}
 		var employees []gormdb.Employee
-		if e := tx.Where("store_id = ? AND status = 'ACTIVE' AND (started_at IS NULL OR started_at <= ?)", store, end.Format("2006-01-02")).Find(&employees).Error; e != nil {
+		if e := tx.Where("store_id = ? AND status IN ('ACTIVE', 'RESIGNED') AND (started_at IS NULL OR started_at <= ?) AND (ended_at IS NULL OR ended_at >= ?)", store, end.Format("2006-01-02"), start.Format("2006-01-02")).Find(&employees).Error; e != nil {
 			return e
 		}
+		grossByEmployee := make(map[string]decimal.Decimal, len(employees))
+		eligible := make(map[string]bool, len(employees))
 		for _, employee := range employees {
-			var compensation gormdb.EmployeeCompensation
-			e := tx.Where("store_id = ? AND employee_id = ? AND effective_from <= ?", store, employee.ID, end.Format("2006-01-02")).Order("effective_from DESC").First(&compensation).Error
-			if errors.Is(e, gorm.ErrRecordNotFound) {
-				continue
-			}
-			if e != nil {
+			employeeKey := employee.ID.String()
+			eligible[employeeKey] = true
+			var compensations []gormdb.EmployeeCompensation
+			if e := tx.Where("store_id = ? AND employee_id = ? AND effective_from <= ?", store, employee.ID, end.Format("2006-01-02")).Order("effective_from ASC").Find(&compensations).Error; e != nil {
 				return e
 			}
-			if !compensation.BaseSalary.IsZero() {
-				if e = tx.Create(&gormdb.EmployeePayrollItem{StoreID: store, RunID: run.ID, EmployeeID: employee.ID, ItemType: "EARNING", Description: "Gaji pokok", Amount: compensation.BaseSalary}).Error; e != nil {
-					return e
+			for _, segment := range compensationSegments(employee, compensations, *start, *end) {
+				base := prorateMonthly(segment.Compensation.BaseSalary, segment.StartsAt, segment.EndsAt)
+				allowances := prorateMonthly(segment.Compensation.Allowances, segment.StartsAt, segment.EndsAt)
+				for _, line := range []struct {
+					description string
+					amount      decimal.Decimal
+				}{{"Gaji pokok", base}, {"Tunjangan", allowances}} {
+					if line.amount.IsZero() {
+						continue
+					}
+					item := gormdb.EmployeePayrollItem{StoreID: store, RunID: run.ID, EmployeeID: employee.ID, ItemType: "EARNING", Description: line.description, Amount: line.amount}
+					if e := tx.Create(&item).Error; e != nil {
+						return e
+					}
+					run.GrossTotal = run.GrossTotal.Add(line.amount)
+					grossByEmployee[employeeKey] = grossByEmployee[employeeKey].Add(line.amount)
 				}
-				run.GrossTotal = run.GrossTotal.Add(compensation.BaseSalary)
-			}
-			if !compensation.Allowances.IsZero() {
-				if e = tx.Create(&gormdb.EmployeePayrollItem{StoreID: store, RunID: run.ID, EmployeeID: employee.ID, ItemType: "EARNING", Description: "Tunjangan", Amount: compensation.Allowances}).Error; e != nil {
-					return e
-				}
-				run.GrossTotal = run.GrossTotal.Add(compensation.Allowances)
 			}
 		}
 		if len(employees) == 0 {
 			return apperror.ErrFailedPrecondition
 		}
+		deductionsByEmployee := make(map[string]decimal.Decimal)
 		for _, adjustment := range adjustments {
 			employeeID, parseErr := parseID(adjustment.EmployeeID, "employee_id")
 			if parseErr != nil {
 				return parseErr
 			}
-			var employee gormdb.Employee
-			if e := tx.Where("store_id = ? AND id = ?", store, employeeID).First(&employee).Error; e != nil {
-				return apperror.Wrap(apperror.ErrInvalidRequest, "Invalid payroll employee", nil)
+			employeeKey := employeeID.String()
+			if !eligible[employeeKey] {
+				return apperror.Wrap(apperror.ErrInvalidRequest, "Payroll employee must have been employed during the payroll period", nil)
 			}
 			itemType := strings.ToUpper(strings.TrimSpace(adjustment.ItemType))
 			if itemType != "EARNING" && itemType != "OVERTIME" && itemType != "DEDUCTION" {
@@ -148,13 +155,36 @@ func (s *Service) CreatePayrollRun(ctx context.Context, storeID, actorID, period
 			if description == "" {
 				return apperror.Wrap(apperror.ErrInvalidRequest, "Payroll item description is required", nil)
 			}
-			if e = tx.Create(&gormdb.EmployeePayrollItem{StoreID: store, RunID: run.ID, EmployeeID: employeeID, ItemType: itemType, Description: description, Amount: amount}).Error; e != nil {
+			category := strings.ToUpper(strings.TrimSpace(adjustment.DeductionCategory))
+			basis := strings.TrimSpace(adjustment.LegalBasis)
+			authorization := strings.TrimSpace(adjustment.AuthorizationReference)
+			if itemType == "DEDUCTION" {
+				if !validDeductionCategory(category) || basis == "" {
+					return apperror.Wrap(apperror.ErrInvalidRequest, "A supported deduction category and legal or contractual basis are required", nil)
+				}
+				if requiresWrittenAuthorization(category) && authorization == "" {
+					return apperror.Wrap(apperror.ErrInvalidRequest, "A written authorization reference is required for this deduction", nil)
+				}
+				if deductionSubjectToCap(category) {
+					deductionsByEmployee[employeeKey] = deductionsByEmployee[employeeKey].Add(amount)
+				}
+			} else {
+				category, basis, authorization = "", "", ""
+			}
+			item := gormdb.EmployeePayrollItem{StoreID: store, RunID: run.ID, EmployeeID: employeeID, ItemType: itemType, Description: description, Amount: amount, DeductionCategory: category, LegalBasis: basis, AuthorizationReference: authorization}
+			if e = tx.Create(&item).Error; e != nil {
 				return e
 			}
 			if itemType == "DEDUCTION" {
 				run.DeductionTotal = run.DeductionTotal.Add(amount)
 			} else {
 				run.GrossTotal = run.GrossTotal.Add(amount)
+				grossByEmployee[employeeKey] = grossByEmployee[employeeKey].Add(amount)
+			}
+		}
+		for employeeID, deduction := range deductionsByEmployee {
+			if deduction.GreaterThan(grossByEmployee[employeeID].Div(decimal.NewFromInt(2))) {
+				return apperror.Wrap(apperror.ErrInvalidRequest, "Payroll deductions for an employee cannot exceed 50% of their gross pay", nil)
 			}
 		}
 		if run.GrossTotal.IsZero() {
@@ -173,6 +203,82 @@ func (s *Service) CreatePayrollRun(ctx context.Context, storeID, actorID, period
 		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to create payroll run", err)
 	}
 	return &run, nil
+}
+
+func validDeductionCategory(category string) bool {
+	switch category {
+	case "FINE", "DAMAGE", "WAGE_ADVANCE", "RENT", "DEBT", "OVERPAYMENT", "THIRD_PARTY", "TAX", "SOCIAL_SECURITY":
+		return true
+	default:
+		return false
+	}
+}
+
+func requiresWrittenAuthorization(category string) bool {
+	return category == "RENT" || category == "DEBT" || category == "THIRD_PARTY"
+}
+
+func deductionSubjectToCap(category string) bool {
+	switch category {
+	case "FINE", "DAMAGE", "WAGE_ADVANCE", "RENT", "DEBT", "OVERPAYMENT":
+		return true
+	default:
+		return false
+	}
+}
+
+func prorateMonthly(amount decimal.Decimal, start, end time.Time) decimal.Decimal {
+	total := decimal.Zero
+	for cursor := start; !cursor.After(end); {
+		monthStart := time.Date(cursor.Year(), cursor.Month(), 1, 0, 0, 0, 0, cursor.Location())
+		monthEnd := monthStart.AddDate(0, 1, -1)
+		segmentEnd := earlierDate(end, monthEnd)
+		days := int64(segmentEnd.Sub(cursor).Hours()/24) + 1
+		total = total.Add(amount.Mul(decimal.NewFromInt(days)).Div(decimal.NewFromInt(int64(monthEnd.Day()))).Round(2))
+		cursor = segmentEnd.AddDate(0, 0, 1)
+	}
+	return total.Round(2)
+}
+
+func laterDate(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
+}
+
+func earlierDate(a, b time.Time) time.Time {
+	if b.Before(a) {
+		return b
+	}
+	return a
+}
+
+type compensationSegment struct {
+	Compensation gormdb.EmployeeCompensation
+	StartsAt     time.Time
+	EndsAt       time.Time
+}
+
+func compensationSegments(employee gormdb.Employee, compensations []gormdb.EmployeeCompensation, periodStart, periodEnd time.Time) []compensationSegment {
+	segments := make([]compensationSegment, 0, len(compensations))
+	for i, compensation := range compensations {
+		startsAt := laterDate(periodStart, compensation.EffectiveFrom)
+		if employee.StartedAt != nil {
+			startsAt = laterDate(startsAt, *employee.StartedAt)
+		}
+		endsAt := periodEnd
+		if i+1 < len(compensations) {
+			endsAt = earlierDate(endsAt, compensations[i+1].EffectiveFrom.AddDate(0, 0, -1))
+		}
+		if employee.EndedAt != nil {
+			endsAt = earlierDate(endsAt, *employee.EndedAt)
+		}
+		if !endsAt.Before(startsAt) {
+			segments = append(segments, compensationSegment{Compensation: compensation, StartsAt: startsAt, EndsAt: endsAt})
+		}
+	}
+	return segments
 }
 
 func (s *Service) ListPayrollRuns(ctx context.Context, storeID string, page, perPage int32) ([]gormdb.EmployeePayrollRun, int64, int32, int32, error) {

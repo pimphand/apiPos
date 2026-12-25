@@ -6,13 +6,13 @@ export interface Employee {
 }
 export interface Page<T> { total_count: number; page: number; per_page: number; }
 export interface EmployeeDocument { id: string; employee_id: string; document_type: string; file_name: string; content_type: string; size_bytes: number; expires_at: string; download_url: string; }
-export interface Schedule { id: string; employee_id: string; kind: string; title: string; starts_at: string; ends_at: string; break_minutes: number; status: string; }
+export interface Schedule { id: string; employee_id: string; employee_name: string; is_current_employee: boolean; kind: string; title: string; starts_at: string; ends_at: string; break_minutes: number; status: string; }
 export interface TimeOff { id: string; employee_id: string; starts_at: string; ends_at: string; reason: string; status: string; review_note: string; }
 export interface ShiftSwap { id: string; schedule_id: string; target_schedule_id: string; requested_by: string; status: string; review_note: string; }
 export interface Attendance { id: string; employee_id: string; schedule_id: string; check_in_at: string; check_out_at: string; check_in_method: string; check_out_method: string; correction_note: string; }
 export interface Compensation { id: string; employee_id: string; base_salary: string; allowances: string; effective_from: string; }
 export interface PayrollRun { id: string; period_start: string; period_end: string; status: string; gross_total: string; deduction_total: string; net_total: string; created_at: string; }
-export interface PayrollItem { id: string; employee_id: string; employee_name: string; item_type: string; description: string; amount: string; }
+export interface PayrollItem { id: string; employee_id: string; employee_name: string; item_type: string; description: string; amount: string; deduction_category: string; legal_basis: string; authorization_reference: string; }
 export interface Payslip { run_id: string; employee_id: string; employee_name: string; employee_no: string; period_start: string; period_end: string; status: string; gross_total: string; deduction_total: string; net_total: string; items: PayrollItem[]; }
 export interface PerformanceReview { id: string; employee_id: string; reviewer_id: string; period_start: string; period_end: string; attendance_score: string; punctuality_score: string; performance_score: string; comments: string; acknowledged_at: string; scheduled_shifts: number; attended_shifts: number; late_shifts: number; }
 
@@ -50,7 +50,7 @@ export const staffService = {
   async compensation(params: { employee_id: string; page?: number; per_page?: number }) { return (await http.get<{ compensation: Compensation[] } & Page<Compensation>>('/v1/payroll/compensation', { params })).data; },
   async setCompensation(data: { employee_id: string; base_salary: string; allowances: string; effective_from: string }) { return (await http.post<{ compensation: Compensation }>('/v1/payroll/compensation', data)).data.compensation; },
   async payrollRuns(params: { page?: number; per_page?: number }) { return (await http.get<{ runs: PayrollRun[] } & Page<PayrollRun>>('/v1/payroll/runs', { params })).data; },
-  async createPayrollRun(data: { period_start: string; period_end: string; adjustments: Array<{ employee_id: string; item_type: string; description: string; amount: string }> }) { return (await http.post<{ run: PayrollRun }>('/v1/payroll/runs', data)).data.run; },
+  async createPayrollRun(data: { period_start: string; period_end: string; adjustments: Array<{ employee_id: string; item_type: string; description: string; amount: string; deduction_category?: string; legal_basis?: string; authorization_reference?: string }> }) { return (await http.post<{ run: PayrollRun }>('/v1/payroll/runs', data)).data.run; },
   async approvePayrollRun(id: string) { return (await http.post<{ run: PayrollRun }>(`/v1/payroll/runs/${id}/approve`, {})).data.run; },
   async markPayrollPaid(id: string) { return (await http.post<{ run: PayrollRun }>(`/v1/payroll/runs/${id}/paid`, {})).data.run; },
   async payslip(runId: string, employeeId: string) { return (await http.get<Payslip>(`/v1/payroll/runs/${runId}/employees/${employeeId}/payslip`)).data; },

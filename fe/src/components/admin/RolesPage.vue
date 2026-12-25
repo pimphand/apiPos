@@ -25,7 +25,7 @@ const { isReady, allowed, authStore } = usePageGuard('roles.read');
 const ui = useUiStore();
 const t = useLocaleStore().t;
 
-const DEFAULT_ROLES = new Set(['superadmin', 'admin', 'manager', 'cashier', 'kitchen']);
+const DEFAULT_ROLES = new Set(['superadmin', 'admin', 'manager', 'cashier', 'kitchen', 'employee']);
 
 const roles = ref<Role[]>([]);
 const loading = ref(false);

@@ -4,7 +4,7 @@
 > `employees`, `employee_schedules`, `employee_time_off_requests`,
 > `employee_shift_swaps`, `employee_attendance_*`, `employee_compensation`,
 > `employee_payroll_*`, dan `employee_performance_reviews`; lihat migrasi
-> `000038` dan `000039`. Implementasi tahap ini memakai PIN untuk absensi dan
+> `000038` sampai `000040`. Implementasi tahap ini memakai PIN untuk absensi dan
 > item payroll manual yang ditinjau operator. QR, kalkulasi pajak/BPJS/lembur
 > otomatis, dan ekspor slip PDF belum termasuk.
 
@@ -14,7 +14,7 @@ Menyediakan pengelolaan data karyawan per store, jadwal dan persetujuan shift, a
 
 ## Temuan dan batas domain
 
-- `users` adalah akun untuk autentikasi dan hak akses. `employees` menjadi profil hubungan kerja; satu karyawan boleh belum memiliki akun login, sehingga relasi `user_id` bersifat opsional.
+- `users` adalah akun untuk autentikasi dan hak akses. `employees` menjadi profil hubungan kerja; satu karyawan boleh belum memiliki akun login, sehingga relasi `user_id` bersifat opsional. Akun karyawan memakai tabel `users` yang sama dengan admin, dengan role bawaan `employee`; akun dibuat di menu Pengguna lalu ditautkan ke profil karyawan.
 - `cashier_shifts` mencatat sesi laci kas aktual. Jadwal kerja dan sesi absensi adalah domain berbeda; keduanya dapat menunjuk ke karyawan yang sama tanpa mengubah arti shift kasir.
 - Semua tabel fitur ini harus memiliki `store_id`, indeks tenant, dan setiap operasi tenant harus memakai `store_id` dari klaim autentikasi, bukan nilai bebas dari request.
 - Dokumen karyawan disimpan privat di object storage yang sudah tersedia. Database menyimpan metadata dan key, bukan isi dokumen atau URL publik.

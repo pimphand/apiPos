@@ -10,6 +10,7 @@ import (
 	payrollv1 "apiPos/gen/payroll/v1"
 	schedulev1 "apiPos/gen/schedule/v1"
 	"apiPos/internal/apperror"
+	"apiPos/internal/auth"
 	gormdb "apiPos/internal/database/gorm"
 	"apiPos/internal/objectstore"
 	"apiPos/internal/staff"
@@ -156,8 +157,17 @@ func (h *StaffHandler) DeleteEmployeeDocument(ctx context.Context, req *employee
 	return &employeev1.DeleteEmployeeDocumentResponse{Success: true}, nil
 }
 
-func scheduleProto(item *gormdb.EmployeeSchedule) *schedulev1.EmployeeSchedule {
-	return &schedulev1.EmployeeSchedule{Id: item.ID.String(), EmployeeId: item.EmployeeID.String(), Kind: item.Kind, Title: item.Title, StartsAt: item.StartsAt.UTC().Format(time.RFC3339), EndsAt: item.EndsAt.UTC().Format(time.RFC3339), BreakMinutes: item.BreakMinutes, Status: item.Status}
+func scheduleProto(item *gormdb.EmployeeSchedule, currentEmployeeID string) *schedulev1.EmployeeSchedule {
+	return &schedulev1.EmployeeSchedule{Id: item.ID.String(), EmployeeId: item.EmployeeID.String(), Kind: item.Kind, Title: item.Title, StartsAt: item.StartsAt.UTC().Format(time.RFC3339), EndsAt: item.EndsAt.UTC().Format(time.RFC3339), BreakMinutes: item.BreakMinutes, Status: item.Status, EmployeeName: item.Employee.FullName, IsCurrentEmployee: currentEmployeeID != "" && item.EmployeeID.String() == currentEmployeeID}
+}
+
+func (h *StaffHandler) selfEmployeeID(ctx context.Context, storeID string) (string, bool, error) {
+	claims, ok := auth.ClaimsFromContext(ctx)
+	if !ok || claims == nil || (claims.RoleName != "employee" && claims.RoleName != "cashier") {
+		return "", false, nil
+	}
+	id, err := h.service.EmployeeIDForUser(ctx, storeID, claims.UserID)
+	return id, true, err
 }
 func timeOffProto(item *gormdb.EmployeeTimeOffRequest) *schedulev1.TimeOffRequest {
 	reviewer := ""
@@ -184,7 +194,7 @@ func (h *StaffHandler) CreateSchedule(ctx context.Context, req *schedulev1.Creat
 		return nil, staffError(err)
 	}
 	h.logs.Log(ctx, "CREATE", "employee_schedules", item.ID.String(), `{"employee_id":"`+item.EmployeeID.String()+`"}`)
-	return &schedulev1.ScheduleResponse{Schedule: scheduleProto(item)}, nil
+	return &schedulev1.ScheduleResponse{Schedule: scheduleProto(item, "")}, nil
 }
 func (h *StaffHandler) UpdateSchedule(ctx context.Context, req *schedulev1.UpdateScheduleRequest) (*schedulev1.ScheduleResponse, error) {
 	store, err := scopeStore(ctx, "")
@@ -196,20 +206,28 @@ func (h *StaffHandler) UpdateSchedule(ctx context.Context, req *schedulev1.Updat
 		return nil, staffError(err)
 	}
 	h.logs.Log(ctx, "UPDATE", "employee_schedules", item.ID.String(), `{"status":"`+item.Status+`"}`)
-	return &schedulev1.ScheduleResponse{Schedule: scheduleProto(item)}, nil
+	return &schedulev1.ScheduleResponse{Schedule: scheduleProto(item, "")}, nil
 }
 func (h *StaffHandler) ListSchedules(ctx context.Context, req *schedulev1.ListSchedulesRequest) (*schedulev1.ListSchedulesResponse, error) {
 	store, err := scopeStore(ctx, "")
 	if err != nil {
 		return nil, staffError(err)
 	}
-	items, total, page, perPage, err := h.service.ListSchedules(ctx, store, req.EmployeeId, req.StartDate, req.EndDate, req.Status, req.Page, req.PerPage)
+	currentEmployeeID, selfService, err := h.selfEmployeeID(ctx, store)
+	if err != nil {
+		return nil, staffError(err)
+	}
+	employeeID, status := req.EmployeeId, req.Status
+	if selfService {
+		employeeID, status = "", "PUBLISHED"
+	}
+	items, total, page, perPage, err := h.service.ListSchedules(ctx, store, employeeID, req.StartDate, req.EndDate, status, req.Page, req.PerPage)
 	if err != nil {
 		return nil, staffError(err)
 	}
 	result := make([]*schedulev1.EmployeeSchedule, 0, len(items))
 	for i := range items {
-		result = append(result, scheduleProto(&items[i]))
+		result = append(result, scheduleProto(&items[i], currentEmployeeID))
 	}
 	return &schedulev1.ListSchedulesResponse{Schedules: result, TotalCount: total, Page: page, PerPage: perPage}, nil
 }
@@ -230,7 +248,15 @@ func (h *StaffHandler) ListTimeOff(ctx context.Context, req *schedulev1.ListTime
 	if err != nil {
 		return nil, staffError(err)
 	}
-	items, total, page, perPage, err := h.service.ListTimeOff(ctx, store, req.EmployeeId, req.Status, req.Page, req.PerPage)
+	currentEmployeeID, selfService, err := h.selfEmployeeID(ctx, store)
+	if err != nil {
+		return nil, staffError(err)
+	}
+	employeeID := req.EmployeeId
+	if selfService {
+		employeeID = currentEmployeeID
+	}
+	items, total, page, perPage, err := h.service.ListTimeOff(ctx, store, employeeID, req.Status, req.Page, req.PerPage)
 	if err != nil {
 		return nil, staffError(err)
 	}
@@ -269,7 +295,14 @@ func (h *StaffHandler) ListShiftSwaps(ctx context.Context, req *schedulev1.ListS
 	if err != nil {
 		return nil, staffError(err)
 	}
-	items, total, page, perPage, err := h.service.ListShiftSwaps(ctx, store, req.Status, req.Page, req.PerPage)
+	currentEmployeeID, selfService, err := h.selfEmployeeID(ctx, store)
+	if err != nil {
+		return nil, staffError(err)
+	}
+	if !selfService {
+		currentEmployeeID = ""
+	}
+	items, total, page, perPage, err := h.service.ListShiftSwaps(ctx, store, currentEmployeeID, req.Status, req.Page, req.PerPage)
 	if err != nil {
 		return nil, staffError(err)
 	}
@@ -331,7 +364,15 @@ func (h *StaffHandler) ListAttendance(ctx context.Context, req *attendancev1.Lis
 	if err != nil {
 		return nil, staffError(err)
 	}
-	items, total, page, perPage, err := h.service.ListAttendance(ctx, store, req.EmployeeId, req.StartDate, req.EndDate, req.Page, req.PerPage)
+	currentEmployeeID, selfService, err := h.selfEmployeeID(ctx, store)
+	if err != nil {
+		return nil, staffError(err)
+	}
+	employeeID := req.EmployeeId
+	if selfService {
+		employeeID = currentEmployeeID
+	}
+	items, total, page, perPage, err := h.service.ListAttendance(ctx, store, employeeID, req.StartDate, req.EndDate, req.Page, req.PerPage)
 	if err != nil {
 		return nil, staffError(err)
 	}
@@ -361,7 +402,7 @@ func payrollRunProto(item *gormdb.EmployeePayrollRun) *payrollv1.PayrollRun {
 	return &payrollv1.PayrollRun{Id: item.ID.String(), PeriodStart: item.PeriodStart.Format("2006-01-02"), PeriodEnd: item.PeriodEnd.Format("2006-01-02"), Status: item.Status, GrossTotal: item.GrossTotal.StringFixed(2), DeductionTotal: item.DeductionTotal.StringFixed(2), NetTotal: item.NetTotal.StringFixed(2), CreatedAt: item.CreatedAt.UTC().Format(time.RFC3339)}
 }
 func payrollItemProto(item *gormdb.EmployeePayrollItem, employeeName string) *payrollv1.PayrollItem {
-	return &payrollv1.PayrollItem{Id: item.ID.String(), EmployeeId: item.EmployeeID.String(), EmployeeName: employeeName, ItemType: item.ItemType, Description: item.Description, Amount: item.Amount.StringFixed(2)}
+	return &payrollv1.PayrollItem{Id: item.ID.String(), EmployeeId: item.EmployeeID.String(), EmployeeName: employeeName, ItemType: item.ItemType, Description: item.Description, Amount: item.Amount.StringFixed(2), DeductionCategory: item.DeductionCategory, LegalBasis: item.LegalBasis, AuthorizationReference: item.AuthorizationReference}
 }
 func (h *StaffHandler) SetCompensation(ctx context.Context, req *payrollv1.SetCompensationRequest) (*payrollv1.CompensationResponse, error) {
 	store, err := scopeStore(ctx, "")
@@ -397,7 +438,7 @@ func (h *StaffHandler) CreatePayrollRun(ctx context.Context, req *payrollv1.Crea
 	}
 	adjustments := make([]staff.PayrollAdjustment, 0, len(req.Adjustments))
 	for _, item := range req.Adjustments {
-		adjustments = append(adjustments, staff.PayrollAdjustment{EmployeeID: item.EmployeeId, ItemType: item.ItemType, Description: item.Description, Amount: item.Amount})
+		adjustments = append(adjustments, staff.PayrollAdjustment{EmployeeID: item.EmployeeId, ItemType: item.ItemType, Description: item.Description, Amount: item.Amount, DeductionCategory: item.DeductionCategory, LegalBasis: item.LegalBasis, AuthorizationReference: item.AuthorizationReference})
 	}
 	run, err := h.service.CreatePayrollRun(ctx, store, getUserIDFromContext(ctx), req.PeriodStart, req.PeriodEnd, adjustments)
 	if err != nil {
@@ -475,7 +516,15 @@ func (h *StaffHandler) ListPerformanceReviews(ctx context.Context, req *evaluati
 	if err != nil {
 		return nil, staffError(err)
 	}
-	items, total, page, perPage, err := h.service.ListPerformanceReviews(ctx, store, req.EmployeeId, req.Page, req.PerPage)
+	currentEmployeeID, selfService, err := h.selfEmployeeID(ctx, store)
+	if err != nil {
+		return nil, staffError(err)
+	}
+	employeeID := req.EmployeeId
+	if selfService {
+		employeeID = currentEmployeeID
+	}
+	items, total, page, perPage, err := h.service.ListPerformanceReviews(ctx, store, employeeID, req.Page, req.PerPage)
 	if err != nil {
 		return nil, staffError(err)
 	}

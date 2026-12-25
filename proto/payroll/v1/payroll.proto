@@ -19,7 +19,7 @@ service PayrollService {
 message SetCompensationRequest { string employee_id = 1; string base_salary = 2; string allowances = 3; string effective_from = 4; }
 message ListCompensationRequest { string employee_id = 1; int32 page = 2; int32 per_page = 3; }
 message CreatePayrollRunRequest { string period_start = 1; string period_end = 2; repeated PayrollAdjustment adjustments = 3; }
-message PayrollAdjustment { string employee_id = 1; string item_type = 2; string description = 3; string amount = 4; }
+message PayrollAdjustment { string employee_id = 1; string item_type = 2; string description = 3; string amount = 4; string deduction_category = 5; string legal_basis = 6; string authorization_reference = 7; }
 message ListPayrollRunsRequest { int32 page = 1; int32 per_page = 2; }
 message ApprovePayrollRunRequest { string id = 1; }
 message MarkPayrollPaidRequest { string id = 1; }
@@ -31,4 +31,4 @@ message ListPayrollRunsResponse { repeated PayrollRun runs = 1; int64 total_coun
 message PayslipResponse { string run_id = 1; string employee_id = 2; string employee_name = 3; string employee_no = 4; string period_start = 5; string period_end = 6; string status = 7; string gross_total = 8; string deduction_total = 9; string net_total = 10; repeated PayrollItem items = 11; }
 message EmployeeCompensation { string id = 1; string employee_id = 2; string base_salary = 3; string allowances = 4; string effective_from = 5; }
 message PayrollRun { string id = 1; string period_start = 2; string period_end = 3; string status = 4; string gross_total = 5; string deduction_total = 6; string net_total = 7; string created_at = 8; }
-message PayrollItem { string id = 1; string employee_id = 2; string employee_name = 3; string item_type = 4; string description = 5; string amount = 6; }
+message PayrollItem { string id = 1; string employee_id = 2; string employee_name = 3; string item_type = 4; string description = 5; string amount = 6; string deduction_category = 7; string legal_basis = 8; string authorization_reference = 9; }

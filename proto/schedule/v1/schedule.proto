@@ -33,6 +33,6 @@ message TimeOffResponse { TimeOffRequest request = 1; }
 message ListTimeOffResponse { repeated TimeOffRequest requests = 1; int64 total_count = 2; int32 page = 3; int32 per_page = 4; }
 message ShiftSwapResponse { ShiftSwapRequest request = 1; }
 message ListShiftSwapsResponse { repeated ShiftSwapRequest requests = 1; int64 total_count = 2; int32 page = 3; int32 per_page = 4; }
-message EmployeeSchedule { string id = 1; string employee_id = 2; string kind = 3; string title = 4; string starts_at = 5; string ends_at = 6; int32 break_minutes = 7; string status = 8; }
+message EmployeeSchedule { string id = 1; string employee_id = 2; string kind = 3; string title = 4; string starts_at = 5; string ends_at = 6; int32 break_minutes = 7; string status = 8; string employee_name = 9; bool is_current_employee = 10; }
 message TimeOffRequest { string id = 1; string employee_id = 2; string starts_at = 3; string ends_at = 4; string reason = 5; string status = 6; string review_note = 7; string reviewed_by = 8; }
 message ShiftSwapRequest { string id = 1; string schedule_id = 2; string target_schedule_id = 3; string requested_by = 4; string status = 5; string review_note = 6; string reviewed_by = 7; }

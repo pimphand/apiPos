@@ -3,7 +3,6 @@ package staff
 import (
 	"context"
 	"errors"
-	"fmt"
 	"regexp"
 	"strings"
 	"time"
@@ -23,6 +22,41 @@ type Service struct{ repos *repository.Repositories }
 
 func NewService(repos *repository.Repositories) *Service { return &Service{repos: repos} }
 
+func (s *Service) HasPermission(ctx context.Context, roleName, roleID, permission string) (bool, error) {
+	if roleName == "superadmin" {
+		return true, nil
+	}
+	permissions, err := s.repos.RolePermission.GetByRoleID(ctx, roleID)
+	if err != nil {
+		return false, apperror.Wrap(apperror.ErrInternal, "Failed to check employee permission", err)
+	}
+	for _, item := range permissions {
+		if item.Name == permission {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (s *Service) EmployeeIDForUser(ctx context.Context, storeID, userID string) (string, error) {
+	store, err := tenantID(storeID)
+	if err != nil {
+		return "", err
+	}
+	user, err := parseID(userID, "user_id")
+	if err != nil {
+		return "", err
+	}
+	var employee gormdb.Employee
+	if err = s.repos.DB().WithContext(ctx).Where("store_id = ? AND user_id = ?", store, user).First(&employee).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return "", apperror.ErrForbidden
+		}
+		return "", apperror.Wrap(apperror.ErrInternal, "Failed to identify employee", err)
+	}
+	return employee.ID.String(), nil
+}
+
 type EmployeeParams struct {
 	UserID, EmployeeNo, FullName, PositionTitle, Phone, Email, StartedAt string
 }
@@ -32,7 +66,7 @@ type ScheduleParams struct {
 	BreakMinutes                                      int32
 }
 
-type PayrollAdjustment struct{ EmployeeID, ItemType, Description, Amount string }
+type PayrollAdjustment struct{ EmployeeID, ItemType, Description, Amount, DeductionCategory, LegalBasis, AuthorizationReference string }
 
 type PerformanceParams struct {
 	EmployeeID, PeriodStart, PeriodEnd, PerformanceScore, Comments string
@@ -146,9 +180,8 @@ func (s *Service) CreateEmployee(ctx context.Context, storeID string, params Emp
 		if parseErr != nil {
 			return nil, parseErr
 		}
-		var user gormdb.User
-		if err = s.repos.DB().WithContext(ctx).Where("id = ? AND store_id = ? AND is_active = TRUE", userID, store).First(&user).Error; err != nil {
-			return nil, apperror.Wrap(apperror.ErrInvalidRequest, "User must be active and belong to this store", nil)
+		if err = s.validateEmployeeUser(ctx, store, userID); err != nil {
+			return nil, err
 		}
 		employee.UserID = &userID
 	}
@@ -215,9 +248,8 @@ func (s *Service) UpdateEmployee(ctx context.Context, storeID, id string, params
 		if parseErr != nil {
 			return nil, parseErr
 		}
-		var user gormdb.User
-		if err = s.repos.DB().WithContext(ctx).Where("id = ? AND store_id = ? AND is_active = TRUE", userID, employee.StoreID).First(&user).Error; err != nil {
-			return nil, apperror.Wrap(apperror.ErrInvalidRequest, "User must be active and belong to this store", nil)
+		if err = s.validateEmployeeUser(ctx, employee.StoreID, userID); err != nil {
+			return nil, err
 		}
 		employee.UserID = &userID
 	}
@@ -236,19 +268,24 @@ func (s *Service) SetEmployeeStatus(ctx context.Context, storeID, id, status, en
 	if status != "ACTIVE" && status != "INACTIVE" && status != "RESIGNED" {
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid employee status", nil)
 	}
-	employee.Status = status
+	var ended *time.Time
 	if status == "RESIGNED" {
-		employee.EndedAt, err = parseDate(endedAt, "ended_at", true)
+		ended, err = parseDate(endedAt, "ended_at", true)
 		if err != nil {
 			return nil, err
 		}
-		if employee.StartedAt != nil && employee.EndedAt.Before(*employee.StartedAt) {
+		if employee.StartedAt != nil && ended.Before(*employee.StartedAt) {
 			return nil, apperror.Wrap(apperror.ErrInvalidRequest, "ended_at must not precede started_at", nil)
 		}
-	} else {
-		employee.EndedAt = nil
 	}
 	err = s.repos.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if e := lockScheduleStore(tx, employee.StoreID); e != nil {
+			return e
+		}
+		if e := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("store_id = ? AND id = ?", employee.StoreID, employee.ID).First(employee).Error; e != nil {
+			return e
+		}
+		employee.Status, employee.EndedAt = status, ended
 		if e := tx.Save(employee).Error; e != nil {
 			return e
 		}
@@ -419,11 +456,10 @@ func (s *Service) attendanceEmployee(ctx context.Context, storeID, employeeNo, p
 			return nil
 		}
 		if bcrypt.CompareHashAndPassword([]byte(credential.PINHash), []byte(pin)) != nil {
-			attempts := credential.FailedAttempts + 1
+			attempts, lockedUntil := nextPINFailure(credential.FailedAttempts, now)
 			updates := map[string]any{"failed_attempts": attempts}
-			if attempts >= 5 {
-				updates["failed_attempts"] = 0
-				updates["locked_until"] = now.Add(15 * time.Minute)
+			if lockedUntil != nil {
+				updates["locked_until"] = lockedUntil
 			}
 			if e := tx.Model(&credential).Updates(updates).Error; e != nil {
 				return e
@@ -445,6 +481,15 @@ func (s *Service) attendanceEmployee(ctx context.Context, storeID, employeeNo, p
 		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to validate attendance PIN", err)
 	}
 	return &employee, nil
+}
+
+func nextPINFailure(failedAttempts int32, now time.Time) (int32, *time.Time) {
+	attempts := failedAttempts + 1
+	if attempts < 5 {
+		return attempts, nil
+	}
+	lockedUntil := now.Add(15 * time.Minute)
+	return 0, &lockedUntil
 }
 
 func (s *Service) CheckInWithPIN(ctx context.Context, storeID, employeeNo, pin string) (*gormdb.EmployeeAttendanceSession, error) {
@@ -568,11 +613,8 @@ func (s *Service) CorrectAttendance(ctx context.Context, storeID, reviewerID, id
 	if err != nil {
 		return nil, err
 	}
-	if newOut != nil && newOut.Before(*newIn) {
-		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "check_out_at must follow check_in_at", nil)
-	}
-	if strings.TrimSpace(reason) == "" {
-		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Correction reason is required", nil)
+	if err = validateCorrectionTimes(*newIn, newOut, reason); err != nil {
+		return nil, err
 	}
 	var session gormdb.EmployeeAttendanceSession
 	err = s.repos.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -599,6 +641,16 @@ func (s *Service) CorrectAttendance(ctx context.Context, storeID, reviewerID, id
 	return &session, nil
 }
 
+func validateCorrectionTimes(checkIn time.Time, checkOut *time.Time, reason string) error {
+	if checkOut != nil && checkOut.Before(checkIn) {
+		return apperror.Wrap(apperror.ErrInvalidRequest, "check_out_at must follow check_in_at", nil)
+	}
+	if strings.TrimSpace(reason) == "" {
+		return apperror.Wrap(apperror.ErrInvalidRequest, "Correction reason is required", nil)
+	}
+	return nil
+}
+
 func ensureEmployee(db *gorm.DB, ctx context.Context, store, employee uuid.UUID) error {
 	var found gormdb.Employee
 	if err := db.WithContext(ctx).Where("store_id = ? AND id = ?", store, employee).First(&found).Error; err != nil {
@@ -613,9 +665,17 @@ func ensureEmployee(db *gorm.DB, ctx context.Context, store, employee uuid.UUID)
 	return nil
 }
 
-func dbError(err error, message string) error {
-	if err == nil {
-		return nil
+func (s *Service) validateEmployeeUser(ctx context.Context, store, userID uuid.UUID) error {
+	var user gormdb.User
+	err := s.repos.DB().WithContext(ctx).Preload("Role").Where("id = ? AND store_id = ? AND is_active = TRUE", userID, store).First(&user).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return apperror.Wrap(apperror.ErrInvalidRequest, "Login account must be active, belong to this store, and have employee or cashier role", nil)
 	}
-	return apperror.Wrap(apperror.ErrInternal, message, fmt.Errorf("%w", err))
+	if err != nil {
+		return apperror.Wrap(apperror.ErrInternal, "Failed to validate employee login account", err)
+	}
+	if user.Role.Name != "employee" && user.Role.Name != "cashier" {
+		return apperror.Wrap(apperror.ErrInvalidRequest, "Login account must use employee or cashier role", nil)
+	}
+	return nil
 }

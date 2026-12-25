@@ -101,8 +101,9 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     'payments.create', 'payments.read',
     'cashier.open_shift', 'cashier.close_shift', 'cashier.view_shift', 'cashier.cash_movement',
     'products.read',
-    'schedules.request', 'evaluations.acknowledge',
+    'schedules.read', 'schedules.request', 'attendance.read', 'evaluations.read', 'evaluations.acknowledge',
   ],
+  employee: ['schedules.read', 'schedules.request', 'attendance.read', 'evaluations.read', 'evaluations.acknowledge'],
 };
 
 /**

@@ -13870,6 +13870,12 @@
           },
           "status": {
             "type": "string"
+          },
+          "employeeName": {
+            "type": "string"
+          },
+          "isCurrentEmployee": {
+            "type": "boolean"
           }
         }
       },
@@ -14098,6 +14104,15 @@
           },
           "amount": {
             "type": "string"
+          },
+          "deductionCategory": {
+            "type": "string"
+          },
+          "legalBasis": {
+            "type": "string"
+          },
+          "authorizationReference": {
+            "type": "string"
           }
         }
       },
@@ -14313,6 +14328,15 @@
             "type": "string"
           },
           "amount": {
+            "type": "string"
+          },
+          "deductionCategory": {
+            "type": "string"
+          },
+          "legalBasis": {
+            "type": "string"
+          },
+          "authorizationReference": {
             "type": "string"
           }
         }

@@ -668,6 +668,7 @@ type EmployeeSchedule struct {
 	CreatedBy    uuid.UUID `gorm:"type:uuid;not null" json:"created_by"`
 	CreatedAt    time.Time `gorm:"autoCreateTime" json:"created_at"`
 	UpdatedAt    time.Time `gorm:"autoUpdateTime" json:"updated_at"`
+	Employee     Employee  `gorm:"foreignKey:EmployeeID" json:"employee,omitempty"`
 }
 
 func (EmployeeSchedule) TableName() string { return "employee_schedules" }
@@ -779,13 +780,16 @@ type EmployeePayrollRun struct {
 func (EmployeePayrollRun) TableName() string { return "employee_payroll_runs" }
 
 type EmployeePayrollItem struct {
-	ID          uuid.UUID       `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	StoreID     uuid.UUID       `gorm:"type:uuid;not null;index" json:"store_id"`
-	RunID       uuid.UUID       `gorm:"type:uuid;not null;index" json:"run_id"`
-	EmployeeID  uuid.UUID       `gorm:"type:uuid;not null;index" json:"employee_id"`
-	ItemType    string          `gorm:"type:varchar(20);not null" json:"item_type"`
-	Description string          `gorm:"type:varchar(200);not null" json:"description"`
-	Amount      decimal.Decimal `gorm:"type:numeric(15,2);not null" json:"amount"`
+	ID                     uuid.UUID       `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID                uuid.UUID       `gorm:"type:uuid;not null;index" json:"store_id"`
+	RunID                  uuid.UUID       `gorm:"type:uuid;not null;index" json:"run_id"`
+	EmployeeID             uuid.UUID       `gorm:"type:uuid;not null;index" json:"employee_id"`
+	ItemType               string          `gorm:"type:varchar(20);not null" json:"item_type"`
+	Description            string          `gorm:"type:varchar(200);not null" json:"description"`
+	Amount                 decimal.Decimal `gorm:"type:numeric(15,2);not null" json:"amount"`
+	DeductionCategory      string          `gorm:"type:varchar(30);not null;default:''" json:"deduction_category"`
+	LegalBasis             string          `gorm:"type:text;not null;default:''" json:"legal_basis"`
+	AuthorizationReference string          `gorm:"type:varchar(200);not null;default:''" json:"authorization_reference"`
 }
 
 func (EmployeePayrollItem) TableName() string { return "employee_payroll_items" }

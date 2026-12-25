@@ -475,11 +475,21 @@ persetujuan payroll, slip gaji, dan evaluasi kinerja. UI admin tersedia di
 `/admin/employees`; kiosk check-in/out berbasis PIN tersedia di `/attendance`
 dan menerima `?store_id=<uuid>` untuk mengisi ID toko.
 
+Akun karyawan memakai tabel `users` yang sama dengan akun admin. Buat akun dari
+menu Pengguna dengan role `employee`, lalu tautkan akun itu di formulir profil
+karyawan. Role `employee` adalah role bawaan yang tidak dapat dihapus; halaman
+role tetap menyediakan CRUD untuk role kustom dan pengaturan permission.
+Karyawan dan kasir hanya melihat jadwal terbit serta data absensi, izin, tukar
+shift, dan evaluasi milik profil yang tertaut.
+
 PIN dapat dikelola pada tab Absensi. Dokumen menerima PDF, JPEG, atau PNG
 sampai 10 MB dan memerlukan konfigurasi R2 yang sudah dipakai aplikasi.
-Payroll menyimpan nominal gaji, tunjangan, lembur, dan potongan sebagai item
-desimal yang dimasukkan/diperiksa operator; perhitungan pajak, BPJS, dan aturan
-lembur menurut regulasi belum otomatis.
+Payroll memprorata gaji bulanan menurut hari kalender, perubahan kompensasi
+efektif, dan tanggal kerja karyawan. Potongan wajib punya kategori serta dasar
+tertulis; sewa, utang, dan potongan pihak ketiga juga memerlukan referensi
+otorisasi. Potongan Pasal 63 dibatasi 50% dari bruto karyawan untuk pembayaran
+periode tersebut. Nominal PPh 21, BPJS, dan lembur tetap dimasukkan operator
+karena kalkulasinya belum otomatis.
 
 Untuk API, lihat bagian EmployeeService, ScheduleService, AttendanceService,
 PayrollService, dan EvaluationService pada Swagger UI. Contoh check-in:

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
@@ -24,9 +25,6 @@ func (s *Service) CreateSchedule(ctx context.Context, storeID, createdBy string,
 	}
 	employeeID, err := parseID(p.EmployeeID, "employee_id")
 	if err != nil {
-		return nil, err
-	}
-	if err = ensureEmployee(s.repos.DB(), ctx, store, employeeID); err != nil {
 		return nil, err
 	}
 	starts, err := parseTimestamp(p.StartsAt, "starts_at", true)
@@ -57,18 +55,25 @@ func (s *Service) CreateSchedule(ctx context.Context, storeID, createdBy string,
 	if p.BreakMinutes < 0 || time.Duration(p.BreakMinutes)*time.Minute >= ends.Sub(*starts) {
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid break_minutes", nil)
 	}
-	if status == "PUBLISHED" {
-		var count int64
-		err = s.repos.DB().WithContext(ctx).Model(&gormdb.EmployeeSchedule{}).Where("store_id = ? AND employee_id = ? AND status = 'PUBLISHED' AND starts_at < ? AND ends_at > ?", store, employeeID, ends, starts).Count(&count).Error
-		if err != nil {
-			return nil, apperror.Wrap(apperror.ErrInternal, "Failed to check schedule conflicts", err)
-		}
-		if count > 0 {
-			return nil, apperror.ErrFailedPrecondition
-		}
-	}
 	item := &gormdb.EmployeeSchedule{StoreID: store, EmployeeID: employeeID, Kind: kind, Title: strings.TrimSpace(p.Title), StartsAt: *starts, EndsAt: *ends, BreakMinutes: p.BreakMinutes, Status: status, CreatedBy: creator}
-	if err = s.repos.DB().WithContext(ctx).Create(item).Error; err != nil {
+	err = s.repos.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if e := lockScheduleStore(tx, store); e != nil {
+			return e
+		}
+		if e := ensureEmployee(tx, ctx, store, employeeID); e != nil {
+			return e
+		}
+		if status == "PUBLISHED" {
+			if e := ensureScheduleAvailable(tx, store, employeeID, *starts, *ends, uuid.Nil, kind == "WORK"); e != nil {
+				return e
+			}
+		}
+		return tx.Create(item).Error
+	})
+	if err != nil {
+		if errors.Is(err, apperror.ErrFailedPrecondition) || errors.Is(err, apperror.ErrNotFound) {
+			return nil, err
+		}
 		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to create schedule", err)
 	}
 	return item, nil
@@ -85,9 +90,6 @@ func (s *Service) UpdateSchedule(ctx context.Context, storeID, id string, p Sche
 	}
 	employeeID, err := parseID(p.EmployeeID, "employee_id")
 	if err != nil {
-		return nil, err
-	}
-	if err = ensureEmployee(s.repos.DB(), ctx, store, employeeID); err != nil {
 		return nil, err
 	}
 	starts, err := parseTimestamp(p.StartsAt, "starts_at", true)
@@ -114,7 +116,13 @@ func (s *Service) UpdateSchedule(ctx context.Context, storeID, id string, p Sche
 	}
 	var item gormdb.EmployeeSchedule
 	err = s.repos.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if e := lockScheduleStore(tx, store); e != nil {
+			return e
+		}
 		if e := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("store_id = ? AND id = ?", store, scheduleID).First(&item).Error; e != nil {
+			return e
+		}
+		if e := ensureEmployee(tx, ctx, store, employeeID); e != nil {
 			return e
 		}
 		if !item.StartsAt.After(time.Now()) {
@@ -128,12 +136,8 @@ func (s *Service) UpdateSchedule(ctx context.Context, storeID, id string, p Sche
 			return apperror.ErrFailedPrecondition
 		}
 		if status == "PUBLISHED" {
-			var count int64
-			if e := tx.Model(&gormdb.EmployeeSchedule{}).Where("store_id = ? AND id <> ? AND employee_id = ? AND status = 'PUBLISHED' AND starts_at < ? AND ends_at > ?", store, item.ID, employeeID, *ends, *starts).Count(&count).Error; e != nil {
+			if e := ensureScheduleAvailable(tx, store, employeeID, *starts, *ends, item.ID, kind == "WORK"); e != nil {
 				return e
-			}
-			if count > 0 {
-				return apperror.ErrFailedPrecondition
 			}
 		}
 		item.EmployeeID, item.Kind, item.Title, item.StartsAt, item.EndsAt, item.BreakMinutes, item.Status = employeeID, kind, strings.TrimSpace(p.Title), *starts, *ends, p.BreakMinutes, status
@@ -157,7 +161,7 @@ func (s *Service) ListSchedules(ctx context.Context, storeID, employeeID, startD
 		return nil, 0, 1, 20, err
 	}
 	page, perPage = normalizePage(page, perPage)
-	query := s.repos.DB().WithContext(ctx).Model(&gormdb.EmployeeSchedule{}).Where("store_id = ?", store)
+	query := s.repos.DB().WithContext(ctx).Model(&gormdb.EmployeeSchedule{}).Preload("Employee").Where("store_id = ?", store)
 	if employeeID != "" {
 		id, e := parseID(employeeID, "employee_id")
 		if e != nil {
@@ -297,6 +301,9 @@ func (s *Service) ReviewTimeOff(ctx context.Context, storeID, reviewerID, id, de
 	}
 	var item gormdb.EmployeeTimeOffRequest
 	err = s.repos.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if e := lockScheduleStore(tx, store); e != nil {
+			return e
+		}
 		if e := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("store_id = ? AND id = ?", store, requestID).First(&item).Error; e != nil {
 			return e
 		}
@@ -370,13 +377,21 @@ func (s *Service) RequestShiftSwap(ctx context.Context, storeID, userID, schedul
 	return item, nil
 }
 
-func (s *Service) ListShiftSwaps(ctx context.Context, storeID, status string, page, perPage int32) ([]gormdb.EmployeeShiftSwap, int64, int32, int32, error) {
+func (s *Service) ListShiftSwaps(ctx context.Context, storeID, employeeID, status string, page, perPage int32) ([]gormdb.EmployeeShiftSwap, int64, int32, int32, error) {
 	store, err := tenantID(storeID)
 	if err != nil {
 		return nil, 0, 1, 20, err
 	}
 	page, perPage = normalizePage(page, perPage)
 	query := s.repos.DB().WithContext(ctx).Model(&gormdb.EmployeeShiftSwap{}).Where("store_id = ?", store)
+	if employeeID != "" {
+		id, e := parseID(employeeID, "employee_id")
+		if e != nil {
+			return nil, 0, page, perPage, e
+		}
+		schedules := s.repos.DB().Model(&gormdb.EmployeeSchedule{}).Select("id").Where("store_id = ? AND employee_id = ?", store, id)
+		query = query.Where("(requested_by = ? OR schedule_id IN (?) OR target_schedule_id IN (?))", id, schedules, schedules)
+	}
 	if status != "" {
 		query = query.Where("status = ?", strings.ToUpper(status))
 	}
@@ -411,6 +426,9 @@ func (s *Service) ReviewShiftSwap(ctx context.Context, storeID, reviewerID, id, 
 	}
 	var item gormdb.EmployeeShiftSwap
 	err = s.repos.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if e := lockScheduleStore(tx, store); e != nil {
+			return e
+		}
 		if e := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("store_id = ? AND id = ?", store, requestID).First(&item).Error; e != nil {
 			return e
 		}
@@ -427,6 +445,12 @@ func (s *Service) ReviewShiftSwap(ctx context.Context, storeID, reviewerID, id, 
 		if decision == "APPROVED" {
 			if !a.StartsAt.After(time.Now()) || !b.StartsAt.After(time.Now()) {
 				return apperror.ErrFailedPrecondition
+			}
+			if e := ensureNoApprovedTimeOff(tx, store, b.EmployeeID, a.StartsAt, a.EndsAt); e != nil {
+				return e
+			}
+			if e := ensureNoApprovedTimeOff(tx, store, a.EmployeeID, b.StartsAt, b.EndsAt); e != nil {
+				return e
 			}
 			var count int64
 			if e := tx.Model(&gormdb.EmployeeSchedule{}).Where("store_id = ? AND employee_id = ? AND id NOT IN (?, ?) AND status = 'PUBLISHED' AND kind = 'WORK' AND starts_at < ? AND ends_at > ?", store, b.EmployeeID, a.ID, b.ID, a.EndsAt, a.StartsAt).Count(&count).Error; e != nil {
@@ -462,4 +486,38 @@ func (s *Service) ReviewShiftSwap(ctx context.Context, storeID, reviewerID, id, 
 		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to review shift swap", err)
 	}
 	return &item, nil
+}
+
+func lockScheduleStore(tx *gorm.DB, storeID uuid.UUID) error {
+	var store gormdb.Store
+	return tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id = ?", storeID).First(&store).Error
+}
+
+func ensureScheduleAvailable(tx *gorm.DB, storeID, employeeID uuid.UUID, startsAt, endsAt time.Time, excludeID uuid.UUID, checkLeave bool) error {
+	var count int64
+	if err := tx.Model(&gormdb.EmployeeSchedule{}).
+		Where("store_id = ? AND employee_id = ? AND id <> ? AND status = 'PUBLISHED' AND starts_at < ? AND ends_at > ?", storeID, employeeID, excludeID, endsAt, startsAt).
+		Count(&count).Error; err != nil {
+		return err
+	}
+	if count > 0 {
+		return apperror.ErrFailedPrecondition
+	}
+	if checkLeave {
+		return ensureNoApprovedTimeOff(tx, storeID, employeeID, startsAt, endsAt)
+	}
+	return nil
+}
+
+func ensureNoApprovedTimeOff(tx *gorm.DB, storeID, employeeID uuid.UUID, startsAt, endsAt time.Time) error {
+	var count int64
+	if err := tx.Model(&gormdb.EmployeeTimeOffRequest{}).
+		Where("store_id = ? AND employee_id = ? AND status = 'APPROVED' AND starts_at < ? AND ends_at > ?", storeID, employeeID, endsAt, startsAt).
+		Count(&count).Error; err != nil {
+		return err
+	}
+	if count > 0 {
+		return apperror.ErrFailedPrecondition
+	}
+	return nil
 }

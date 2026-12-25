@@ -422,7 +422,7 @@ func (s *Server) startHTTP() error {
 	httpMux.HandleFunc("POST /api/v1/realtime/ticket", realtimeGateway.IssueTicket)
 	httpMux.Handle("/api/v1/products/import", enableCORS(http.HandlerFunc(importHandler.ServeHTTP)))
 	if s.staffDocumentStore != nil {
-		documents := handler.NewEmployeeDocumentHandler(s.staffService, s.authService, s.activityLogService, s.repositories, s.staffDocumentStore)
+		documents := handler.NewEmployeeDocumentHandler(s.staffService, s.authService, s.activityLogService, s.staffDocumentStore)
 		httpMux.Handle("POST /api/v1/employees/{employeeID}/documents/upload", enableCORS(documents))
 		httpMux.Handle("GET /api/v1/employees/{employeeID}/documents/{documentID}/download", enableCORS(documents))
 	}
