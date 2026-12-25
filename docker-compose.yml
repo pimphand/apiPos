@@ -21,7 +21,8 @@
 # outside the host; set them to 0.0.0.0 only if the domain is forwarded from
 # another machine (firewall it to that IP).
 #
-# Everything else stays on the internal `pos-network`. The remaining published
+# POS traffic stays on the internal `pos-network`; the Docker log proxy uses a
+# separate internal network shared only with `pos-app`. The remaining published
 # ports are bound to 127.0.0.1 only, for tools that run on the host itself
 # (psql, grpcurl, `pnpm dev`) — never from the network.
 
@@ -68,6 +69,8 @@ services:
       - pos-network
 
   pos-app:
+    # Stable Docker API target for the superadmin-only log view.
+    container_name: pos-app
     build:
       context: .
       dockerfile: Dockerfile
@@ -109,8 +112,24 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      docker-socket-proxy:
+        condition: service_started
     networks:
       - pos-network
+      - docker-logs-network
+
+  docker-socket-proxy:
+    image: ghcr.io/tecnativa/docker-socket-proxy:lts@sha256:2cfd6b651b35e7721f16a1c7920e2892ba1d24f534c66395881e3777b6335774
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      POST: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    expose:
+      - "2375"
+    networks:
+      - docker-logs-network
 
   postgres:
     image: postgres:17
@@ -163,3 +182,5 @@ volumes:
 networks:
   pos-network:
     name: pos-network
+  docker-logs-network:
+    internal: true

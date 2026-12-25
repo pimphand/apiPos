@@ -412,6 +412,7 @@ func (s *Server) startHTTP() error {
 
 	importHandler := handler.NewProductImportHandler(s.productService, s.categoryService, s.repositories, s.authService, handler.NewActivityLogger(s.activityLogService))
 	attachmentHandler := handler.NewPurchasingAttachmentHandler(s.purchasingService, s.repositories, s.authService, handler.NewActivityLogger(s.activityLogService), s.purchasingPhotoStore)
+	containerLogsHandler := handler.NewContainerLogsHandler(s.authService, handler.NewActivityLogger(s.activityLogService))
 
 	httpMux := http.NewServeMux()
 	httpMux.HandleFunc("/", s.handleSwaggerUI)
@@ -428,6 +429,7 @@ func (s *Server) startHTTP() error {
 		httpMux.Handle("GET /api/v1/employees/{employeeID}/documents/{documentID}/download", enableCORS(documents))
 	}
 	httpMux.Handle("/api/v1/purchasing-attachments", enableCORS(http.HandlerFunc(attachmentHandler.ServeHTTP)))
+	httpMux.Handle("/api/v1/system/logs", enableCORS(http.HandlerFunc(containerLogsHandler.ServeHTTP)))
 	httpMux.Handle("/api/v1/products/import-sample", enableCORS(http.HandlerFunc(importHandler.ServeSampleCSV)))
 	httpMux.Handle("/api/v1/ingredients/import", enableCORS(http.HandlerFunc(importHandler.ServeIngredientsHTTP)))
 	httpMux.Handle("/api/v1/ingredients/import/preview", enableCORS(http.HandlerFunc(importHandler.ServeIngredientsPreviewHTTP)))

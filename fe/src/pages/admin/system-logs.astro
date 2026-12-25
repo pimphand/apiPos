@@ -1,0 +1,8 @@
+---
+import DashboardLayout from '@/layouts/DashboardLayout.astro';
+import SystemLogsPage from '@/components/admin/SystemLogsPage.vue';
+---
+
+<DashboardLayout title="System Logs - POS Application">
+  <SystemLogsPage client:only="vue" />
+</DashboardLayout>

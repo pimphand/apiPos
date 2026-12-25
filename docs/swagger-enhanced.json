@@ -83,6 +83,10 @@
       "description": "Superadmin store management and verification"
     },
     {
+      "name": "System Logs",
+      "description": "Superadmin-only container log view"
+    },
+    {
       "name": "Settings",
       "description": "Per-store settings (default tax & receipt/nota format)"
     },
@@ -3720,6 +3724,25 @@
               "$ref": "#/definitions/LowStockProductsResponse"
             }
           }
+        }
+      }
+    },
+    "/api/v1/system/logs": {
+      "get": {
+        "tags": ["System Logs"],
+        "summary": "View POS Application Logs",
+        "description": "Returns timestamped stdout and stderr from the pos-app container for the last 30 minutes. Superadmin only. Output is capped at 4 MB.",
+        "operationId": "system_logs_list",
+        "security": [{"BearerAuth": []}],
+        "responses": {
+          "200": {
+            "description": "Application container logs",
+            "schema": {"$ref": "#/definitions/ContainerLogsResponse"}
+          },
+          "401": {"$ref": "#/definitions/ErrorResponse"},
+          "403": {"$ref": "#/definitions/ErrorResponse"},
+          "503": {"$ref": "#/definitions/ErrorResponse"},
+          "502": {"$ref": "#/definitions/ErrorResponse"}
         }
       }
     },
@@ -8434,6 +8457,16 @@
       }
   },
   "definitions": {
+    "ContainerLogsResponse": {
+      "type": "object",
+      "required": ["container", "since", "logs", "truncated"],
+      "properties": {
+        "container": {"type": "string", "example": "pos-app"},
+        "since": {"type": "string", "example": "30m"},
+        "logs": {"type": "string", "example": "2026-12-25T09:00:00Z Starting POS application"},
+        "truncated": {"type": "boolean", "example": false}
+      }
+    },
     "MoveSaleTableRequest": {
       "type": "object",
       "required": ["table_id"],

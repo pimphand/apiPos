@@ -45,6 +45,7 @@ import {
   FileText,
   Store,
   Settings,
+  Terminal,
 } from '@lucide/vue';
 
 const authStore = useAuthStore();
@@ -127,6 +128,7 @@ const menuGroups = computed(() => {
         { label: t('sidebar.settings'), icon: Settings, href: '/admin/settings', adminOrManagerOnly: true },
         { label: t('sidebar.activityLogs'), icon: FileText, href: '/admin/activity-logs', permission: 'activity_logs.read' },
         { label: t('sidebar.stores'), icon: Store, href: '/admin/stores', superadminOnly: true },
+        { label: t('sidebar.systemLogs'), icon: Terminal, href: '/admin/system-logs', superadminOnly: true },
       ],
     },
   ];
