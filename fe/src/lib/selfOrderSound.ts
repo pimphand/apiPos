@@ -8,6 +8,27 @@
 
 let audioCtx: AudioContext | null = null;
 let unlocked = false;
+const soundEnabledKey = 'posmoo.self-order.sound.enabled';
+
+export function isSelfOrderSoundEnabled(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    return localStorage.getItem(soundEnabledKey) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+export function setSelfOrderSoundEnabled(enabled: boolean): boolean {
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(soundEnabledKey, String(enabled));
+    } catch {
+      // Browser storage can be unavailable in private or restricted contexts.
+    }
+  }
+  return enabled;
+}
 
 /** Call from a user-gesture handler (click/keydown) to unlock audio. */
 export function unlockSelfOrderAudio(): void {
@@ -50,7 +71,7 @@ function beep(ctx: AudioContext, freq: number, start: number, duration: number):
  * unlocked yet.
  */
 export function playSelfOrderSound(): void {
-  if (!unlocked) return;
+  if (!unlocked || !isSelfOrderSoundEnabled()) return;
   const ctx = ensureCtx();
   if (!ctx || ctx.state !== 'running') return;
   // Ascending triple beep: E5 → G5 → A5.

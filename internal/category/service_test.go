@@ -10,8 +10,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
+	"apiPos/internal/apperror"
 	gormdb "apiPos/internal/database/gorm"
 	"apiPos/internal/repository"
+	"google.golang.org/grpc/codes"
 )
 
 // mockCategoryRepo is a mock for CategoryRepository
@@ -118,6 +120,13 @@ func TestCategoryService_CreateCategory(t *testing.T) {
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "already exists")
 	})
+}
+
+func TestUpdateCategoryRejectsBlankNameBeforePersistence(t *testing.T) {
+	svc := NewService(&repository.Repositories{})
+	_, err := svc.UpdateCategory(context.Background(), uuid.NewString(), "  ", "", true)
+	require.Error(t, err)
+	assert.Equal(t, codes.InvalidArgument, apperror.MapError(err).Code)
 }
 
 func TestCategoryService_RejectsBlankNameBeforePersistence(t *testing.T) {

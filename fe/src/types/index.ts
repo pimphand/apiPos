@@ -199,8 +199,19 @@ export interface ListProductsResponse extends PaginationResponse {
 export interface ImportResult {
   total: number;
   imported: number;
+  skipped?: number;
   failed: number;
   errors?: { row: number; msg: string }[];
+}
+
+export interface ImportPreview {
+  total: number;
+  valid: number;
+  failed: number;
+  duplicate_skus: string[];
+  existing_skus: string[];
+  stock_overwrite_count: number;
+  rows: { row: number; name: string; sku: string; status: string; message?: string; stock_will_be_overwritten?: boolean }[];
 }
 
 // Customer types

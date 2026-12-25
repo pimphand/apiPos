@@ -52,7 +52,7 @@ func (h *PaymentGatewayWebhookHandler) ServeHTTP(w http.ResponseWriter, r *http.
 		http.Error(w, "notification rejected", status)
 		return
 	}
-	if result.Transitioned {
+	if result.Transitioned && h.logs != nil {
 		h.logs.LogWithUser(r.Context(), "", result.Attempt.StoreID.String(), "", "UPDATE", "payment_attempts", result.Attempt.ID.String(),
 			`{"provider":"MIDTRANS","status":"`+result.Attempt.Status+`"}`)
 	}

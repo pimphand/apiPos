@@ -311,7 +311,11 @@ func (s *Service) UpdateProduct(ctx context.Context, req UpdateProductRequest) (
 		product.Description = req.Description
 	}
 	if req.CategoryID != "" {
-		product.CategoryID, _ = uuid.Parse(req.CategoryID)
+		categoryID, err := uuid.Parse(req.CategoryID)
+		if err != nil {
+			return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid category_id format", fmt.Errorf("category_id: %s", req.CategoryID))
+		}
+		product.CategoryID = categoryID
 	}
 	if req.CostPrice > 0 {
 		product.CostPrice = req.CostPrice

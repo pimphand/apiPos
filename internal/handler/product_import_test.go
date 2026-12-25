@@ -53,7 +53,7 @@ func TestValidateImportRows(t *testing.T) {
 		{name: "missing ingredient SKU column", rows: [][]string{{"name"}, {"Biji Kopi"}}, ingredients: true, wantError: true},
 		{name: "duplicate columns", rows: [][]string{{"name", "NAME", "sku"}, {"Biji Kopi", "Coffee", "BAHAN-001"}}, ingredients: true, wantError: true},
 		{name: "header without data", rows: [][]string{{"name", "sku"}}, ingredients: true, wantError: true},
-		{name: "products may generate SKU", rows: [][]string{{"name"}, {"Coffee"}}, wantError: false},
+		{name: "product SKU column is required", rows: [][]string{{"name"}, {"Coffee"}}, wantError: true},
 	}
 
 	for _, tt := range tests {
@@ -77,6 +77,22 @@ func TestParseIngredientCostConvertsPerThousandToPerUnit(t *testing.T) {
 	}
 	if _, err := parseIngredientCost("24000", "100"); err == nil {
 		t.Fatal("parseIngredientCost() accepted unsupported cost basis")
+	}
+}
+
+func TestParseImportItemsRejectsMissingSKUAndNegativeValues(t *testing.T) {
+	rows := [][]string{
+		{"name", "sku", "cost_price", "selling_price", "stock", "minimum_stock"},
+		{"Valid", "SKU-1", "10", "20", "2", "0"},
+		{"No SKU", "", "10", "20", "2", "0"},
+		{"Negative stock", "SKU-3", "10", "20", "-1", "0"},
+	}
+	items, parseErrors := parseImportItems(rows, false)
+	if len(items) != 1 || len(parseErrors) != 2 {
+		t.Fatalf("items=%#v parseErrors=%#v; want one valid and two rejected rows", items, parseErrors)
+	}
+	if parseErrors[0].Row != 3 || parseErrors[1].Row != 4 {
+		t.Fatalf("parse errors are not attached to file rows: %#v", parseErrors)
 	}
 }
 

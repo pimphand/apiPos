@@ -59,8 +59,8 @@ func (s *Service) CreateProductSKU(ctx context.Context, productID, sku, barcode,
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid product ID", nil)
 	}
 	sku = strings.TrimSpace(sku)
-	if sku == "" || len(sku) > 100 || !validSKUValues(costPrice, sellingPrice, weight, volume) || stock < 0 || minimumStock < 0 {
-		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "SKU is required; prices, stock, weight, and volume must be valid and non-negative", nil)
+	if len(sku) > 100 || !validSKUValues(costPrice, sellingPrice, weight, volume) || stock < 0 || minimumStock < 0 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "SKU code must be at most 100 characters; prices, stock, weight, and volume must be valid and non-negative", nil)
 	}
 	productSKU := &gormdb.ProductSKU{
 		ProductID:         productUUID,
@@ -286,8 +286,9 @@ func (s *Service) DeleteRecipe(ctx context.Context, storeID, outputSKUID string)
 
 // UpdateProductSKU updates a product SKU
 func (s *Service) UpdateProductSKU(ctx context.Context, id, sku, barcode, variant, color, size, unit string, costPrice, sellingPrice float64, stock, minimumStock int32, weight, volume float64, expiryDate *time.Time, batchNumber, location, imageURL string, isActive bool, metadata map[string]string) (*gormdb.ProductSKU, error) {
-	if !validSKUValues(costPrice, sellingPrice, weight, volume) || stock < 0 || minimumStock < 0 {
-		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "SKU prices, stock, weight, and volume must be valid and non-negative", nil)
+	sku = strings.TrimSpace(sku)
+	if len(sku) > 100 || !validSKUValues(costPrice, sellingPrice, weight, volume) || stock < 0 || minimumStock < 0 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "SKU code must be at most 100 characters; prices, stock, weight, and volume must be valid and non-negative", nil)
 	}
 	productSKUID, err := uuid.Parse(id)
 	if err != nil {

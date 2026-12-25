@@ -111,6 +111,10 @@ func (s *Service) UpdateRole(ctx context.Context, idStr, name, description strin
 	if err := auth.RequireSuperadmin(ctx); err != nil {
 		return nil, err
 	}
+	name = strings.TrimSpace(name)
+	if name == "" || len(name) > 50 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Role name is required and must be at most 50 characters", nil)
+	}
 	if !isValidUUID(idStr) {
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid role ID format", fmt.Errorf("id: %s", idStr))
 	}
@@ -123,7 +127,7 @@ func (s *Service) UpdateRole(ctx context.Context, idStr, name, description strin
 		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to get role", err)
 	}
 
-	if name != "" && name != role.Name {
+	if name != role.Name {
 		if isDefault(role.Name) {
 			return nil, apperror.Wrap(apperror.ErrFailedPrecondition, "Cannot rename default role", nil)
 		}

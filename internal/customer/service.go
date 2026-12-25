@@ -171,6 +171,10 @@ func (s *Service) UpdateCustomer(ctx context.Context, req UpdateCustomerRequest)
 	if !isValidUUID(req.ID) {
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid customer ID", nil)
 	}
+	req.Name = strings.TrimSpace(req.Name)
+	if req.Name == "" || len(req.Name) > 100 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Customer name is required and must be at most 100 characters", nil)
+	}
 	req.Email = strings.TrimSpace(req.Email)
 	if req.Email != "" && (len(req.Email) > 100 || !validation.Email(req.Email)) {
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Customer email must be a valid email address", nil)
@@ -184,9 +188,7 @@ func (s *Service) UpdateCustomer(ctx context.Context, req UpdateCustomerRequest)
 	if req.Code != "" {
 		customer.Code = req.Code
 	}
-	if req.Name != "" {
-		customer.Name = req.Name
-	}
+	customer.Name = req.Name
 	if req.Email != "" {
 		customer.Email = req.Email
 	}

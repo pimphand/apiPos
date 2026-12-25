@@ -6,6 +6,7 @@ import type {
   ListProductsResponse,
   ProductSKU,
   ImportResult,
+  ImportPreview,
 } from '@/types';
 
 function num(v: unknown): number {
@@ -240,9 +241,24 @@ export const productService = {
   },
 
   /** Upload CSV/Excel to import products. Returns { total, imported, failed, errors }. */
-  async importProducts(file: File): Promise<ImportResult> {
+  async previewProducts(file: File): Promise<ImportPreview> {
     const formData = new FormData();
     formData.append('file', file);
+    const response = await http.post<ImportPreview>('/v1/products/import/preview', formData, { timeout: 60_000 });
+    return response.data as ImportPreview;
+  },
+
+  async previewIngredients(file: File): Promise<ImportPreview> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await http.post<ImportPreview>('/v1/ingredients/import/preview', formData, { timeout: 60_000 });
+    return response.data as ImportPreview;
+  },
+
+  async importProducts(file: File, duplicateMode: 'skip' | 'update' | 'cancel' = 'skip'): Promise<ImportResult> {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('duplicate_mode', duplicateMode);
     const response = await http.post<ImportResult>('/v1/products/import', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
       timeout: 60_000,
@@ -250,9 +266,10 @@ export const productService = {
     return response.data as ImportResult;
   },
 
-  async importIngredients(file: File): Promise<ImportResult> {
+  async importIngredients(file: File, duplicateMode: 'skip' | 'update' | 'cancel' = 'skip'): Promise<ImportResult> {
     const formData = new FormData();
     formData.append('file', file);
+    formData.append('duplicate_mode', duplicateMode);
     const response = await http.post<ImportResult>('/v1/ingredients/import', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
       timeout: 60_000,

@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"fmt"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -25,7 +25,12 @@ func TestToProtoSaleItemCountSumsQuantity(t *testing.T) {
 	admin, err := gorm.Open(postgres.Open(dsn), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	require.NoError(t, err)
 	require.NoError(t, admin.Exec("CREATE SCHEMA "+schema).Error)
-	scoped, err := gorm.Open(postgres.Open(fmt.Sprintf("%s search_path=%s", dsn, schema)), &gorm.Config{
+	parsedDSN, err := url.Parse(dsn)
+	require.NoError(t, err)
+	query := parsedDSN.Query()
+	query.Set("search_path", schema)
+	parsedDSN.RawQuery = query.Encode()
+	scoped, err := gorm.Open(postgres.Open(parsedDSN.String()), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Silent), DisableForeignKeyConstraintWhenMigrating: true,
 	})
 	require.NoError(t, err)

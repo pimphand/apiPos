@@ -20,6 +20,14 @@ func TestCreateEmployeeRejectsInvalidEmailBeforePersistence(t *testing.T) {
 	require.Error(t, err)
 }
 
+func TestUpdateEmployeeRejectsMissingRequiredFieldsBeforeDatabaseAccess(t *testing.T) {
+	svc := NewService(nil)
+	_, err := svc.UpdateEmployee(context.Background(), uuid.NewString(), uuid.NewString(), EmployeeParams{Email: "worker@example.com"})
+	if err == nil {
+		t.Fatal("UpdateEmployee accepted missing employee number, name, and position")
+	}
+}
+
 func TestProrateMonthly(t *testing.T) {
 	monthStart := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
 	tests := []struct {

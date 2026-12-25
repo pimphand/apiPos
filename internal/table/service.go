@@ -57,11 +57,15 @@ func (s *Service) CreateTable(ctx context.Context, code, name string) (*gormdb.T
 	if len(code) > 20 {
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Table code is too long (max 20)", nil)
 	}
+	name = strings.TrimSpace(name)
+	if name == "" || len(name) > 100 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Table name is required and must be at most 100 characters", nil)
+	}
 
 	table := &gormdb.Table{
 		StoreID:  storeID,
 		Code:     code,
-		Name:     strings.TrimSpace(name),
+		Name:     name,
 		QRToken:  uuid.NewString(),
 		IsActive: true,
 	}
@@ -130,19 +134,16 @@ func (s *Service) GetTable(ctx context.Context, id string) (*gormdb.Table, error
 
 // UpdateTable updates a table's code/name/active state.
 func (s *Service) UpdateTable(ctx context.Context, id, code, name string, isActive bool) (*gormdb.Table, error) {
+	code = strings.TrimSpace(strings.ToUpper(code))
+	name = strings.TrimSpace(name)
+	if code == "" || len(code) > 20 || name == "" || len(name) > 100 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Table code and name are required; code must be at most 20 characters and name at most 100", nil)
+	}
 	table, err := s.GetTable(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	if c := strings.TrimSpace(strings.ToUpper(code)); c != "" {
-		if len(c) > 20 {
-			return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Table code is too long (max 20)", nil)
-		}
-		table.Code = c
-	}
-	if strings.TrimSpace(name) != "" {
-		table.Name = strings.TrimSpace(name)
-	}
+	table.Code, table.Name = code, name
 	if err := s.repos.Table.Update(ctx, table); err != nil {
 		return nil, apperror.Wrap(apperror.ErrAlreadyExists, "Kode meja sudah digunakan", err)
 	}

@@ -22,6 +22,7 @@ import (
 	"apiPos/internal/kds"
 	"apiPos/internal/realtime"
 	"apiPos/internal/repository"
+	saleservice "apiPos/internal/sale"
 	"apiPos/internal/selforder"
 )
 
@@ -703,6 +704,7 @@ func (s *Service) applyProviderStatus(ctx context.Context, attempt *gormdb.Payme
 		return refundTransitioned, err
 	}
 	transitioned := false
+	saleCancelled := false
 	if next == "PAID" {
 		transitioned, err = s.finalize(ctx, attempt, status)
 	} else {
@@ -710,6 +712,23 @@ func (s *Service) applyProviderStatus(ctx context.Context, attempt *gormdb.Payme
 			var current gormdb.PaymentAttempt
 			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND store_id = ?", attempt.ID, attempt.StoreID).First(&current).Error; err != nil {
 				return err
+			}
+			if next == "EXPIRED" || next == "CANCELLED" {
+				var otherActiveAttempts int64
+				if err := tx.Model(&gormdb.PaymentAttempt{}).
+					Where("sale_id = ? AND store_id = ? AND id <> ? AND status IN ? AND expires_at > ?",
+						current.SaleID, current.StoreID, current.ID, []string{"CREATING", "PENDING"}, time.Now().Add(-selforder.GatewayNotificationGracePeriod)).
+					Count(&otherActiveAttempts).Error; err != nil {
+					return err
+				}
+				if otherActiveAttempts == 0 {
+					cancelled, err := saleservice.NewService(s.repos).CancelPendingSaleTx(ctx, tx, current.SaleID, current.StoreID,
+						"QRIS payment expired or was cancelled", "PAYMENT_GATEWAY_"+next)
+					if err != nil {
+						return err
+					}
+					saleCancelled = cancelled
+				}
 			}
 			canApply := canReconcileAttempt(current.Status) || (next == "REFUNDED" && current.Status != "PAID" && current.Status != "REFUNDED")
 			if !canApply ||
@@ -730,6 +749,16 @@ func (s *Service) applyProviderStatus(ctx context.Context, attempt *gormdb.Payme
 	}
 	if err := s.retryLatePaymentRefund(ctx, attempt, status.TransactionID); err != nil {
 		return refundTransitioned || transitioned, err
+	}
+	if saleCancelled {
+		transitioned = true
+		realtime.PublishFromContext(ctx, realtime.Event{
+			Event: realtime.EventSaleCancelled, Resource: "sales", ResourceID: attempt.SaleID.String(), StoreID: attempt.StoreID.String(),
+		})
+		realtime.Publish(realtime.Event{Event: realtime.EventKDSTicketUpdated, Resource: "kds_tickets", StoreID: attempt.StoreID.String()})
+		realtime.PublishFromContext(ctx, realtime.Event{
+			Event: realtime.EventInventoryAdjusted, Resource: "sales", ResourceID: attempt.SaleID.String(), StoreID: attempt.StoreID.String(),
+		})
 	}
 	return refundTransitioned || transitioned, nil
 }

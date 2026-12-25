@@ -995,6 +995,39 @@ func (s *Service) CancelSale(ctx context.Context, id, actorID, storeID, reason s
 	return nil
 }
 
+// CancelPendingSaleTx cancels an unpaid sale and restores its recorded stock
+// movements using the caller's transaction. It is safe to retry: a sale that
+// is no longer pending is left untouched.
+func (s *Service) CancelPendingSaleTx(ctx context.Context, tx *gorm.DB, saleID, storeID uuid.UUID, reason, referenceType string) (bool, error) {
+	var current gormdb.Sale
+	if err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("id = ? AND store_id = ?", saleID, storeID).First(&current).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return false, nil
+		}
+		return false, apperror.Wrap(apperror.ErrInternal, "Failed to load pending sale for cancellation", err)
+	}
+	if current.Status != StatusPending {
+		return false, nil
+	}
+	var items []gormdb.SaleItem
+	if err := tx.WithContext(ctx).Where("sale_id = ? AND store_id = ?", current.ID, current.StoreID).Find(&items).Error; err != nil {
+		return false, apperror.Wrap(apperror.ErrInternal, "Failed to load pending sale items", err)
+	}
+	if _, err := s.restoreSaleIntoShift(ctx, tx, &current, items, current.CashierID, referenceType); err != nil {
+		return false, err
+	}
+	if err := kds.CancelTicketsTx(tx, current.ID, current.StoreID); err != nil {
+		return false, apperror.Wrap(apperror.ErrInternal, "Failed to cancel KDS tickets", err)
+	}
+	if err := tx.WithContext(ctx).Model(&gormdb.Sale{}).
+		Where("id = ? AND store_id = ? AND status = ?", current.ID, current.StoreID, StatusPending).
+		Updates(map[string]any{"status": StatusCancelled, "cancel_reason": reason}).Error; err != nil {
+		return false, apperror.Wrap(apperror.ErrInternal, "Failed to cancel pending sale", err)
+	}
+	return true, nil
+}
+
 // RefundSale refunds a sale and restores stock. actorID is the acting user;
 // when they have an OPEN shift the returned goods are recorded as IN ledger
 // rows and (for sales paid in CASH) the shift's cash_refund is increased so
@@ -1230,7 +1263,7 @@ func (s *Service) restoreSaleIntoShift(ctx context.Context, tx *gorm.DB, sale *g
 			if item.ProductSKUID != nil {
 				inventoryTxn.ProductSKUID = item.ProductSKUID
 			}
-			if err := tx.Create(inventoryTxn).Error; err != nil {
+			if err := createInventoryReturn(tx, inventoryTxn); err != nil {
 				return nil, apperror.Wrap(apperror.ErrInternal, "Failed to create inventory transaction", err)
 			}
 		}
@@ -1312,7 +1345,7 @@ func (s *Service) restoreStockFromSaleLedger(tx *gorm.DB, sale *gormdb.Sale, act
 				Type: "RETURN", Quantity: movement.Quantity, ReferenceType: referenceType,
 				ReferenceID: sale.ID, BeforeStock: before, AfterStock: after, CreatedBy: actorID,
 			}
-			if err := tx.Create(returnTxn).Error; err != nil {
+			if err := createInventoryReturn(tx, returnTxn); err != nil {
 				return false, apperror.Wrap(apperror.ErrInternal, "Failed to create return transaction", err)
 			}
 		} else {
@@ -1329,12 +1362,19 @@ func (s *Service) restoreStockFromSaleLedger(tx *gorm.DB, sale *gormdb.Sale, act
 				ReferenceType: referenceType, ReferenceID: sale.ID, BeforeStock: product.Stock,
 				AfterStock: after, CreatedBy: actorID,
 			}
-			if err := tx.Create(returnTxn).Error; err != nil {
+			if err := createInventoryReturn(tx, returnTxn); err != nil {
 				return false, apperror.Wrap(apperror.ErrInternal, "Failed to create return transaction", err)
 			}
 		}
 	}
 	return true, nil
+}
+
+func createInventoryReturn(tx *gorm.DB, movement *gormdb.InventoryTransaction) error {
+	if movement.CreatedBy == uuid.Nil {
+		return tx.Omit("CreatedBy").Create(movement).Error
+	}
+	return tx.Create(movement).Error
 }
 
 // reverseSaleJournal mirrors the PAID sale's journal (idempotent).

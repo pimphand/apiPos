@@ -341,6 +341,7 @@ func newTestDB(t *testing.T, dsn string) *gorm.DB {
 		&gormdb.KDSTicket{},
 		&gormdb.Payment{},
 		&gormdb.PaymentGatewayAccount{},
+		&gormdb.SaleRefund{},
 		&gormdb.StorePaymentMethod{},
 		&gormdb.PaymentAttempt{},
 		&gormdb.InventoryTransaction{},

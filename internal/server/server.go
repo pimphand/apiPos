@@ -421,6 +421,7 @@ func (s *Server) startHTTP() error {
 	httpMux.Handle("GET /ws", realtimeGateway)
 	httpMux.HandleFunc("POST /api/v1/realtime/ticket", realtimeGateway.IssueTicket)
 	httpMux.Handle("/api/v1/products/import", enableCORS(http.HandlerFunc(importHandler.ServeHTTP)))
+	httpMux.Handle("/api/v1/products/import/preview", enableCORS(http.HandlerFunc(importHandler.ServePreviewHTTP)))
 	if s.staffDocumentStore != nil {
 		documents := handler.NewEmployeeDocumentHandler(s.staffService, s.authService, s.activityLogService, s.staffDocumentStore)
 		httpMux.Handle("POST /api/v1/employees/{employeeID}/documents/upload", enableCORS(documents))
@@ -429,6 +430,7 @@ func (s *Server) startHTTP() error {
 	httpMux.Handle("/api/v1/purchasing-attachments", enableCORS(http.HandlerFunc(attachmentHandler.ServeHTTP)))
 	httpMux.Handle("/api/v1/products/import-sample", enableCORS(http.HandlerFunc(importHandler.ServeSampleCSV)))
 	httpMux.Handle("/api/v1/ingredients/import", enableCORS(http.HandlerFunc(importHandler.ServeIngredientsHTTP)))
+	httpMux.Handle("/api/v1/ingredients/import/preview", enableCORS(http.HandlerFunc(importHandler.ServeIngredientsPreviewHTTP)))
 	httpMux.Handle("/api/v1/ingredients/import-sample", enableCORS(http.HandlerFunc(importHandler.ServeIngredientsSampleCSV)))
 	httpMux.Handle("/api/v1/ingredients/export", enableCORS(http.HandlerFunc(importHandler.ExportIngredientsCSV)))
 	httpMux.Handle("/api/v1/recipes/import", enableCORS(http.HandlerFunc(importHandler.ServeRecipesHTTP)))

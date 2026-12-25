@@ -34,7 +34,7 @@ const saving = ref(false);
 const dialogOpen = ref(false);
 const editing = ref<Table | null>(null);
 const form = ref({ code: '', name: '' });
-const formValid = computed(() => form.value.code.trim().length > 0 && form.value.code.trim().length <= 20);
+const formValid = computed(() => form.value.code.trim().length > 0 && form.value.code.trim().length <= 20 && form.value.name.trim().length > 0 && form.value.name.trim().length <= 100);
 
 // QR dialog
 const qrOpen = ref(false);
@@ -67,8 +67,8 @@ function openEdit(t: Table) {
 }
 
 async function save() {
-  if (!form.value.code.trim()) {
-    ui.addToast('error', t('admin.shared.save') + ' — ' + t('admin.tables.code'));
+  if (!formValid.value) {
+    ui.addToast('error', t('admin.shared.save') + ' — ' + t('admin.tables.code') + ', ' + t('admin.tables.name'));
     return;
   }
   saving.value = true;
@@ -91,7 +91,7 @@ async function save() {
 
 async function toggleActive(tbl: Table) {
   try {
-    await tableService.update(tbl.id, { is_active: !tbl.is_active });
+    await tableService.update(tbl.id, { code: tbl.code, name: tbl.name, is_active: !tbl.is_active });
     ui.addToast('success', t('admin.tables.' + (tbl.is_active ? 'toastDeactivated' : 'toastActivated')));
     await load();
   } catch (err) {
@@ -249,7 +249,7 @@ onMounted(() => { void load(); });
             </div>
             <div class="space-y-1.5">
               <Label>{{ t('admin.tables.name') }}</Label>
-              <Input v-model="form.name" :placeholder="t('admin.tables.namePlaceholder')" class="h-9" />
+              <Input v-model="form.name" :placeholder="t('admin.tables.namePlaceholder')" class="h-9" required />
             </div>
           </div>
           <DialogFooter>

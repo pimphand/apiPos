@@ -1486,7 +1486,7 @@ onUnmounted(() => {
                   <span class="tabular-nums">{{ formatCurrency(serviceChargeAmount) }}</span>
                 </div>
                 <div class="flex items-center justify-between text-sm" v-if="taxRate > 0 ">
-                  <span class="text-muted-foreground">{{ t('admin.pos.taxRate') }} {{ taxRate > 0 ? "("+taxRate+")" : "" }}</span>
+                  <span class="text-muted-foreground">{{ t('admin.pos.taxRate') }} {{ taxRate > 0 ? "("+taxRate+"%)" : "" }}</span>
                   <Input hidden v-model.number="taxRate" type="number" min="0" max="100" class="w-20 h-8 text-right text-sm tabular-nums" />
                   <span class="tabular-nums">{{ formatCurrency(taxAmount) }}</span>
                 </div>

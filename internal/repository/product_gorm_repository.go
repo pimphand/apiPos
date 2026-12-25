@@ -133,7 +133,13 @@ func (r *ProductRepo) SearchByName(ctx context.Context, params ProductSearchPara
 
 	// Apply name filter
 	if params.Name != "" {
-		query = query.Where("name ILIKE ?", "%"+params.Name+"%")
+		pattern := "%" + params.Name + "%"
+		query = query.Where(`(products.name ILIKE ? OR EXISTS (
+			SELECT 1 FROM product_skus
+			WHERE product_skus.product_id = products.id
+			AND product_skus.store_id = products.store_id
+			AND product_skus.sku ILIKE ?
+		))`, pattern, pattern)
 	}
 
 	// Apply active filter

@@ -169,7 +169,8 @@ func (s *Service) CreateEmployee(ctx context.Context, storeID string, params Emp
 	}
 	params.EmployeeNo, params.FullName, params.PositionTitle = strings.TrimSpace(params.EmployeeNo), strings.TrimSpace(params.FullName), strings.TrimSpace(params.PositionTitle)
 	params.Email = strings.TrimSpace(params.Email)
-	if params.EmployeeNo == "" || params.FullName == "" || params.PositionTitle == "" {
+	if params.EmployeeNo == "" || params.FullName == "" || params.PositionTitle == "" ||
+		len(params.EmployeeNo) > 50 || len(params.FullName) > 150 || len(params.PositionTitle) > 100 || len(params.Phone) > 30 {
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Employee number, name, and position are required", nil)
 	}
 	if params.Email != "" && (len(params.Email) > 150 || !validation.Email(params.Email)) {
@@ -227,7 +228,13 @@ func (s *Service) ListEmployees(ctx context.Context, storeID, statusFilter, sear
 }
 
 func (s *Service) UpdateEmployee(ctx context.Context, storeID, id string, params EmployeeParams) (*gormdb.Employee, error) {
+	params.EmployeeNo, params.FullName, params.PositionTitle = strings.TrimSpace(params.EmployeeNo), strings.TrimSpace(params.FullName), strings.TrimSpace(params.PositionTitle)
+	params.Phone = strings.TrimSpace(params.Phone)
 	params.Email = strings.TrimSpace(params.Email)
+	if params.EmployeeNo == "" || params.FullName == "" || params.PositionTitle == "" ||
+		len(params.EmployeeNo) > 50 || len(params.FullName) > 150 || len(params.PositionTitle) > 100 || len(params.Phone) > 30 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Employee number, name, and position are required", nil)
+	}
 	if params.Email != "" && (len(params.Email) > 150 || !validation.Email(params.Email)) {
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Employee email must be a valid email address", nil)
 	}
@@ -239,16 +246,8 @@ func (s *Service) UpdateEmployee(ctx context.Context, storeID, id string, params
 	if err != nil {
 		return nil, err
 	}
-	if params.EmployeeNo != "" {
-		employee.EmployeeNo = strings.TrimSpace(params.EmployeeNo)
-	}
-	if params.FullName != "" {
-		employee.FullName = strings.TrimSpace(params.FullName)
-	}
-	if params.PositionTitle != "" {
-		employee.PositionTitle = strings.TrimSpace(params.PositionTitle)
-	}
-	employee.Phone, employee.Email = strings.TrimSpace(params.Phone), strings.TrimSpace(params.Email)
+	employee.EmployeeNo, employee.FullName, employee.PositionTitle = params.EmployeeNo, params.FullName, params.PositionTitle
+	employee.Phone, employee.Email = params.Phone, params.Email
 	if params.StartedAt != "" {
 		employee.StartedAt = started
 	}

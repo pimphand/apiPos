@@ -81,6 +81,18 @@ func TestCreateProductRejectsMissingNameAndInvalidValuesBeforePersistence(t *tes
 	}
 }
 
+func TestUpdateProductRejectsMissingNameAndNegativeAmountsBeforePersistence(t *testing.T) {
+	svc := NewService(&repository.Repositories{})
+	for _, request := range []UpdateProductRequest{
+		{},
+		{ID: uuid.NewString(), Name: "Coffee", SellingPrice: -1},
+	} {
+		_, err := svc.UpdateProduct(context.Background(), request)
+		require.Error(t, err)
+		require.Equal(t, codes.InvalidArgument, apperror.MapError(err).Code)
+	}
+}
+
 func (m *mockProductRepo) Create(ctx context.Context, product *gormdb.Product) error {
 	if m.createFunc != nil {
 		return m.createFunc(ctx, product)

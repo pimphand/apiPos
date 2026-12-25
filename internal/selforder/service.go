@@ -39,7 +39,7 @@ var allowedPaymentMethods = map[string]bool{
 // SelfOrderCashierPaymentTimeout is the payment deadline unless checkout starts online.
 const SelfOrderCashierPaymentTimeout = 5 * time.Minute
 
-const gatewayNotificationGracePeriod = time.Minute
+const GatewayNotificationGracePeriod = time.Minute
 
 // PaymentExpiredAt reports whether the order's payment window has ended.
 func PaymentExpiredAt(createdAt, now time.Time) bool {
@@ -684,7 +684,7 @@ func (s *Service) CancelExpiredPending(ctx context.Context) (int, error) {
 			var activeGatewayAttempts int64
 			if err := tx.Model(&gormdb.PaymentAttempt{}).
 				Where("sale_id = ? AND store_id = ? AND status IN ? AND expires_at > ?", sale.ID, sale.StoreID,
-					[]string{"CREATING", "PENDING"}, time.Now().Add(-gatewayNotificationGracePeriod)).
+					[]string{"CREATING", "PENDING"}, time.Now().Add(-GatewayNotificationGracePeriod)).
 				Count(&activeGatewayAttempts).Error; err != nil {
 				return err
 			}

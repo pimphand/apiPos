@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -19,6 +20,13 @@ type mockCustomerRepo struct{}
 func TestCreateCustomerRejectsInvalidEmailBeforePersistence(t *testing.T) {
 	svc := NewService(&repository.Repositories{})
 	_, err := svc.CreateCustomer(context.Background(), CreateCustomerRequest{Name: "Test", Email: "bukan-email"})
+	require.Error(t, err)
+	require.Equal(t, codes.InvalidArgument, apperror.MapError(err).Code)
+}
+
+func TestUpdateCustomerRejectsBlankNameBeforeDatabaseAccess(t *testing.T) {
+	svc := NewService(&repository.Repositories{})
+	_, err := svc.UpdateCustomer(context.Background(), UpdateCustomerRequest{ID: uuid.NewString(), Name: "  "})
 	require.Error(t, err)
 	require.Equal(t, codes.InvalidArgument, apperror.MapError(err).Code)
 }

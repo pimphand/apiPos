@@ -216,6 +216,22 @@ func (s *Service) UpdateUser(ctx context.Context, idStr, email, fullName, roleID
 	if !isValidUUID(idStr) {
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid user ID format", fmt.Errorf("id: %s", idStr))
 	}
+	roleID := ""
+	if roleIDStr != "" {
+		roleID = parseUUID(roleIDStr)
+		if roleID == "" {
+			return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid role reference", nil)
+		}
+		if err := s.authorizeRoleAssignment(ctx, roleID); err != nil {
+			return nil, err
+		}
+	}
+	if email == "" || len(email) > 100 || !validation.Email(email) {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "A valid email address is required", nil)
+	}
+	if fullName == "" || len(fullName) > 100 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Full name is required and must be at most 100 characters", nil)
+	}
 
 	// Check if user exists and belongs to the caller's store.
 	existing, err := s.repos.User.GetByID(ctx, idStr)
@@ -231,31 +247,13 @@ func (s *Service) UpdateUser(ctx context.Context, idStr, email, fullName, roleID
 	if err := authorizeUserChange(ctx, existing); err != nil {
 		return nil, err
 	}
-	if email != "" && (len(email) > 100 || !validation.Email(email)) {
-		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "A valid email address is required", nil)
-	}
-	if len(fullName) > 100 {
-		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Full name must be at most 100 characters", nil)
-	}
-
 	// Build a map of fields to update so we only touch columns that were
 	// explicitly provided, avoiding zero-value overwrites (especially StoreID
 	// which is not preloaded by GetByID).
 	updates := map[string]interface{}{"is_active": isActive}
-	if email != "" {
-		updates["email"] = email
-	}
-	if fullName != "" {
-		updates["full_name"] = fullName
-	}
-	if roleIDStr != "" {
-		roleID := parseUUID(roleIDStr)
-		if roleID == "" {
-			return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid role reference", nil)
-		}
-		if err := s.authorizeRoleAssignment(ctx, roleID); err != nil {
-			return nil, err
-		}
+	updates["email"] = email
+	updates["full_name"] = fullName
+	if roleID != "" {
 		updates["role_id"] = parseUUIDToUUID(roleID)
 	}
 	if storeIDStr != "" {

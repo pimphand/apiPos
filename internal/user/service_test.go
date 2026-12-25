@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -64,7 +65,15 @@ func TestCreateUserRejectsEmptyFieldsInvalidEmailAndWeakPassword(t *testing.T) {
 func TestUpdateUserRejectsMissingOrInvalidEmailBeforeDatabaseAccess(t *testing.T) {
 	svc := NewService(&repository.Repositories{}, nil)
 	for _, email := range []string{"", "not-email"} {
-		_, err := svc.UpdateUser(context.Background(), "not-a-uuid", email, "Cashier", "", "", true)
+		_, err := svc.UpdateUser(context.Background(), uuid.NewString(), email, "Cashier", "", "", true)
+		require.Error(t, err)
+		assert.Equal(t, codes.InvalidArgument, apperror.MapError(err).Code)
+	}
+	for _, request := range []struct{ email, name string }{
+		{email: "", name: "Cashier"},
+		{email: "cashier@example.com", name: " "},
+	} {
+		_, err := svc.UpdateUser(context.Background(), uuid.NewString(), request.email, request.name, "", "", true)
 		require.Error(t, err)
 		assert.Equal(t, codes.InvalidArgument, apperror.MapError(err).Code)
 	}

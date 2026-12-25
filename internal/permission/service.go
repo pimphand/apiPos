@@ -139,6 +139,10 @@ func (s *Service) UpdatePermission(ctx context.Context, idStr, name, resource, a
 	if err := auth.RequireSuperadmin(ctx); err != nil {
 		return nil, err
 	}
+	name, resource, action = strings.TrimSpace(name), strings.TrimSpace(resource), strings.TrimSpace(action)
+	if name == "" || resource == "" || action == "" || len(name) > 100 || len(resource) > 50 || len(action) > 50 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Permission name, resource, and action are required and must fit their limits", nil)
+	}
 	if !isValidUUID(idStr) {
 		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid permission ID format", fmt.Errorf("id: %s", idStr))
 	}
@@ -151,15 +155,7 @@ func (s *Service) UpdatePermission(ctx context.Context, idStr, name, resource, a
 		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to get permission", err)
 	}
 
-	if name != "" {
-		permission.Name = name
-	}
-	if resource != "" {
-		permission.Resource = resource
-	}
-	if action != "" {
-		permission.Action = action
-	}
+	permission.Name, permission.Resource, permission.Action = name, resource, action
 	if description != "" {
 		permission.Description = description
 	}

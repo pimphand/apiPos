@@ -60,6 +60,7 @@ func NewProductImportHandler(
 type ImportResult struct {
 	Total    int              `json:"total"`
 	Imported int              `json:"imported"`
+	Skipped  int              `json:"skipped"`
 	Failed   int              `json:"failed"`
 	Errors   []ImportRowError `json:"errors"`
 }
@@ -71,12 +72,20 @@ type ImportRowError struct {
 
 // ServeHTTP handles POST /api/v1/products/import.
 func (h *ProductImportHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	h.serveImport(w, r, false)
+	h.serveImport(w, r, false, false)
 }
 
 // ServeIngredientsHTTP handles POST /api/v1/ingredients/import.
 func (h *ProductImportHandler) ServeIngredientsHTTP(w http.ResponseWriter, r *http.Request) {
-	h.serveImport(w, r, true)
+	h.serveImport(w, r, true, false)
+}
+
+func (h *ProductImportHandler) ServePreviewHTTP(w http.ResponseWriter, r *http.Request) {
+	h.serveImport(w, r, false, true)
+}
+
+func (h *ProductImportHandler) ServeIngredientsPreviewHTTP(w http.ResponseWriter, r *http.Request) {
+	h.serveImport(w, r, true, true)
 }
 
 // ServeRecipesHTTP handles POST /api/v1/recipes/import.
@@ -172,7 +181,7 @@ func (h *ProductImportHandler) ServeRecipesHTTP(w http.ResponseWriter, r *http.R
 	writeJSON(w, http.StatusOK, result)
 }
 
-func (h *ProductImportHandler) serveImport(w http.ResponseWriter, r *http.Request, ingredientsOnly bool) {
+func (h *ProductImportHandler) serveImport(w http.ResponseWriter, r *http.Request, ingredientsOnly, previewOnly bool) {
 	if r.Method != http.MethodPost {
 		http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
 		return
@@ -184,7 +193,7 @@ func (h *ProductImportHandler) serveImport(w http.ResponseWriter, r *http.Reques
 		http.Error(w, `{"error":"unauthenticated"}`, http.StatusUnauthorized)
 		return
 	}
-	if ingredientsOnly && !h.requirePermission(w, r, claims, "products.create") {
+	if !h.requirePermission(w, r, claims, "products.create") {
 		return
 	}
 	storeID, err := uuid.Parse(claims.StoreID)
@@ -192,7 +201,6 @@ func (h *ProductImportHandler) serveImport(w http.ResponseWriter, r *http.Reques
 		http.Error(w, `{"error":"no store"}`, http.StatusForbidden)
 		return
 	}
-	userID, _ := uuid.Parse(claims.UserID)
 
 	// Attach claims to context so store-scoped services/callbacks resolve the
 	// importing store (e.g. category auto-create during import).
@@ -231,11 +239,42 @@ func (h *ProductImportHandler) serveImport(w http.ResponseWriter, r *http.Reques
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-
-	result := h.processRows(r, storeID, userID, rows, ingredientsOnly)
-	if ingredientsOnly && result.Imported > 0 && h.activityLogger != nil {
-		h.activityLogger.Log(r.Context(), "CREATE", "ingredients", "", fmt.Sprintf(
-			`{"total":%d,"imported":%d,"failed":%d}`, result.Total, result.Imported, result.Failed,
+	items, parseErrors := parseImportItems(rows, ingredientsOnly)
+	preview, err := h.productService.PreviewImport(r.Context(), storeID, items, parseErrors)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": apperror.MapError(err).Message})
+		return
+	}
+	if previewOnly {
+		writeJSON(w, http.StatusOK, preview)
+		return
+	}
+	if preview.Failed > 0 {
+		writeJSON(w, http.StatusUnprocessableEntity, preview)
+		return
+	}
+	mode := strings.ToLower(strings.TrimSpace(r.FormValue("duplicate_mode")))
+	if mode == "cancel" {
+		writeJSON(w, http.StatusOK, map[string]any{"committed": false, "preview": preview})
+		return
+	}
+	if mode != "skip" && mode != "update" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "duplicate_mode must be skip, update, or cancel"})
+		return
+	}
+	committed, err := h.productService.CommitImport(r.Context(), storeID, items, mode)
+	if err != nil {
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": apperror.MapError(err).Message})
+		return
+	}
+	result := ImportResult{Total: preview.Total, Imported: committed.Imported, Skipped: committed.Skipped, Errors: []ImportRowError{}}
+	if result.Imported > 0 && h.activityLogger != nil {
+		resource := "products"
+		if ingredientsOnly {
+			resource = "ingredients"
+		}
+		h.activityLogger.Log(r.Context(), "CREATE", resource, "", fmt.Sprintf(
+			`{"total":%d,"imported":%d,"skipped":%d}`, result.Total, result.Imported, result.Skipped,
 		))
 	}
 	writeJSON(w, http.StatusOK, result)
@@ -501,16 +540,87 @@ func validateImportRows(rows [][]string, ingredientsOnly bool) error {
 		seen[column] = struct{}{}
 	}
 	header := normalizeHeader(rows[0])
-	required := []string{"name"}
-	if ingredientsOnly {
-		required = append(required, "sku")
-	}
+	required := []string{"name", "sku"}
 	for _, column := range required {
 		if _, ok := header[column]; !ok {
 			return fmt.Errorf("required column '%s' is missing", column)
 		}
 	}
 	return nil
+}
+
+func parseImportItems(rows [][]string, ingredientsOnly bool) ([]product.ImportItem, []product.ImportParseError) {
+	header := normalizeHeader(rows[0])
+	items := make([]product.ImportItem, 0, len(rows)-1)
+	parseErrors := make([]product.ImportParseError, 0)
+	for index, row := range rows[1:] {
+		line := index + 2
+		get := func(key string) string {
+			column, ok := header[key]
+			if !ok || column >= len(row) {
+				return ""
+			}
+			return strings.TrimSpace(row[column])
+		}
+		name, sku := get("name"), get("sku")
+		item := product.ImportItem{
+			Row: line, Name: name, Category: get("category"), SKU: sku, Barcode: get("barcode"),
+			Unit: get("unit"), Variant: get("variant"), IsIngredient: ingredientsOnly,
+		}
+		var rowErr string
+		if name == "" || len(name) > 200 {
+			rowErr = "name is required and must be at most 200 characters"
+		} else if sku == "" || len(sku) > 100 {
+			rowErr = "sku is required and must be at most 100 characters"
+		}
+		if rowErr == "" {
+			var err error
+			if ingredientsOnly {
+				item.CostPrice, err = parseIngredientCost(get("cost_price"), get("cost_price_basis"))
+			} else {
+				item.CostPrice, err = parseNonNegativeFloat(get("cost_price"))
+				if err == nil {
+					item.SellingPrice, err = parseNonNegativeFloat(get("selling_price"))
+				}
+			}
+			if err != nil {
+				rowErr = "prices must be non-negative numbers"
+			}
+		}
+		if rowErr == "" && (len(item.Category) > 100 || len(item.Barcode) > 100 || len(item.Unit) > 50 || len(item.Variant) > 255) {
+			rowErr = "category, barcode, unit, or variant is too long"
+		}
+		if rowErr == "" {
+			stock, err := parseNonNegativeInt(get("stock"))
+			if err != nil || stock > math.MaxInt32 {
+				rowErr = "stock must be a non-negative whole number"
+			} else {
+				item.Stock = int32(stock)
+			}
+		}
+		if rowErr == "" {
+			minimumStock, err := parseNonNegativeInt(get("minimum_stock"))
+			if err != nil || minimumStock > math.MaxInt32 {
+				rowErr = "minimum_stock must be a non-negative whole number"
+			} else {
+				item.MinimumStock = int32(minimumStock)
+			}
+		}
+		if rowErr == "" && ingredientsOnly {
+			if item.Unit == "" {
+				item.Unit = "g"
+			}
+			if item.Unit != "g" && item.Unit != "ml" && item.Unit != "pcs" {
+				rowErr = "unit must be g, ml, or pcs"
+			}
+		}
+		if rowErr != "" {
+			parseErrors = append(parseErrors, product.ImportParseError{Row: line, Message: rowErr})
+			continue
+		}
+		items = append(items, item)
+	}
+	return items, parseErrors
 }
 
 type recipeImportIngredient struct {

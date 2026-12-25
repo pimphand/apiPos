@@ -110,7 +110,7 @@ function resetForm() {
   baseForm.name = '';
   baseForm.kds_station = 'KITCHEN';
   baseForm.description = '';
-  baseForm.category_id = categories.value[0]?.id ?? '';
+  baseForm.category_id = '';
   baseForm.minimum_stock = 0;
 }
 
@@ -440,7 +440,7 @@ onUnmounted(() => {
               <TableHead>{{ t('admin.products.category') }}</TableHead>
               <TableHead class="text-right">{{ t('admin.products.sellingPrice') }}</TableHead>
               <!-- <TableHead class="text-right">{{ t('admin.products.stock') }}</TableHead> -->
-              <TableHead class="text-center">{{ t('admin.products.skus') }}</TableHead>
+              <TableHead>{{ t('admin.products.skuLabel') }}</TableHead>
               <TableHead>{{ t('admin.shared.status') }}</TableHead>
               <TableHead v-if="showActions" class="text-right">{{ t('admin.shared.actions') }}</TableHead>
             </TableRow>
@@ -458,7 +458,7 @@ onUnmounted(() => {
                 <TableCell class="text-muted-foreground">{{ p.category_name || '—' }}</TableCell>
                 <TableCell class="text-right font-medium tabular-nums">{{ formatPriceRange(p) }}</TableCell>
                 <!-- <TableCell class="text-right tabular-nums">{{ p.stock }}</TableCell> -->
-                <TableCell class="text-center tabular-nums">{{ p.sku_count ?? 0 }}</TableCell>
+                <TableCell class="text-muted-foreground">{{ p.skus?.map(sku => sku.sku).filter(Boolean).join(', ') || '—' }}</TableCell>
                 <TableCell>
                   <button
                     v-if="canUpdate"

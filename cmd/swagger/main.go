@@ -1,17 +1,12 @@
 package main
 
 import (
-	"embed"
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"log"
 	"net/http"
 	"os"
 )
-
-//go:embed swagger-ui/*
-var swaggerUI embed.FS
 
 func main() {
 	port := os.Getenv("SWAGGER_PORT")
@@ -44,12 +39,8 @@ func main() {
 		w.Write(swaggerSpec)
 	})
 
-	// Serve the swagger-ui static files
-	subFS, err := fs.Sub(swaggerUI, "swagger-ui")
-	if err != nil {
-		log.Fatalf("Failed to create sub filesystem: %v", err)
-	}
-	http.Handle("/swagger-ui/", http.StripPrefix("/swagger-ui/", http.FileServer(http.FS(subFS))))
+	// Serve locally installed Swagger UI assets when the optional directory is present.
+	http.Handle("/swagger-ui/", http.StripPrefix("/swagger-ui/", http.FileServer(http.Dir("swagger-ui"))))
 
 	fmt.Printf("Swagger UI running at http://localhost:%s\n", port)
 	fmt.Printf("API Spec available at http://localhost:%s/swagger.json\n", port)

@@ -15,6 +15,7 @@ import (
 
 	"apiPos/internal/accounting"
 	"apiPos/internal/apperror"
+	"apiPos/internal/auth"
 	gormdb "apiPos/internal/database/gorm"
 	"apiPos/internal/repository"
 	"github.com/google/uuid"
@@ -32,6 +33,65 @@ type lateRefundProvider struct {
 type webhookTestProvider struct {
 	Provider
 	statusCalls int
+}
+
+type checkoutCaptureProvider struct {
+	inputs []CheckoutInput
+}
+
+func (p *checkoutCaptureProvider) CreateCheckout(_ context.Context, _ Credentials, _ string, input CheckoutInput) (*Checkout, error) {
+	p.inputs = append(p.inputs, input)
+	return &Checkout{Token: "snap-token", RedirectURL: "https://sandbox.example/checkout"}, nil
+}
+
+func (p *checkoutCaptureProvider) VerifyNotification(Credentials, []byte) (*ProviderStatus, error) {
+	return nil, errors.New("not used")
+}
+
+func (p *checkoutCaptureProvider) GetStatus(context.Context, Credentials, string, string) (*ProviderStatus, error) {
+	return nil, ErrTransactionNotFound
+}
+
+func (p *checkoutCaptureProvider) Cancel(context.Context, Credentials, string, string) error {
+	return nil
+}
+
+func (p *checkoutCaptureProvider) Refund(context.Context, Credentials, string, RefundInput) (string, error) {
+	return "", nil
+}
+
+func TestPOSAndSelfOrderUseSameMidtransQRISCheckoutParameters(t *testing.T) {
+	db := gatewayTestDB(t)
+	store := gormdb.Store{ID: uuid.New(), Name: "Shared QRIS checkout " + uuid.NewString(), IsActive: true, IsVerified: true}
+	require.NoError(t, db.Create(&store).Error)
+	now := time.Now()
+	credentials := Credentials{MerchantID: "G123456789", ServerKey: "server-key", ClientKey: "client-key"}
+	encrypted, err := encryptCredentials(make([]byte, 32), credentials)
+	require.NoError(t, err)
+	require.NoError(t, db.Create(&gormdb.PaymentGatewayAccount{
+		ID: uuid.New(), StoreID: store.ID, Provider: ProviderMidtrans, Environment: EnvironmentSandbox,
+		Enabled: true, Active: true, ConnectionVerifiedAt: &now, EncryptedCredentials: encrypted,
+	}).Error)
+	require.NoError(t, db.Create(&gormdb.StorePaymentMethod{ID: uuid.New(), StoreID: store.ID, Code: "QRIS", Enabled: true}).Error)
+
+	posSale := gormdb.Sale{ID: uuid.New(), StoreID: store.ID, InvoiceNumber: "POS-" + uuid.NewString(), Status: "PENDING", GrandTotal: 23310, OrderSource: "CASHIER"}
+	publicToken := uuid.New()
+	publicSale := gormdb.Sale{ID: uuid.New(), StoreID: store.ID, InvoiceNumber: "SELF-" + uuid.NewString(), Status: "PENDING", GrandTotal: 23310, OrderSource: "SELF_ORDER", OrderToken: &publicToken, CreatedAt: now}
+	require.NoError(t, db.Create(&posSale).Error)
+	require.NoError(t, db.Create(&publicSale).Error)
+
+	provider := &checkoutCaptureProvider{}
+	svc := &Service{repos: repository.New(db), key: make([]byte, 32), providers: map[string]Provider{ProviderMidtrans: provider}}
+	ctx := auth.ContextWithClaims(context.Background(), &auth.Claims{RoleName: "admin", StoreID: store.ID.String()})
+	_, err = svc.InitiatePOS(ctx, posSale.ID.String())
+	require.NoError(t, err)
+	_, err = svc.InitiatePublic(context.Background(), publicToken.String())
+	require.NoError(t, err)
+	require.Len(t, provider.inputs, 2)
+	require.Equal(t, provider.inputs[0].Amount, provider.inputs[1].Amount)
+	require.Equal(t, provider.inputs[0].Currency, provider.inputs[1].Currency)
+	require.Equal(t, []string{"other_qris"}, provider.inputs[0].EnabledPayments)
+	require.Equal(t, provider.inputs[0].EnabledPayments, provider.inputs[1].EnabledPayments)
 }
 
 func (p *webhookTestProvider) VerifyNotification(credentials Credentials, body []byte) (*ProviderStatus, error) {
@@ -127,6 +187,52 @@ func TestHandleNotificationRejectsInvalidSignatureAndUnknownOrder(t *testing.T) 
 	var paymentCount int64
 	require.NoError(t, db.Model(&gormdb.Payment{}).Where("sale_id = ?", sale.ID).Count(&paymentCount).Error)
 	require.Zero(t, paymentCount)
+}
+
+func TestExpiredGatewayPaymentCancelsPendingSaleAndRestoresStockOnce(t *testing.T) {
+	db := gatewayTestDB(t)
+	store, _, sale, attempt := seedGatewayAttempt(t, db, "PENDING", "PENDING")
+	product := gormdb.Product{ID: uuid.New(), StoreID: store.ID, Name: "Gateway expiry stock", Stock: 4, IsActive: true}
+	require.NoError(t, db.Create(&product).Error)
+	require.NoError(t, db.Create(&gormdb.SaleItem{
+		ID: uuid.New(), SaleID: sale.ID, StoreID: store.ID, ProductID: product.ID,
+		Quantity: 1, UnitPrice: 23310, Subtotal: 23310,
+	}).Error)
+	require.NoError(t, db.Create(&gormdb.InventoryTransaction{
+		ID: uuid.New(), ProductID: product.ID, StoreID: store.ID, Type: "SALE", Quantity: 1,
+		ReferenceType: "SALE", ReferenceID: sale.ID, BeforeStock: 5, AfterStock: 4,
+	}).Error)
+
+	svc := &Service{repos: repository.New(db)}
+	status := &ProviderStatus{
+		OrderID: attempt.InternalOrderID, Amount: "23310.00", Currency: "IDR",
+		Status: "expire", StatusCode: "202", TransactionID: "midtrans-expired-1",
+	}
+	changed, err := svc.applyProviderStatus(context.Background(), &attempt, status)
+	require.NoError(t, err)
+	require.True(t, changed)
+
+	var storedSale gormdb.Sale
+	require.NoError(t, db.First(&storedSale, "id = ?", sale.ID).Error)
+	require.Equal(t, "CANCELLED", storedSale.Status)
+	var storedProduct gormdb.Product
+	require.NoError(t, db.First(&storedProduct, "id = ?", product.ID).Error)
+	require.EqualValues(t, 5, storedProduct.Stock)
+	var returnCount int64
+	require.NoError(t, db.Model(&gormdb.InventoryTransaction{}).
+		Where("reference_id = ? AND reference_type = ? AND type = ?", sale.ID, "PAYMENT_GATEWAY_EXPIRED", "RETURN").Count(&returnCount).Error)
+	require.EqualValues(t, 1, returnCount)
+
+	var storedAttempt gormdb.PaymentAttempt
+	require.NoError(t, db.First(&storedAttempt, "id = ?", attempt.ID).Error)
+	changed, err = svc.applyProviderStatus(context.Background(), &storedAttempt, status)
+	require.NoError(t, err)
+	require.False(t, changed)
+	require.NoError(t, db.First(&storedProduct, "id = ?", product.ID).Error)
+	require.EqualValues(t, 5, storedProduct.Stock)
+	require.NoError(t, db.Model(&gormdb.InventoryTransaction{}).
+		Where("reference_id = ? AND reference_type = ? AND type = ?", sale.ID, "PAYMENT_GATEWAY_EXPIRED", "RETURN").Count(&returnCount).Error)
+	require.EqualValues(t, 1, returnCount)
 }
 
 func signedSettlementNotification(orderID string, amount float64, credentials Credentials) []byte {
@@ -279,7 +385,8 @@ func gatewayTestDB(t *testing.T) *gorm.DB {
 	require.NoError(t, db.AutoMigrate(
 		&gormdb.Store{}, &gormdb.Role{}, &gormdb.User{}, &gormdb.Sale{},
 		&gormdb.PaymentGatewayAccount{}, &gormdb.PaymentAttempt{}, &gormdb.SaleRefund{}, &gormdb.Payment{},
-		&gormdb.SaleItem{}, &gormdb.ShiftItem{}, &gormdb.KDSTicket{}, &gormdb.StorePaymentMethod{},
+		&gormdb.SaleItem{}, &gormdb.Product{}, &gormdb.ProductSKU{}, &gormdb.InventoryTransaction{},
+		&gormdb.CashierShift{}, &gormdb.ShiftItem{}, &gormdb.KDSTicket{}, &gormdb.StorePaymentMethod{},
 		&gormdb.ChartOfAccount{}, &gormdb.AccountingPeriod{}, &gormdb.JournalEntry{}, &gormdb.JournalLine{},
 	))
 	t.Cleanup(func() {

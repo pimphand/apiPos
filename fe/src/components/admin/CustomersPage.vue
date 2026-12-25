@@ -238,6 +238,7 @@ watch(isReady, (r) => { if (r) load(); }, { immediate: true });
 
     <Card>
       <CardContent class="p-0">
+        <div class="overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow>
@@ -293,6 +294,7 @@ watch(isReady, (r) => { if (r) load(); }, { immediate: true });
             </template>
           </TableBody>
         </Table>
+        </div>
         <div class="flex justify-center py-4">
           <PaginationBar :page="page" :per-page="perPage" :total="total" @update:page="page = $event; load()" />
         </div>

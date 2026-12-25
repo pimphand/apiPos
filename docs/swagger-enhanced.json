@@ -4449,6 +4449,11 @@
         "summary": "Import Products from CSV/Excel",
         "description": "Upload a CSV or XLSX file to bulk-import products into the store.",
         "operationId": "product_import",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "consumes": [
           "multipart/form-data"
         ],
@@ -4459,6 +4464,14 @@
             "type": "file",
             "required": true,
             "description": "CSV or XLSX file (max 10 MB)"
+          },
+          {
+            "in": "formData",
+            "name": "duplicate_mode",
+            "type": "string",
+            "required": true,
+            "enum": ["skip", "update", "cancel"],
+            "description": "Required action for existing or repeated SKUs. Update overwrites stock."
           }
         ],
         "responses": {
@@ -4474,6 +4487,23 @@
           "401": {
             "description": "Unauthenticated"
           }
+        }
+      }
+    },
+    "/api/v1/products/import/preview": {
+      "post": {
+        "tags": ["Products"],
+        "summary": "Preview Product Import",
+        "description": "Validate the uploaded file and list invalid rows, duplicate SKUs, existing SKUs, and stock overwrite count without creating data.",
+        "operationId": "product_import_preview",
+        "security": [{"BearerAuth": []}],
+        "consumes": ["multipart/form-data"],
+        "parameters": [{"in": "formData", "name": "file", "type": "file", "required": true}],
+        "responses": {
+          "200": {"description": "Import preview", "schema": {"$ref": "#/definitions/v1ImportPreview"}},
+          "400": {"description": "Invalid file"},
+          "401": {"description": "Unauthenticated"},
+          "403": {"description": "Missing products.create permission"}
         }
       }
     },
@@ -4518,6 +4548,14 @@
             "type": "file",
             "required": true,
             "description": "CSV or XLSX file (max 10 MB)"
+          },
+          {
+            "in": "formData",
+            "name": "duplicate_mode",
+            "type": "string",
+            "required": true,
+            "enum": ["skip", "update", "cancel"],
+            "description": "Required action for existing or repeated SKUs. Update overwrites stock."
           }
         ],
         "responses": {
@@ -4539,6 +4577,23 @@
           "500": {
             "description": "Failed to check permissions"
           }
+        }
+      }
+    },
+    "/api/v1/ingredients/import/preview": {
+      "post": {
+        "tags": ["Ingredients"],
+        "summary": "Preview Ingredient Import",
+        "description": "Validate the uploaded file and list invalid rows, duplicate SKUs, existing SKUs, and stock overwrite count without creating data.",
+        "operationId": "ingredient_import_preview",
+        "security": [{"BearerAuth": []}],
+        "consumes": ["multipart/form-data"],
+        "parameters": [{"in": "formData", "name": "file", "type": "file", "required": true}],
+        "responses": {
+          "200": {"description": "Import preview", "schema": {"$ref": "#/definitions/v1ImportPreview"}},
+          "400": {"description": "Invalid file"},
+          "401": {"description": "Unauthenticated"},
+          "403": {"description": "Missing products.create permission"}
         }
       }
     },
@@ -12181,6 +12236,10 @@
           "type": "integer",
           "example": 4
         },
+        "skipped": {
+          "type": "integer",
+          "example": 1
+        },
         "failed": {
           "type": "integer",
           "example": 1
@@ -12198,6 +12257,31 @@
                 "type": "string",
                 "example": "name is required"
               }
+            }
+          }
+        }
+      }
+    },
+    "v1ImportPreview": {
+      "type": "object",
+      "properties": {
+        "total": {"type": "integer", "example": 5},
+        "valid": {"type": "integer", "example": 4},
+        "failed": {"type": "integer", "example": 1},
+        "duplicate_skus": {"type": "array", "items": {"type": "string"}, "example": ["SKU-001"]},
+        "existing_skus": {"type": "array", "items": {"type": "string"}, "example": ["SKU-002"]},
+        "stock_overwrite_count": {"type": "integer", "example": 1},
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "row": {"type": "integer", "example": 3},
+              "name": {"type": "string", "example": "Coffee"},
+              "sku": {"type": "string", "example": "SKU-001"},
+              "status": {"type": "string", "example": "duplicate_in_file"},
+              "message": {"type": "string", "example": "stock must be a non-negative whole number"},
+              "stock_will_be_overwritten": {"type": "boolean", "example": true}
             }
           }
         }
