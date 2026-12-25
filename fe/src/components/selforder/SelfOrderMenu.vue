@@ -15,7 +15,7 @@ import {
 
 const props = defineProps<{ tableToken?: string }>();
 const locale = useLocaleStore();
-const stage = ref<'loading' | 'error' | 'menu' | 'search' | 'product' | 'cart' | 'checkout' | 'status' | 'profile'>('loading');
+const stage = ref<'loading' | 'error' | 'menu' | 'search' | 'product' | 'cart' | 'checkout' | 'status' | 'history' | 'profile'>('loading');
 const tableInfo = ref<PublicTableInfo | null>(null);
 const menu = ref<PublicMenu | null>(null);
 const errorMessage = ref('');
@@ -29,6 +29,7 @@ const editingLineID = ref('');
 const returnFromProduct = ref<'menu' | 'cart'>('menu');
 const cart = ref<CartLine[]>([]);
 const order = ref<SelfOrder | null>(null);
+const orderHistory = ref<StoredSelfOrder[]>([]);
 const submitting = ref(false);
 const gatewayBusy = ref(false);
 const cashierPaymentBusy = ref(false);
@@ -65,6 +66,14 @@ interface CartLine {
   quantity: number;
   notes: string;
 }
+
+interface StoredSelfOrder {
+  order: SelfOrder;
+  cart: CartLine[];
+  saved_at: number;
+}
+
+const ORDER_HISTORY_TTL = 24 * 60 * 60 * 1000;
 
 function tx(id: string, en: string): string {
   return locale.locale === 'en' ? en : id;
@@ -156,6 +165,56 @@ function resolveToken(): string {
   return pathToken ? decodeURIComponent(pathToken) : '';
 }
 
+function orderHistoryKey(token: string): string {
+  return 'posmoo.self-order.history:' + token;
+}
+
+function readOrderHistory(token: string): StoredSelfOrder[] {
+  try {
+    const entries = JSON.parse(window.localStorage.getItem(orderHistoryKey(token)) || '[]');
+    if (!Array.isArray(entries)) return [];
+    const now = Date.now();
+    const valid = entries.filter((entry): entry is StoredSelfOrder =>
+      !!entry?.order && typeof entry.order.order_token === 'string' && !!entry.order.order_token &&
+      entry.order.table_id === tableInfo.value?.id && typeof entry.order.invoice_number === 'string' &&
+      typeof entry.order.status === 'string' && typeof entry.order.order_status === 'string' &&
+      typeof entry.order.created_at === 'string' && Number.isFinite(entry.order.grand_total) &&
+      Array.isArray(entry.cart) && entry.cart.every((line: CartLine) =>
+        !!line && typeof line.line_id === 'string' && typeof line.product_name === 'string' &&
+        Number.isFinite(line.unit_price) && Number.isFinite(line.quantity)
+      ) && Number.isFinite(entry.saved_at) && now >= entry.saved_at && now - entry.saved_at < ORDER_HISTORY_TTL
+    ).sort((a, b) => b.saved_at - a.saved_at);
+    try { window.localStorage.setItem(orderHistoryKey(token), JSON.stringify(valid)); } catch { /* storage can be unavailable */ }
+    return valid;
+  } catch {
+    return [];
+  }
+}
+
+function saveOrderHistory(currentOrder: SelfOrder, lines: CartLine[]) {
+  const token = resolveToken();
+  if (!token) return;
+  const entries = readOrderHistory(token);
+  const previous = entries.find((entry) => entry.order.order_token === currentOrder.order_token);
+  const next = [
+    { order: currentOrder, cart: lines.map((line) => ({ ...line })), saved_at: previous?.saved_at ?? Date.now() },
+    ...entries.filter((entry) => entry.order.order_token !== currentOrder.order_token),
+  ].sort((a, b) => b.saved_at - a.saved_at);
+  orderHistory.value = next;
+  try {
+    window.localStorage.setItem(orderHistoryKey(token), JSON.stringify(next));
+  } catch { /* order status remains usable for this visit if storage is unavailable */ }
+}
+
+function openStoredOrder(entry: StoredSelfOrder) {
+  cart.value = entry.cart.map((line) => ({ ...line }));
+  gatewayExpiresAt.value = '';
+  gatewayError.value = '';
+  order.value = entry.order;
+  stage.value = 'status';
+  startStatusPolling();
+}
+
 async function boot() {
   stopStatusPolling();
   const token = resolveToken();
@@ -170,6 +229,7 @@ async function boot() {
     if (!info.self_order_enabled) throw new Error(tx('Pemesanan mandiri sedang tidak aktif.', 'Self ordering is currently unavailable.'));
     tableInfo.value = info;
     menu.value = await selfOrderService.getMenu(token);
+    orderHistory.value = readOrderHistory(token);
     selectedPayment.value = info.qris_available ? 'QRIS' : 'CASHIER';
     stage.value = 'menu';
     await nextTick();
@@ -264,7 +324,7 @@ function goBack() {
   if (stage.value === 'product') {
     stage.value = returnFromProduct.value;
     selectedProduct.value = null;
-  } else if (stage.value === 'search' || stage.value === 'profile') stage.value = 'menu';
+  } else if (stage.value === 'search' || stage.value === 'history' || stage.value === 'profile') stage.value = 'menu';
   else if (stage.value === 'checkout') stage.value = 'cart';
   else if (stage.value === 'cart') stage.value = 'menu';
 }
@@ -467,6 +527,10 @@ watch(stage, async (value) => {
   } else sectionsObserver?.disconnect();
 });
 
+watch(order, (value) => {
+  if (value) saveOrderHistory(value, cart.value);
+}, { deep: true, flush: 'sync' });
+
 onMounted(() => {
   if (window.localStorage.getItem('locale') == null) locale.setLocale('id');
   void boot();
@@ -535,6 +599,10 @@ onUnmounted(() => {
             </div>
           </div>
         </button>
+
+        <Button v-if="orderHistory.length" variant="outline" class="mx-4 mt-3 w-[calc(100%-2rem)]" @click="stage = 'history'">
+          {{ tx('Cek riwayat pesanan', 'Check order history') }} · {{ orderHistory.length }}
+        </Button>
 
         <div class="sticky top-0 z-30 mt-4 border-b bg-background/95 shadow-sm backdrop-blur">
           <div class="flex h-11 items-center justify-between px-3" :class="menuScrolled ? 'opacity-100' : 'pointer-events-none opacity-0'">
@@ -760,7 +828,25 @@ onUnmounted(() => {
           </section>
           <p v-if="gatewayError" role="alert" class="text-sm text-destructive">{{ gatewayError }}</p>
           <Button v-if="order.status === 'PAID'" class="w-full" variant="outline" @click="viewReceipt">{{ tx('Lihat struk', 'View receipt') }}</Button>
+          <Button v-if="orderHistory.length" class="w-full" variant="outline" @click="stage = 'history'">{{ tx('Cek riwayat pesanan', 'Check order history') }}</Button>
           <Button class="w-full" variant="ghost" @click="stage = 'menu'">{{ tx('Kembali ke menu', 'Back to menu') }}</Button>
+        </div>
+      </template>
+
+      <template v-else-if="stage === 'history'">
+        <header class="flex items-center gap-3 border-b px-3 py-3">
+          <Button variant="ghost" size="icon" class="h-11 w-11" :aria-label="tx('Kembali ke menu', 'Back to menu')" @click="stage = 'menu'"><ArrowLeft class="h-5 w-5" /></Button>
+          <h1 class="text-lg font-bold">{{ tx('Riwayat pesanan', 'Order history') }}</h1>
+        </header>
+        <div class="space-y-3 px-4 py-5">
+          <button v-for="entry in orderHistory" :key="entry.order.order_token" class="w-full rounded-2xl border bg-card p-4 text-left" @click="openStoredOrder(entry)">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0"><p class="font-bold">{{ entry.order.invoice_number }}</p><p class="mt-1 text-xs text-muted-foreground">{{ tx('Meja', 'Table') }} {{ tableLabel }} · {{ entry.order.customer_name }}</p></div>
+              <span class="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">{{ entry.order.status }}</span>
+            </div>
+            <div class="mt-3 flex items-center justify-between border-t pt-3 text-sm"><span class="text-muted-foreground">{{ entry.cart.reduce((sum, line) => sum + line.quantity, 0) }} {{ tx('item', 'items') }}</span><strong>{{ formatCurrency(entry.order.grand_total) }}</strong></div>
+            <span class="mt-3 block text-sm font-semibold text-primary">{{ tx('Lihat pesanan', 'View order') }} →</span>
+          </button>
         </div>
       </template>
 

@@ -235,7 +235,7 @@ func toProtoOrder(s *gormdb.Sale) *selforderv1.Order {
 		OrderStatus:             s.OrderStatus,
 		OrderSource:             s.OrderSource,
 		CashierPaymentRequested: s.CashierPaymentRequested,
-		CustomerName:            "",
+		CustomerName:            s.Customer.Name,
 		Subtotal:                s.Subtotal,
 		Discount:                s.Discount,
 		Tax:                     s.Tax,

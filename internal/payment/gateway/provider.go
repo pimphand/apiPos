@@ -28,9 +28,19 @@ type CheckoutInput struct {
 	Amount          int64
 	Currency        string
 	EnabledPayments []string
+	CustomerName    string
+	CustomerPhone   string
+	Items           []CheckoutItem
 	ExpiresAt       *time.Time
 	FinishURL       string
 	ErrorURL        string
+}
+
+type CheckoutItem struct {
+	ID       string
+	Name     string
+	Price    int64
+	Quantity int32
 }
 
 type Checkout struct {

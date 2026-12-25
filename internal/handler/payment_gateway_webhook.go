@@ -41,6 +41,7 @@ func (h *PaymentGatewayWebhookHandler) ServeHTTP(w http.ResponseWriter, r *http.
 		return
 	}
 	if isMidtransConnectivityProbe(body) {
+		slog.Info("midtrans connectivity probe accepted")
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"status":"ok"}`))
 		return
@@ -52,9 +53,14 @@ func (h *PaymentGatewayWebhookHandler) ServeHTTP(w http.ResponseWriter, r *http.
 		http.Error(w, "notification rejected", status)
 		return
 	}
-	if result.Transitioned && h.logs != nil {
-		h.logs.LogWithUser(r.Context(), "", result.Attempt.StoreID.String(), "", "UPDATE", "payment_attempts", result.Attempt.ID.String(),
-			`{"provider":"MIDTRANS","status":"`+result.Attempt.Status+`"}`)
+	if result.Transitioned {
+		if h.logs != nil {
+			h.logs.LogWithUser(r.Context(), "", result.Attempt.StoreID.String(), "", "UPDATE", "payment_attempts", result.Attempt.ID.String(),
+				`{"provider":"MIDTRANS","status":"`+result.Attempt.Status+`"}`)
+		}
+	}
+	if result.Attempt != nil {
+		slog.Info("midtrans notification accepted", "order_id", notificationOrderID(body), "transitioned", result.Transitioned, "attempt_status", result.Attempt.Status, "provider_status", result.Attempt.ProviderStatus)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write([]byte(`{"status":"ok"}`))

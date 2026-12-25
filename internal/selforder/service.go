@@ -465,6 +465,7 @@ func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, item
 	if err != nil {
 		return nil, err
 	}
+	saved.Customer = gormdb.Customer{ID: saved.CustomerID, Name: customerName, Phone: customerPhone}
 	realtime.Publish(realtime.Event{
 		Event: realtime.EventSelfOrderCreated, Resource: "sales", ResourceID: saved.ID.String(), StoreID: saved.StoreID.String(),
 		Data: map[string]any{
@@ -516,7 +517,7 @@ func (s *Service) RequestCashierPayment(ctx context.Context, orderToken string) 
 	}
 	var sale gormdb.Sale
 	err := s.repos.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+		if err := tx.Preload("Customer").Clauses(clause.Locking{Strength: "UPDATE"}).
 			Where("order_token = ? AND order_source = ?", orderToken, "SELF_ORDER").First(&sale).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return apperror.Wrap(apperror.ErrNotFound, "Order not found", nil)
@@ -653,7 +654,7 @@ func (s *Service) GetPublicOrderReceipt(ctx context.Context, orderToken string) 
 // saleByOrderToken loads a sale by its unique order token.
 func (s *Service) saleByOrderToken(ctx context.Context, token string) (*gormdb.Sale, error) {
 	var sale gormdb.Sale
-	if err := s.repos.DB().WithContext(ctx).Where("order_token = ?", token).First(&sale).Error; err != nil {
+	if err := s.repos.DB().WithContext(ctx).Preload("Customer").Where("order_token = ?", token).First(&sale).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, apperror.Wrap(apperror.ErrNotFound, "Order tidak ditemukan", nil)
 		}

@@ -75,19 +75,22 @@ func TestMidtransStatusCarriesBankConfirmedRefundKeys(t *testing.T) {
 
 func TestMidtransNotificationUsesSignatureSecretKey(t *testing.T) {
 	credentials := Credentials{ServerKey: "current-server-key", SignatureSecretKey: "current-signature-secret"}
-	input := "order-123200110000.00" + credentials.SignatureSecretKey
+	input := "POS-sample2009990.00" + credentials.SignatureSecretKey
 	hash := sha512.Sum512([]byte(input))
-	body, err := json.Marshal(map[string]string{
-		"order_id": "order-123", "merchant_id": "G123456789", "status_code": "200", "gross_amount": "110000.00",
-		"signature_key": hex.EncodeToString(hash[:]), "transaction_status": "settlement", "currency": "IDR",
+	body, err := json.Marshal(map[string]any{
+		"transaction_type": "on-us", "transaction_status": "settlement", "transaction_id": "sample-tx",
+		"status_code": "200", "signature_key": hex.EncodeToString(hash[:]), "payment_type": "qris",
+		"order_id": "POS-sample", "merchant_id": "G123456789", "gross_amount": "9990.00",
+		"fraud_status": "accept", "currency": "IDR", "customer_details": map[string]any{},
 	})
 	require.NoError(t, err)
 
 	status, err := NewMidtrans(nil).VerifyNotification(credentials, body)
 	require.NoError(t, err)
-	require.Equal(t, "order-123", status.OrderID)
+	require.Equal(t, "POS-sample", status.OrderID)
 	require.Equal(t, "G123456789", status.MerchantID)
 	require.Equal(t, "settlement", status.Status)
+	require.Equal(t, "qris", status.PaymentType)
 
 	credentials.SignatureSecretKey = "rotated-signature-secret"
 	_, err = NewMidtrans(nil).VerifyNotification(credentials, body)
@@ -96,16 +99,36 @@ func TestMidtransNotificationUsesSignatureSecretKey(t *testing.T) {
 
 func TestMidtransNotificationFallsBackToServerKeyForLegacyCredentials(t *testing.T) {
 	credentials := Credentials{ServerKey: "legacy-server-key"}
-	hash := sha512.Sum512([]byte("order-123200110000.00" + credentials.ServerKey))
-	body, err := json.Marshal(map[string]string{
-		"order_id": "order-123", "status_code": "200", "gross_amount": "110000.00",
-		"signature_key": hex.EncodeToString(hash[:]), "transaction_status": "settlement", "currency": "IDR",
+	hash := sha512.Sum512([]byte("POS-sample2009990.00" + credentials.ServerKey))
+	body, err := json.Marshal(map[string]any{
+		"transaction_type": "on-us", "transaction_status": "settlement", "transaction_id": "sample-tx",
+		"status_code": "200", "signature_key": hex.EncodeToString(hash[:]), "payment_type": "qris",
+		"order_id": "POS-sample", "merchant_id": "G123456789", "gross_amount": "9990.00",
+		"fraud_status": "accept", "currency": "IDR", "customer_details": map[string]any{},
 	})
 	require.NoError(t, err)
 
 	status, err := NewMidtrans(nil).VerifyNotification(credentials, body)
 	require.NoError(t, err)
-	require.Equal(t, "order-123", status.OrderID)
+	require.Equal(t, "POS-sample", status.OrderID)
+}
+
+func TestMidtransOffUsQrisPendingNotificationStaysPending(t *testing.T) {
+	credentials := Credentials{ServerKey: "current-server-key", SignatureSecretKey: "current-signature-secret"}
+	hash := sha512.Sum512([]byte("POS-pending20121090.00" + credentials.SignatureSecretKey))
+	body, err := json.Marshal(map[string]any{
+		"transaction_type": "off-us", "transaction_status": "pending", "transaction_id": "sample-pending-tx",
+		"status_code": "201", "signature_key": hex.EncodeToString(hash[:]), "payment_type": "qris",
+		"order_id": "POS-pending", "merchant_id": "G123456789", "gross_amount": "21090.00",
+		"fraud_status": "accept", "currency": "IDR", "customer_details": map[string]any{},
+	})
+	require.NoError(t, err)
+
+	status, err := NewMidtrans(nil).VerifyNotification(credentials, body)
+	require.NoError(t, err)
+	next, err := normalizeStatus(status)
+	require.NoError(t, err)
+	require.Equal(t, "PENDING", next)
 }
 
 func TestExpectedAmountAndMerchantMustMatch(t *testing.T) {

@@ -37,6 +37,21 @@ func (m *Midtrans) CreateCheckout(ctx context.Context, credentials Credentials, 
 	if len(input.EnabledPayments) > 0 {
 		params["enabled_payments"] = input.EnabledPayments
 	}
+	if input.CustomerName != "" || input.CustomerPhone != "" {
+		params["customer_details"] = map[string]string{
+			"first_name": input.CustomerName,
+			"phone":      input.CustomerPhone,
+		}
+	}
+	if len(input.Items) > 0 {
+		items := make([]map[string]any, 0, len(input.Items))
+		for _, item := range input.Items {
+			items = append(items, map[string]any{
+				"id": item.ID, "name": item.Name, "price": item.Price, "quantity": item.Quantity,
+			})
+		}
+		params["item_details"] = items
+	}
 	if input.ExpiresAt != nil {
 		expiry, err := midtransExpiry(time.Now(), *input.ExpiresAt)
 		if err != nil {

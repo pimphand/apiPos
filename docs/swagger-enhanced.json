@@ -5062,8 +5062,11 @@
           "400": {
             "$ref": "#/definitions/ErrorResponse"
           },
-          "401": {
-            "description": "Invalid signature"
+          "403": {
+            "description": "Invalid notification signature"
+          },
+          "404": {
+            "description": "Payment attempt does not exist"
           },
           "500": {
             "description": "Provider status could not be checked; Midtrans may retry"

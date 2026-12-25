@@ -481,6 +481,21 @@ func (s *Service) initiate(ctx context.Context, saleID string, storeID uuid.UUID
 		FinishURL: s.callbackURL("success", attempt, &sale, public),
 		ErrorURL:  s.callbackURL("failure", attempt, &sale, public),
 	}
+	if public {
+		if sale.CustomerID != uuid.Nil {
+			var customer gormdb.Customer
+			if err := s.repos.DB().WithContext(ctx).Where("id = ? AND store_id = ?", sale.CustomerID, sale.StoreID).First(&customer).Error; err != nil {
+				return nil, apperror.Wrap(apperror.ErrInternal, "Failed to load order customer", err)
+			}
+			input.CustomerName, input.CustomerPhone = customer.Name, customer.Phone
+		}
+		var items []gormdb.SaleItem
+		if err := s.repos.DB().WithContext(ctx).Preload("Product").Preload("ProductSKU").
+			Where("sale_id = ? AND store_id = ?", sale.ID, sale.StoreID).Order("created_at ASC").Find(&items).Error; err != nil {
+			return nil, apperror.Wrap(apperror.ErrInternal, "Failed to load order items", err)
+		}
+		input.Items = midtransCheckoutItems(&sale, items)
+	}
 	input.EnabledPayments = []string{"other_qris"}
 	result, err := provider.CreateCheckout(ctx, credentials, attempt.Environment, input)
 	if err != nil {
@@ -501,6 +516,50 @@ func (s *Service) initiate(ctx context.Context, saleID string, storeID uuid.UUID
 		return nil, err
 	}
 	return s.checkoutResponse(attempt, credentials), nil
+}
+
+func midtransCheckoutItems(sale *gormdb.Sale, saleItems []gormdb.SaleItem) []CheckoutItem {
+	items := make([]CheckoutItem, 0, len(saleItems)+4)
+	var detailTotal int64
+	for _, saleItem := range saleItems {
+		name := saleItem.Product.Name
+		id := saleItem.ProductID.String()
+		if saleItem.ProductSKUID != nil {
+			id = saleItem.ProductSKUID.String()
+			if saleItem.ProductSKU.SKU != "" {
+				name += " (" + saleItem.ProductSKU.SKU + ")"
+			}
+		}
+		if strings.TrimSpace(name) == "" {
+			name = "Order item"
+		}
+		price := int64(math.Round(saleItem.UnitPrice))
+		items = append(items, CheckoutItem{ID: id, Name: midtransItemName(name), Price: price, Quantity: saleItem.Quantity})
+		detailTotal += price * int64(saleItem.Quantity)
+	}
+	addAdjustment := func(name string, amount float64) {
+		price := int64(math.Round(amount))
+		if price == 0 {
+			return
+		}
+		items = append(items, CheckoutItem{Name: name, Price: price, Quantity: 1})
+		detailTotal += price
+	}
+	addAdjustment("Tax", sale.Tax)
+	addAdjustment("Service charge", sale.ServiceCharge)
+	addAdjustment("Discount", -sale.Discount)
+	if adjustment := int64(math.Round(sale.GrandTotal)) - detailTotal; adjustment != 0 {
+		addAdjustment("Order adjustment", float64(adjustment))
+	}
+	return items
+}
+
+func midtransItemName(name string) string {
+	runes := []rune(strings.TrimSpace(name))
+	if len(runes) > 50 {
+		runes = runes[:50]
+	}
+	return string(runes)
 }
 
 func (s *Service) startOrReuseAttempt(ctx context.Context, sale *gormdb.Sale, amount decimal.Decimal) (*gormdb.PaymentAttempt, error) {
