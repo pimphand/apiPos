@@ -8,6 +8,7 @@ export default {
     groupCatalog: 'Products & Stock',
     groupTransactions: 'Transactions',
     groupReports: 'Reports',
+    groupPeople: 'People',
     groupSettings: 'Settings',
     dashboard: 'Dashboard',
     pos: 'POS',

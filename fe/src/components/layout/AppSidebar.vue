@@ -40,7 +40,6 @@ import {
   Clock,
   BarChart3,
   Calculator,
-  UserCog,
   Shield,
   KeyRound,
   FileText,
@@ -113,11 +112,16 @@ const menuGroups = computed(() => {
       ],
     },
     {
+      label: t('sidebar.groupPeople'),
+      icon: Users,
+      items: [
+        { label: t('sidebar.employees'), icon: Users, href: '/admin/employees', permission: 'employees.read' },
+      ],
+    },
+    {
       label: t('sidebar.groupSettings'),
       icon: Settings,
       items: [
-        { label: t('sidebar.employees'), icon: Users, href: '/admin/employees', permission: 'employees.read' },
-        { label: t('sidebar.users'), icon: UserCog, href: '/admin/users', permission: 'users.read' },
         { label: t('sidebar.roles'), icon: Shield, href: '/admin/roles', permission: 'roles.read' },
         { label: t('sidebar.permissions'), icon: KeyRound, href: '/admin/permissions', permission: 'permissions.read' },
         { label: t('sidebar.settings'), icon: Settings, href: '/admin/settings', adminOrManagerOnly: true },

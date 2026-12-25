@@ -6,6 +6,7 @@ import { useUiStore } from '@/stores/ui';
 import { useLocaleStore } from '@/stores/locale';
 import { usePageGuard } from '@/composables/usePageGuard';
 import { apiMessage } from '@/lib/apiError';
+import { recordsWithId } from '@/lib/records';
 import { can } from '@/lib/rbac';
 import type { User } from '@/types';
 import Button from '@/components/ui/button/Button.vue';
@@ -22,6 +23,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Card, CardContent } from '@/components/ui/card';
 import { Search } from '@lucide/vue';
 
+const props = defineProps<{ embedded?: boolean }>();
 const { isReady, allowed, authStore } = usePageGuard('users.read');
 const ui = useUiStore();
 const t = useLocaleStore().t;
@@ -59,7 +61,7 @@ const filteredTotal = computed(() => total.value);
 async function loadRoles() {
   try {
     const res = await roleService.list({ page: 1, per_page: 100 });
-    roles.value = res.roles.filter((r) => r.name !== 'superadmin' || authStore.currentUser?.role_name === 'superadmin').map((r) => ({ id: r.id, name: r.name }));
+    roles.value = recordsWithId<Role>(res.roles).filter((r) => r.name !== 'superadmin' || authStore.currentUser?.role_name === 'superadmin').map((r) => ({ id: r.id, name: r.name }));
   } catch {
     roles.value = [];
   }
@@ -75,7 +77,7 @@ async function load() {
       role_id: roleFilter.value !== 'all' ? roleFilter.value || undefined : undefined,
       is_active: undefined,
     });
-    let list = res.users ?? [];
+    let list = recordsWithId<User>(res.users);
     // List endpoint has no text search; apply it client-side so the search box
     // filters by username, name, or email.
     if (q) {
@@ -180,7 +182,8 @@ watch(isReady, async (r) => {
 </script>
 
 <template>
-  <DashboardShell>
+  <component :is="props.embedded ? 'div' : DashboardShell">
+  <a v-if="props.embedded" href="/admin/employees" class="inline-flex items-center rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted">Kembali ke manajemen karyawan</a>
   <div v-if="!allowed" class="flex flex-col items-center justify-center py-24 text-center bg-card rounded-xl border">
     <h3 class="text-xl font-semibold">{{ t('admin.shared.accessRestricted') }}</h3>
     <p class="text-muted-foreground mt-2 max-w-sm">
@@ -326,5 +329,5 @@ watch(isReady, async (r) => {
       </DialogContent>
     </Dialog>
   </div>
-  </DashboardShell>
+  </component>
 </template>

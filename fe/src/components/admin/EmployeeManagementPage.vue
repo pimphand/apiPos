@@ -3,10 +3,12 @@ import { computed, ref, watch } from 'vue';
 import { usePageGuard } from '@/composables/usePageGuard';
 import { useUiStore } from '@/stores/ui';
 import { apiMessage } from '@/lib/apiError';
+import { recordsWithId } from '@/lib/records';
 import { can } from '@/lib/rbac';
 import { staffService, type Employee, type EmployeeDocument, type Schedule, type TimeOff, type ShiftSwap, type Attendance, type PayrollRun, type PerformanceReview, type Payslip } from '@/services/staff';
 import { userService } from '@/services/user';
 import { roleService } from '@/services/role';
+import UsersPage from '@/components/admin/UsersPage.vue';
 import type { User } from '@/types';
 import Button from '@/components/ui/button/Button.vue';
 import Input from '@/components/ui/input/Input.vue';
@@ -19,13 +21,15 @@ const { isReady, allowed, authStore } = usePageGuard('schedules.read');
 const ui = useUiStore();
 const tabs = [
   { id: 'employees', label: 'Karyawan', permission: 'employees.read' },
+  { id: 'users', label: 'Akun login', permission: 'users.read' },
   { id: 'schedule', label: 'Jadwal & izin', permission: 'schedules.read' },
   { id: 'attendance', label: 'Absensi', permission: 'attendance.read' },
   { id: 'payroll', label: 'Payroll', permission: 'payroll.read' },
   { id: 'evaluation', label: 'Evaluasi', permission: 'evaluations.read' },
 ] as const;
 type Tab = typeof tabs[number]['id'];
-const tab = ref<Tab>('employees');
+const props = defineProps<{ initialTab?: Tab }>();
+const tab = ref<Tab>(props.initialTab ?? 'employees');
 const loading = ref(false);
 const employees = ref<Employee[]>([]);
 const employeeOptions = ref<Employee[]>([]);
@@ -78,11 +82,11 @@ function visibleTabs() { return tabs.filter((item) => can(authStore.currentUser,
 
 async function loadEmployees() {
   const result = await staffService.employees({ search: search.value || undefined, page: page.value, per_page: perPage });
-  employees.value = result.employees ?? []; total.value = result.total_count ?? 0;
+  employees.value = recordsWithId<Employee>(result.employees); total.value = result.total_count ?? 0;
   if (!selectedEmployee.value && employees.value[0]) selectedEmployee.value = employees.value[0].id;
 }
 async function loadEmployeeOptions() {
-  employeeOptions.value = (await staffService.employees({ page: 1, per_page: 100 })).employees ?? [];
+  employeeOptions.value = recordsWithId<Employee>((await staffService.employees({ page: 1, per_page: 100 })).employees);
 }
 async function loadLoginUsers(currentUserId = '') {
   try {
@@ -90,9 +94,9 @@ async function loadLoginUsers(currentUserId = '') {
       roleService.list({ page: 1, per_page: 100 }),
       staffService.employees({ page: 1, per_page: 100 }),
     ]);
-    const roleIds = roles.roles.filter((role) => role.name === 'employee' || role.name === 'cashier').map((role) => role.id);
-    const users = (await Promise.all(roleIds.map((role_id) => userService.list({ role_id, is_active: 'true', page: 1, per_page: 100 })))).flatMap((result) => result.users);
-    const linkedIds = new Set((linkedEmployees.employees ?? []).map((employee) => employee.user_id).filter(Boolean));
+    const roleIds = recordsWithId<{ id: string; name: string }>(roles.roles).filter((role) => role.name === 'employee' || role.name === 'cashier').map((role) => role.id);
+    const users = recordsWithId<User>((await Promise.all(roleIds.map((role_id) => userService.list({ role_id, is_active: 'true', page: 1, per_page: 100 })))).flatMap((result) => result.users ?? []));
+    const linkedIds = new Set(recordsWithId<Employee>(linkedEmployees.employees).map((employee) => employee.user_id).filter(Boolean));
     loginUsers.value = users.filter((user) => !linkedIds.has(user.id) || user.id === currentUserId);
   } catch (error) { notifyError(error); }
 }
@@ -130,7 +134,14 @@ async function loadTab() {
     }
   } catch (error) { notifyError(error); } finally { loading.value = false; }
 }
-watch(isReady, (ready) => { if (ready) { tab.value = visibleTabs()[0]?.id ?? 'employees'; void loadTab(); } }, { immediate: true });
+watch(isReady, (ready) => {
+  if (!ready) return;
+  const available = visibleTabs();
+  tab.value = props.initialTab && available.some((item) => item.id === props.initialTab)
+    ? props.initialTab
+    : available[0]?.id ?? 'employees';
+  void loadTab();
+}, { immediate: true });
 watch(tab, () => { if (isReady.value) void loadTab(); });
 
 function editEmployee(employee: Employee) {
@@ -227,6 +238,7 @@ async function removeDocument(document: EmployeeDocument) {
       <h2 class="text-xl font-semibold">Akses dibatasi</h2>
       <p class="mt-2 text-muted-foreground">Akun ini tidak memiliki akses manajemen karyawan.</p>
     </section>
+    <UsersPage v-else-if="tab === 'users'" embedded />
     <div v-else class="space-y-5">
       <header><h1 class="text-2xl font-bold">Manajemen Karyawan</h1><p class="mt-1 text-muted-foreground">Data karyawan, jadwal, absensi, payroll, dan evaluasi.</p></header>
       <nav class="flex flex-wrap gap-2" aria-label="Bagian manajemen karyawan">

@@ -192,9 +192,9 @@ onMounted(() => { void load(); });
                   <td class="px-4 py-2.5">
                     <div class="flex justify-end gap-1.5">
                       <Button size="sm" variant="outline" @click="openEdit(tbl)">{{ t('admin.shared.edit') }}</Button>
-                      <Button size="sm" variant="outline" @click="toggleActive(tbl)">
+                      <!-- <Button size="sm" variant="outline" @click="toggleActive(tbl)">
                         {{ tbl.is_active ? t('admin.tables.deactivate') : t('admin.tables.activate') }}
-                      </Button>
+                      </Button> -->
                       <AlertDialog>
                         <AlertDialogTrigger as-child>
                           <Button size="sm" variant="outline">{{ t('admin.tables.rotateToken') }}</Button>
