@@ -101,7 +101,15 @@ func (m *Midtrans) VerifyNotification(credentials Credentials, body []byte) (*Pr
 	if n.OrderID == "" || n.StatusCode == "" || n.GrossAmount == "" || n.SignatureKey == "" {
 		return nil, errors.New("incomplete Midtrans notification")
 	}
-	hash := sha512.Sum512([]byte(n.OrderID + n.StatusCode + n.GrossAmount + credentials.ServerKey))
+	serverKey := strings.TrimSpace(credentials.ServerKey)
+	if serverKey == "" {
+		return nil, errors.New("Midtrans server key is not configured")
+	}
+	signatureSecretKey := strings.TrimSpace(credentials.SignatureSecretKey)
+	if signatureSecretKey == "" {
+		signatureSecretKey = serverKey
+	}
+	hash := sha512.Sum512([]byte(n.OrderID + n.StatusCode + n.GrossAmount + signatureSecretKey))
 	got, err := hex.DecodeString(strings.TrimSpace(n.SignatureKey))
 	if err != nil || len(got) != len(hash) || subtle.ConstantTimeCompare(got, hash[:]) != 1 {
 		return nil, errors.New("invalid Midtrans signature")

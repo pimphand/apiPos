@@ -64,7 +64,7 @@ GET /o/:table_token (atau /o?table=:table_token) → halaman order (server resol
         ↓
 Menu publik dine-in (produk aktif + SKU tersedia; tanpa harga modal)
         ↓
-Pilih item & varian → nama (opsional) + catatan (opsional) → Submit
+Pilih item & varian → nama + nomor HP (wajib), catatan (opsional) → Submit
         ↓
 POST /api/v1/public/orders            → Sale dibuat PENDING + order_token
         ↓        Publish selforder.created → notifikasi order masuk di POS
@@ -313,7 +313,7 @@ service SelfOrderService {
 ```
 
 `CreatePublicOrderRequest`: `table_token`, `items[]` (product_id,
-product_sku_id, quantity), `customer_name`, `notes`.
+product_sku_id, quantity), `customer_name`, `customer_phone`, `notes`.
 `PayPublicOrderRequest` menggunakan `order_token` dan memvalidasi `payment_method`. Field `reference` diabaikan.
 
 ## 7. Manajemen meja (admin, per store)
@@ -339,7 +339,7 @@ product_sku_id, quantity), `customer_name`, `notes`.
   dikembalikan backend memakai bentuk query (`/o?table=...`) agar bekerja di
   hosting statis (nginx fallback + rule `location /o/`).
 - Alur: resolve meja → header "Meja {table_no}" → menu dine-in → keranjang →
-  nama dan catatan opsional → **Submit** → pilih bayar di kasir atau Midtrans.
+  nama dan nomor HP wajib, catatan opsional → **Submit** → pilih bayar di kasir atau Midtrans.
   Pembayaran kasir harus selesai dalam 5 menit sejak submit; checkout Midtrans
   yang dimulai sebelum tenggat mendapat masa berlaku 5 menit dari gateway.
   Setelah tenggat terkait berakhir, order kedaluwarsa dan stok dikembalikan.

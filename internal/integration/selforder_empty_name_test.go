@@ -14,7 +14,7 @@ import (
 	"apiPos/internal/selforder"
 )
 
-func TestSelfOrderAllowsEmptyCustomerName(t *testing.T) {
+func TestSelfOrderRequiresCustomerNameAndPhone(t *testing.T) {
 	dsn := strings.TrimSpace(os.Getenv("TEST_DATABASE_DSN"))
 	if dsn == "" {
 		t.Skip("TEST_DATABASE_DSN is not set; skipping database-backed self-order test")
@@ -35,16 +35,27 @@ func TestSelfOrderAllowsEmptyCustomerName(t *testing.T) {
 	}
 	require.NoError(t, db.Create(&product).Error)
 
-	sale, err := selforder.NewService(repository.New(db)).CreatePublicOrder(
+	service := selforder.NewService(repository.New(db))
+	items := []selforder.OrderItem{{ProductID: product.ID.String(), Quantity: 1}}
+	_, err := service.CreatePublicOrder(
 		context.Background(), table.QRToken,
-		[]selforder.OrderItem{{ProductID: product.ID.String(), Quantity: 1}}, "", "",
+		items, "", "081234567890", "",
 	)
+	require.ErrorContains(t, err, "Nama pemesan wajib diisi")
+	_, err = service.CreatePublicOrder(context.Background(), table.QRToken, items, "Budi", "", "")
+	require.ErrorContains(t, err, "Nomor HP wajib diisi")
+
+	sale, err := service.CreatePublicOrder(context.Background(), table.QRToken, items, "Budi", "081234567890", "")
 	require.NoError(t, err)
-	require.Equal(t, uuid.Nil, sale.CustomerID, "an empty guest name must not create a customer")
+	require.NotEqual(t, uuid.Nil, sale.CustomerID)
+	var customer gormdb.Customer
+	require.NoError(t, db.First(&customer, "id = ?", sale.CustomerID).Error)
+	require.Equal(t, "Budi", customer.Name)
+	require.Equal(t, "081234567890", customer.Phone)
 
 	var customerCount int64
 	require.NoError(t, db.Model(&gormdb.Customer{}).Where("store_id = ?", store.ID).Count(&customerCount).Error)
-	require.Zero(t, customerCount)
+	require.EqualValues(t, 1, customerCount)
 	var storedProduct gormdb.Product
 	require.NoError(t, db.First(&storedProduct, "id = ?", product.ID).Error)
 	require.EqualValues(t, 4, storedProduct.Stock)

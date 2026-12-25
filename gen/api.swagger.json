@@ -10766,10 +10766,15 @@
           }
         },
         "customerName": {
-          "type": "string"
+          "type": "string",
+          "description": "Required customer name."
         },
         "notes": {
           "type": "string"
+        },
+        "customerPhone": {
+          "type": "string",
+          "description": "Required customer phone number."
         }
       }
     },

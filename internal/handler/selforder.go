@@ -178,7 +178,7 @@ func (h *SelfOrderHandler) CreatePublicOrder(ctx context.Context, req *selforder
 			Quantity:     it.Quantity,
 		})
 	}
-	sale, err := h.service.CreatePublicOrder(ctx, req.TableToken, items, req.CustomerName, req.Notes)
+	sale, err := h.service.CreatePublicOrder(ctx, req.TableToken, items, req.CustomerName, req.CustomerPhone, req.Notes)
 	if err != nil {
 		return nil, apperror.MapError(err).GRPCStatus().Err()
 	}

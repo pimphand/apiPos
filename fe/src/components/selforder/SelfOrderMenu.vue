@@ -44,6 +44,8 @@ const paymentSheetOpen = ref(false);
 const upsellSeen = ref(false);
 const checkoutIntent = ref(false);
 const selectedPayment = ref<'QRIS' | 'CASHIER'>('QRIS');
+const customerName = ref('');
+const customerPhone = ref('');
 const menuScrolled = ref(false);
 const searchInput = ref<HTMLInputElement | null>(null);
 let lineSequence = 0;
@@ -332,6 +334,20 @@ function orderNotes(): string {
 
 async function proceedToPay() {
   if (submitting.value || !cart.value.length) return;
+  const name = customerName.value.trim();
+  const phone = customerPhone.value.trim();
+  if (!name) {
+    orderError.value = tx('Nama pemesan wajib diisi.', 'Enter your name.');
+    return;
+  }
+  if (!phone) {
+    orderError.value = tx('Nomor HP wajib diisi.', 'Enter your phone number.');
+    return;
+  }
+  if (name.length > 100 || phone.length > 20) {
+    orderError.value = tx('Nama maksimal 100 karakter dan nomor HP maksimal 20 karakter.', 'Name must be 100 characters or less and phone must be 20 characters or less.');
+    return;
+  }
   submitting.value = true;
   orderError.value = '';
   try {
@@ -345,6 +361,8 @@ async function proceedToPay() {
     order.value = await selfOrderService.createOrder({
       table_token: resolveToken(),
       items: [...items.values()],
+      customer_name: name,
+      customer_phone: phone,
       notes: orderNotes() || undefined,
     });
     stage.value = 'status';
@@ -670,13 +688,23 @@ onUnmounted(() => {
               <div class="flex justify-between border-t pt-3 text-base font-extrabold"><span>{{ tx('Total', 'Total') }}</span><span class="tabular-nums">{{ formatCurrency(total) }}</span></div>
             </section>
             <template v-if="stage === 'checkout'">
+              <section class="space-y-3 rounded-2xl border bg-card p-4">
+                <h2 class="font-bold">{{ tx('Data pemesan', 'Your details') }}</h2>
+                <label for="self-order-customer-name" class="block space-y-1.5 text-sm font-medium">
+                  <span>{{ tx('Nama pemesan', 'Name') }} <span class="text-destructive">*</span></span>
+                  <Input id="self-order-customer-name" v-model="customerName" autocomplete="name" maxlength="100" required :placeholder="tx('Masukkan nama kamu', 'Enter your name')" />
+                </label>
+                <label for="self-order-customer-phone" class="block space-y-1.5 text-sm font-medium">
+                  <span>{{ tx('Nomor HP', 'Phone number') }} <span class="text-destructive">*</span></span>
+                  <Input id="self-order-customer-phone" v-model="customerPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" required :placeholder="tx('Contoh: 081234567890', 'Example: +6281234567890')" />
+                </label>
+              </section>
               <section class="rounded-2xl border bg-card p-4">
                 <h2 class="font-bold">{{ tx('Metode pembayaran', 'Payment method') }}</h2>
                 <button class="mt-3 flex w-full items-center justify-between border-t pt-3 text-left" @click="paymentSheetOpen = true">
                   <span class="flex items-center gap-2"><CreditCard v-if="selectedPayment === 'QRIS'" class="h-5 w-5 text-primary" /><Banknote v-else class="h-5 w-5 text-primary" /><span><strong class="block">{{ selectedPayment === 'QRIS' ? 'QRIS' : tx('Bayar di kasir', 'Pay at cashier') }}</strong><small class="text-muted-foreground">{{ formatCurrency(total) }}</small></span></span><ChevronDown class="h-4 w-4" />
                 </button>
               </section>
-              <p class="rounded-xl bg-muted/70 p-3 text-xs leading-5 text-muted-foreground">{{ tx('Nama dan nomor telepon tidak diperlukan untuk pesanan meja ini.', 'A name and phone number are not needed for this table order.') }}</p>
             </template>
           </template>
         </div>

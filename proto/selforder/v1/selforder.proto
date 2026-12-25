@@ -152,8 +152,9 @@ message PublicVariant {
 message CreatePublicOrderRequest {
   string table_token = 1;
   repeated OrderItem items = 2;
-  string customer_name = 3;
+  string customer_name = 3; // Required customer name.
   string notes = 4;
+  string customer_phone = 5; // Required customer phone number.
 }
 
 message OrderItem {

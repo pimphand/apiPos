@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -189,13 +190,15 @@ func (s *Service) GetPublicMenu(ctx context.Context, tableToken string) (*TableI
 		return nil, nil, nil, apperror.Wrap(apperror.ErrInternal, "Failed to load menu recipes", err)
 	}
 	recipeOutputs := make(map[uuid.UUID]bool, len(recipes))
+	recipeIngredients := make(map[uuid.UUID]bool, len(recipes))
 	for _, recipe := range recipes {
 		recipeOutputs[recipe.OutputSKUID] = true
+		recipeIngredients[recipe.IngredientSKUID] = true
 	}
 
 	skusByProduct := map[string][]gormdb.ProductSKU{}
 	for _, sku := range skus {
-		if !sku.IsActive || sku.IsIngredient || (sku.StockTrackingMode == "RECIPE" && !recipeOutputs[sku.ID]) {
+		if !sku.IsActive || sku.IsIngredient || recipeIngredients[sku.ID] || (sku.StockTrackingMode == "RECIPE" && !recipeOutputs[sku.ID]) {
 			continue
 		}
 		if sku.StockTrackingMode == "RECIPE" {
@@ -235,7 +238,21 @@ func hasProductSKUs(skus []gormdb.ProductSKU, productID uuid.UUID) bool {
 
 // CreatePublicOrder validates the cart and creates a PENDING self-order sale,
 // locking stock in one DB transaction.
-func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, items []OrderItem, customerName, notes string) (*gormdb.Sale, error) {
+func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, items []OrderItem, customerName, customerPhone, notes string) (*gormdb.Sale, error) {
+	customerName = strings.TrimSpace(customerName)
+	customerPhone = strings.TrimSpace(customerPhone)
+	if customerName == "" {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Nama pemesan wajib diisi", nil)
+	}
+	if utf8.RuneCountInString(customerName) > 100 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Nama pemesan maksimal 100 karakter", nil)
+	}
+	if customerPhone == "" {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Nomor HP wajib diisi", nil)
+	}
+	if utf8.RuneCountInString(customerPhone) > 20 {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Nomor HP maksimal 20 karakter", nil)
+	}
 	info, err := s.ResolveTable(ctx, tableToken)
 	if err != nil {
 		return nil, err
@@ -262,24 +279,24 @@ func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, item
 
 	var saved *gormdb.Sale
 	err = s.repos.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// Resolve optional customer by typed name (find-or-create in store).
-		var customerID uuid.UUID
-		useCustomer := false
-		if name := strings.TrimSpace(customerName); name != "" {
-			customer, ok, cerr := s.resolveCustomer(ctx, tx, storeID, name)
-			if cerr != nil {
-				return cerr
-			}
-			if ok {
-				customerID = customer
-				useCustomer = true
-			}
+		customerID, err := s.resolveCustomer(ctx, tx, storeID, customerName, customerPhone)
+		if err != nil {
+			return err
 		}
 
 		var saleItems []gormdb.SaleItem
 		var pricingItems []salesvc.SaleItemInput
 		var inventoryTransactions []gormdb.InventoryTransaction
 		var recipeSaleItems []salesvc.SaleItemInput
+		var recipeIngredientIDs []uuid.UUID
+		if err := tx.Model(&gormdb.ProductSKURecipeItem{}).
+			Where("store_id = ?", storeID).Pluck("ingredient_sku_id", &recipeIngredientIDs).Error; err != nil {
+			return apperror.Wrap(apperror.ErrInternal, "Failed to validate menu ingredients", err)
+		}
+		recipeIngredients := make(map[uuid.UUID]bool, len(recipeIngredientIDs))
+		for _, id := range recipeIngredientIDs {
+			recipeIngredients[id] = true
+		}
 		for _, item := range items {
 			var unitPrice float64
 			productID, perr := uuid.Parse(item.ProductID)
@@ -320,7 +337,7 @@ func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, item
 				if !sku.IsActive {
 					return apperror.Wrap(apperror.ErrFailedPrecondition, "Product tidak tersedia", nil)
 				}
-				if sku.IsIngredient {
+				if sku.IsIngredient || recipeIngredients[skuID] {
 					return apperror.Wrap(apperror.ErrFailedPrecondition, "Bahan baku tidak dapat dipesan", nil)
 				}
 				if sku.StockTrackingMode != "RECIPE" && sku.Stock < item.Quantity {
@@ -410,14 +427,9 @@ func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, item
 			sale.Notes = &n
 		}
 
-		// NULL cashier_id (customer action, no cashier at the table); when no
-		// customer was resolved, NULL customer_id too (same Omit pattern as
-		// the cashier checkout in sale/service.go).
-		create := tx.Omit("CashierID")
-		if !useCustomer {
-			create = create.Omit("CustomerID")
-		}
-		if err := create.Create(sale).Error; err != nil {
+		// Customer actions have no cashier at the table; customer_id is resolved
+		// from the required name and phone above.
+		if err := tx.Omit("CashierID").Create(sale).Error; err != nil {
 			return apperror.Wrap(apperror.ErrInternal, "Failed to create order", err)
 		}
 		_, recipeCosts, err := salesvc.ConsumeRecipeMaterials(tx, storeID, uuid.Nil, sale.ID, recipeSaleItems)
@@ -468,27 +480,32 @@ func (s *Service) CreatePublicOrder(ctx context.Context, tableToken string, item
 	return saved, nil
 }
 
-// resolveCustomer finds an active customer by name in the store, or creates
-// one. Mirrors the cashier checkout behaviour.
-func (s *Service) resolveCustomer(ctx context.Context, tx *gorm.DB, storeID uuid.UUID, name string) (uuid.UUID, bool, error) {
+// resolveCustomer finds a customer by phone in the store, or creates one.
+func (s *Service) resolveCustomer(ctx context.Context, tx *gorm.DB, storeID uuid.UUID, name, phone string) (uuid.UUID, error) {
 	var existing gormdb.Customer
-	err := tx.Where("LOWER(name) = LOWER(?)", name).Where("store_id = ?", storeID).First(&existing).Error
+	err := tx.Where("store_id = ? AND phone = ?", storeID, phone).Order("created_at DESC").First(&existing).Error
 	if err == nil {
-		return existing.ID, true, nil
+		if existing.Name != name {
+			if err := tx.Model(&existing).Update("name", name).Error; err != nil {
+				return uuid.Nil, apperror.Wrap(apperror.ErrInternal, "Failed to update customer", err)
+			}
+		}
+		return existing.ID, nil
 	}
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return uuid.Nil, false, apperror.Wrap(apperror.ErrInternal, "Failed to find customer", err)
+		return uuid.Nil, apperror.Wrap(apperror.ErrInternal, "Failed to find customer", err)
 	}
 	customer := &gormdb.Customer{
 		StoreID:  storeID,
 		Code:     generateCustomerCode(),
 		Name:     name,
+		Phone:    phone,
 		IsActive: true,
 	}
 	if err := tx.Create(customer).Error; err != nil {
-		return uuid.Nil, false, apperror.Wrap(apperror.ErrInternal, "Failed to create customer", err)
+		return uuid.Nil, apperror.Wrap(apperror.ErrInternal, "Failed to create customer", err)
 	}
-	return customer.ID, true, nil
+	return customer.ID, nil
 }
 
 // RequestCashierPayment marks an unpaid self-order for counter payment.

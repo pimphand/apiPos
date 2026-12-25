@@ -1011,7 +1011,8 @@ export interface SelfOrder {
 export interface CreatePublicOrderRequest {
   table_token: string;
   items: { product_id: string; product_sku_id: string; quantity: number }[];
-  customer_name?: string;
+  customer_name: string;
+  customer_phone: string;
   notes?: string;
 }
 

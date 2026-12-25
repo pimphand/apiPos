@@ -64,14 +64,14 @@ function order(cashierRequested = false) {
   };
 }
 
-async function mockSelfOrder(page: Page, onCreate: () => void = () => {}) {
+async function mockSelfOrder(page: Page, onCreate: (body: Record<string, unknown>) => void = () => {}) {
   await page.route('**/api/v1/public/**', async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path.includes('/public/table/')) return route.fulfill({ json: { table } });
     if (path.includes('/public/menu/')) return route.fulfill({ json: menu });
     if (path.endsWith('/public/orders') && request.method() === 'POST') {
-      onCreate();
+      onCreate(request.postDataJSON());
       return route.fulfill({ json: { order: order() } });
     }
     if (path.endsWith('/cashier-payment')) return route.fulfill({ json: { order: order(true) } });
@@ -97,7 +97,8 @@ test('self-order stays within phone and desktop widths and submits one cashier o
     const context = await browser.newContext({ viewport: { width, height: 900 } });
     const page = await context.newPage();
     let creates = 0;
-    await mockSelfOrder(page, () => { creates += 1; });
+    let submitted: Record<string, unknown> = {};
+    await mockSelfOrder(page, (body) => { creates += 1; submitted = body; });
     await page.goto('/o/?table=fixture-table-token');
     await expect(page.getByRole('heading', { name: 'Kedai Contoh' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
@@ -118,8 +119,18 @@ test('self-order stays within phone and desktop widths and submits one cashier o
       await page.getByRole('button', { name: /QRIS/ }).click();
       await page.getByRole('button', { name: /Bayar di kasir/ }).click();
       await page.getByRole('button', { name: /Lanjutkan Pembayaran/ }).click();
+      await expect(page.getByRole('alert')).toHaveText('Nama pemesan wajib diisi.');
+      expect(creates).toBe(0);
+      await page.getByLabel(/Nama pemesan/).fill('Budi');
+      await page.getByRole('button', { name: /Lanjutkan Pembayaran/ }).click();
+      await expect(page.getByRole('alert')).toHaveText('Nomor HP wajib diisi.');
+      expect(creates).toBe(0);
+      await page.getByLabel(/Nomor HP/).fill('081234567890');
+      await page.getByRole('button', { name: /Lanjutkan Pembayaran/ }).click();
       await expect(page.getByText('SO-1001')).toBeVisible();
       expect(creates).toBe(1);
+      expect(submitted.customer_name).toBe('Budi');
+      expect(submitted.customer_phone).toBe('081234567890');
     }
     await context.close();
   }
@@ -138,6 +149,8 @@ test('self-order starts QRIS through the shared Midtrans Snap checkout', async (
   await page.getByRole('button', { name: /Tambah ke Keranjang/ }).click();
   await page.getByRole('button', { name: /Checkout/ }).click();
   await page.getByRole('button', { name: /Lanjutkan/ }).click();
+  await page.getByLabel(/Nama pemesan/).fill('Budi');
+  await page.getByLabel(/Nomor HP/).fill('081234567890');
   await page.getByRole('button', { name: /Lanjutkan Pembayaran/ }).click();
   await expect.poll(() => page.evaluate(() => (window as any).__snapToken)).toBe('sandbox-snap-token');
   expect(creates).toBe(1);

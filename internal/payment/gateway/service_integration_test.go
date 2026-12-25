@@ -109,7 +109,7 @@ func TestHandleNotificationSettlesIdempotentlyFromSignedPayload(t *testing.T) {
 	sale.Subtotal = sale.GrandTotal
 	require.NoError(t, db.Save(&sale).Error)
 
-	credentials := Credentials{MerchantID: "G123456789", ServerKey: "rotated-server-key", SignatureSecretKey: "old-signature-key"}
+	credentials := Credentials{MerchantID: "G123456789", ServerKey: "rotated-server-key", SignatureSecretKey: "current-signature-secret"}
 	key := make([]byte, 32)
 	encrypted, err := encryptCredentials(key, credentials)
 	require.NoError(t, err)
@@ -237,7 +237,11 @@ func TestExpiredGatewayPaymentCancelsPendingSaleAndRestoresStockOnce(t *testing.
 
 func signedSettlementNotification(orderID string, amount float64, credentials Credentials) []byte {
 	grossAmount := fmt.Sprintf("%.2f", amount)
-	signature := sha512.Sum512([]byte(orderID + "200" + grossAmount + credentials.ServerKey))
+	signatureSecretKey := credentials.SignatureSecretKey
+	if signatureSecretKey == "" {
+		signatureSecretKey = credentials.ServerKey
+	}
+	signature := sha512.Sum512([]byte(orderID + "200" + grossAmount + signatureSecretKey))
 	body, _ := json.Marshal(map[string]string{
 		"order_id": orderID, "merchant_id": credentials.MerchantID, "status_code": "200",
 		"gross_amount": grossAmount, "signature_key": hex.EncodeToString(signature[:]),

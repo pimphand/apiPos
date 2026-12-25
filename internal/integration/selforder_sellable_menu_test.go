@@ -35,27 +35,48 @@ func TestSelfOrderMenuHidesIngredientsAndUnavailableRecipesAndRejectsDirectReque
 		return row
 	}
 	ingredientProduct := product("Coffee beans")
-	ingredient := gormdb.ProductSKU{ID: uuid.New(), StoreID: store.ID, ProductID: ingredientProduct.ID, SKU: "BEANS-1", Unit: "g", Stock: 100, IsActive: true, IsIngredient: true}
+	// Older recipe rows can reference ingredients whose SKU flag was never set.
+	ingredient := gormdb.ProductSKU{ID: uuid.New(), StoreID: store.ID, ProductID: ingredientProduct.ID, SKU: "BEANS-1", Unit: "g", Stock: 100, IsActive: true}
+	outputProduct := product("Latte")
+	output := gormdb.ProductSKU{ID: uuid.New(), StoreID: store.ID, ProductID: outputProduct.ID, SKU: "LATTE-1", Unit: "pcs", SellingPrice: 100, Stock: 1, StockTrackingMode: "RECIPE", IsActive: true}
 	recipeProduct := product("Disabled recipe")
 	recipe := gormdb.ProductSKU{ID: uuid.New(), StoreID: store.ID, ProductID: recipeProduct.ID, SKU: "RECIPE-1", Unit: "pcs", SellingPrice: 100, StockTrackingMode: "RECIPE", IsActive: true}
 	soldOutProduct := product("Sold out drink")
 	soldOut := gormdb.ProductSKU{ID: uuid.New(), StoreID: store.ID, ProductID: soldOutProduct.ID, SKU: "SOLD-OUT-1", Unit: "pcs", SellingPrice: 100, Stock: 0, IsActive: true}
-	require.NoError(t, db.Create(&[]gormdb.ProductSKU{ingredient, recipe, soldOut}).Error)
+	require.NoError(t, db.Create(&[]gormdb.ProductSKU{ingredient, output, recipe, soldOut}).Error)
+	require.NoError(t, db.Create(&gormdb.ProductSKURecipeItem{
+		ID: uuid.New(), StoreID: store.ID, OutputSKUID: output.ID, IngredientSKUID: ingredient.ID, Quantity: 10,
+	}).Error)
 
 	service := selforder.NewService(repository.New(db))
 	_, _, menu, err := service.GetPublicMenu(context.Background(), table.QRToken)
 	require.NoError(t, err)
-	require.Len(t, menu, 1)
-	require.Equal(t, soldOutProduct.ID, menu[0].Product.ID)
-	require.Len(t, menu[0].Variants, 1)
-	require.Zero(t, menu[0].Variants[0].Stock)
+	require.Len(t, menu, 2)
+	menuProductIDs := map[uuid.UUID]bool{}
+	for _, item := range menu {
+		menuProductIDs[item.Product.ID] = true
+	}
+	require.True(t, menuProductIDs[outputProduct.ID])
+	require.True(t, menuProductIDs[soldOutProduct.ID])
+	require.False(t, menuProductIDs[ingredientProduct.ID], "recipe ingredients must not be listed as sellable products")
+	var soldOutMenu gormdb.ProductSKU
+	for _, item := range menu {
+		if item.Product.ID == soldOutProduct.ID {
+			require.Len(t, item.Variants, 1)
+			soldOutMenu = item.Variants[0]
+		}
+	}
+	require.Zero(t, soldOutMenu.Stock)
+
+	_, err = service.CreatePublicOrder(context.Background(), table.QRToken,
+		[]selforder.OrderItem{{ProductID: ingredientProduct.ID.String(), ProductSKUID: ingredient.ID.String(), Quantity: 1}}, "Budi", "081234567890", "")
+	require.ErrorContains(t, err, "Bahan baku tidak dapat dipesan")
 
 	for _, item := range []selforder.OrderItem{
-		{ProductID: ingredientProduct.ID.String(), ProductSKUID: ingredient.ID.String(), Quantity: 1},
 		{ProductID: recipeProduct.ID.String(), ProductSKUID: recipe.ID.String(), Quantity: 1},
 		{ProductID: soldOutProduct.ID.String(), ProductSKUID: soldOut.ID.String(), Quantity: 1},
 	} {
-		_, err := service.CreatePublicOrder(context.Background(), table.QRToken, []selforder.OrderItem{item}, "", "")
+		_, err := service.CreatePublicOrder(context.Background(), table.QRToken, []selforder.OrderItem{item}, "Budi", "081234567890", "")
 		require.Error(t, err)
 	}
 }

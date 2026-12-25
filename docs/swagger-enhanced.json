@@ -12570,7 +12570,9 @@
       "type": "object",
       "required": [
         "tableToken",
-        "items"
+        "items",
+        "customerName",
+        "customerPhone"
       ],
       "properties": {
         "tableToken": {
@@ -12585,6 +12587,10 @@
         "customerName": {
           "type": "string",
           "example": "Budi"
+        },
+        "customerPhone": {
+          "type": "string",
+          "example": "081234567890"
         },
         "notes": {
           "type": "string",

@@ -1322,6 +1322,7 @@ export default {
       gatewayMerchantId: 'Merchant ID',
       gatewayClientKey: 'Client Key',
       gatewaySignatureKey: 'Signature Secret Key',
+      gatewaySignatureKeyHint: 'Use the Signature Secret Key shown in the Midtrans Dashboard. It can differ from the Server Key.',
       gatewaySave: 'Save credentials',
       gatewayActivate: 'Activate',
       gatewaySaved: 'Payment gateway credentials saved',

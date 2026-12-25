@@ -133,10 +133,11 @@ export const settingsService = {
     merchant_id: string;
     server_key: string;
     client_key: string;
+    signature_secret_key: string;
   }): Promise<PaymentGatewayAccountStatus[]> {
     const response = await http.put<{ accounts?: PaymentGatewayAccountStatus[] }>(
       `/v1/settings/payment-gateways/${data.provider}/${data.environment}`,
-      { merchant_id: data.merchant_id, server_key: data.server_key, client_key: data.client_key, signature_secret_key: data.server_key }
+      { merchant_id: data.merchant_id, server_key: data.server_key, client_key: data.client_key, signature_secret_key: data.signature_secret_key }
     );
     return response.data.accounts ?? [];
   },

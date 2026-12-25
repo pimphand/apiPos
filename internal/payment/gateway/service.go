@@ -217,7 +217,9 @@ func (s *Service) SaveAccount(ctx context.Context, provider, environment string,
 	if strings.TrimSpace(credentials.MerchantID) == "" || strings.TrimSpace(credentials.ServerKey) == "" || strings.TrimSpace(credentials.ClientKey) == "" {
 		return apperror.Wrap(apperror.ErrInvalidRequest, "Midtrans Merchant ID, Server Key, and Client Key are required", nil)
 	}
-	credentials.SignatureSecretKey = credentials.ServerKey
+	if strings.TrimSpace(credentials.SignatureSecretKey) == "" {
+		credentials.SignatureSecretKey = credentials.ServerKey
+	}
 	if s.keyErr != nil {
 		return apperror.Wrap(apperror.ErrFailedPrecondition, "Payment credential encryption is not configured", s.keyErr)
 	}

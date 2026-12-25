@@ -61,14 +61,15 @@ func TestMidtransSettlementThroughHTTPHandlerIsIdempotent(t *testing.T) {
 	}).Error)
 
 	serverKey := "test-server-key-for-webhook"
+	signatureSecretKey := "test-signature-secret-key-for-webhook"
 	service := gateway.NewService(repository.New(db), base64.StdEncoding.EncodeToString([]byte("01234567890123456789012345678901")), "")
 	claims := &auth.Claims{UserID: uuid.NewString(), RoleName: "admin", StoreID: store.ID.String()}
 	ctx := auth.ContextWithClaims(context.Background(), claims)
 	require.NoError(t, service.SaveAccount(ctx, gateway.ProviderMidtrans, gateway.EnvironmentSandbox, gateway.Credentials{
-		MerchantID: "G123456789", ServerKey: serverKey, ClientKey: "test-client-key",
+		MerchantID: "G123456789", ServerKey: serverKey, ClientKey: "test-client-key", SignatureSecretKey: signatureSecretKey,
 	}))
 
-	body := signedHTTPSettlement(attempt.InternalOrderID, serverKey, 23310)
+	body := signedHTTPSettlement(attempt.InternalOrderID, signatureSecretKey, 23310)
 	webhook := handler.NewPaymentGatewayWebhookHandler(service, nil)
 	var invalidPayload map[string]any
 	require.NoError(t, json.Unmarshal(body, &invalidPayload))
@@ -109,9 +110,9 @@ func TestMidtransSettlementThroughHTTPHandlerIsIdempotent(t *testing.T) {
 	require.EqualValues(t, 1, inventoryCount)
 }
 
-func signedHTTPSettlement(orderID, serverKey string, amount float64) []byte {
+func signedHTTPSettlement(orderID, signatureSecretKey string, amount float64) []byte {
 	grossAmount := fmt.Sprintf("%.2f", amount)
-	signature := sha512.Sum512([]byte(orderID + "200" + grossAmount + serverKey))
+	signature := sha512.Sum512([]byte(orderID + "200" + grossAmount + signatureSecretKey))
 	body, _ := json.Marshal(map[string]string{
 		"order_id": orderID, "merchant_id": "G123456789", "status_code": "200",
 		"gross_amount": grossAmount, "signature_key": hex.EncodeToString(signature[:]),

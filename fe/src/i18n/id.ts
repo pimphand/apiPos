@@ -1330,6 +1330,7 @@ export default {
       gatewayMerchantId: 'Merchant ID',
       gatewayClientKey: 'Client Key',
       gatewaySignatureKey: 'Signature Secret Key',
+      gatewaySignatureKeyHint: 'Gunakan Signature Secret Key dari Dashboard Midtrans. Kunci ini bisa berbeda dari Server Key.',
       gatewaySave: 'Simpan kredensial',
       gatewayActivate: 'Aktifkan',
       gatewaySaved: 'Kredensial payment gateway tersimpan',
