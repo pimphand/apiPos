@@ -812,6 +812,7 @@ onUnmounted(() => {
               <div class="min-w-0"><p class="font-semibold">{{ line.quantity }}× {{ line.product_name }}</p><p v-if="line.variant_label" class="text-xs text-muted-foreground">{{ line.variant_label }}</p></div>
               <span class="shrink-0 font-semibold">{{ formatCurrency(line.unit_price * line.quantity) }}</span>
             </div>
+            <div class="flex justify-between border-t pt-3 text-sm"><span>{{ tx('Pajak', 'Tax') }}</span><span>{{ formatCurrency(order.tax) }}</span></div>
             <div class="flex justify-between border-t pt-3 font-bold"><span>{{ tx('Total', 'Total') }}</span><span>{{ formatCurrency(order.grand_total) }}</span></div>
           </section>
           <section v-if="order.status === 'PENDING'" class="space-y-3 rounded-2xl border bg-card p-4">
