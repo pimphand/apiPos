@@ -8950,6 +8950,15 @@
         },
         "startedAt": {
           "type": "string"
+        },
+        "loginUsername": {
+          "type": "string"
+        },
+        "loginPassword": {
+          "type": "string"
+        },
+        "loginRole": {
+          "type": "string"
         }
       }
     },
@@ -9855,6 +9864,9 @@
         },
         "updatedAt": {
           "type": "string"
+        },
+        "storeId": {
+          "type": "string"
         }
       }
     },
@@ -10561,6 +10573,15 @@
           "type": "string"
         },
         "startedAt": {
+          "type": "string"
+        },
+        "loginUsername": {
+          "type": "string"
+        },
+        "loginPassword": {
+          "type": "string"
+        },
+        "loginRole": {
           "type": "string"
         }
       }
@@ -13517,6 +13538,9 @@
           "type": "string"
         },
         "kdsStation": {
+          "type": "string"
+        },
+        "imageUrl": {
           "type": "string"
         }
       }

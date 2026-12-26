@@ -56,7 +56,7 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
   admin: [
     // Store administration
     'users.create', 'users.read', 'users.update', 'users.delete',
-    'roles.read',
+    'roles.create', 'roles.read', 'roles.update', 'roles.delete', 'roles.assign',
     'permissions.read',
     'categories.create', 'categories.read', 'categories.update', 'categories.delete',
     'products.create', 'products.read', 'products.update', 'products.delete',
@@ -121,7 +121,7 @@ export function can(user: User | null, permission: Permission): boolean {
   if (permission === 'kds.read' || permission === 'kds.update') return user.role_name === 'kitchen';
   if (user.role_name === 'superadmin') return true;
   const [resource, action] = permission.split('.');
-  if ((resource === 'roles' || resource === 'permissions') && action !== 'read') return false;
+  if (resource === 'permissions' && action !== 'read') return false;
 
   // 1. Use the dynamic permissions array when present.
   //    An explicit empty array [] means the role has NO permissions —

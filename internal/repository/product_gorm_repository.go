@@ -17,6 +17,7 @@ type ProductRepository interface {
 	List(ctx context.Context, params ProductListParams) ([]gormdb.Product, int64, error)
 	SearchByName(ctx context.Context, params ProductSearchParams) ([]gormdb.Product, int64, error)
 	Update(ctx context.Context, product *gormdb.Product) error
+	UpdateImageURL(ctx context.Context, id, imageURL string) error
 	UpdateStock(ctx context.Context, id string, stock int32) error
 	DecreaseStock(ctx context.Context, id string, quantity int32) error
 	IncreaseStock(ctx context.Context, id string, quantity int32) error
@@ -178,6 +179,17 @@ func filterIngredientProducts(query *gorm.DB, ingredientsOnly bool) *gorm.DB {
 // Update updates a product
 func (r *ProductRepo) Update(ctx context.Context, product *gormdb.Product) error {
 	return r.WithContext(ctx).Save(product).Error
+}
+
+func (r *ProductRepo) UpdateImageURL(ctx context.Context, id, imageURL string) error {
+	result := r.WithContext(ctx).Model(&gormdb.Product{}).Where("id = ?", id).Update("image_url", imageURL)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }
 
 // UpdateStock updates a product's stock

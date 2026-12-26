@@ -9,9 +9,11 @@ import (
 )
 
 // tenantTables is the set of tenant-scoped tables that MUST be isolated by
-// store_id. Any table not listed here (e.g. stores, roles, permissions,
-// role_permissions, refresh_tokens) is global/system-level and never scoped.
+// store_id. System roles have a NULL store_id and remain visible to every
+// store; custom roles have a store_id and are visible only to that store.
+// role_permissions remains global but is always accessed through the role ID.
 var tenantTables = map[string]bool{
+	"roles":                           true,
 	"users":                           true,
 	"categories":                      true,
 	"products":                        true,
@@ -121,7 +123,7 @@ func scopeQuery(db *gorm.DB) {
 		return
 	}
 	tbl := db.Statement.Schema.Table
-	db.Where(tbl+".store_id = ? OR "+tbl+".store_id IS NULL", storeID)
+	db.Where("("+tbl+".store_id = ? OR "+tbl+".store_id IS NULL)", storeID)
 }
 
 // scopeUpdate injects a store_id filter into UPDATE queries against tenant tables.
@@ -131,7 +133,7 @@ func scopeUpdate(db *gorm.DB) {
 		return
 	}
 	tbl := db.Statement.Schema.Table
-	db.Where(tbl+".store_id = ? OR "+tbl+".store_id IS NULL", storeID)
+	db.Where("("+tbl+".store_id = ? OR "+tbl+".store_id IS NULL)", storeID)
 }
 
 // scopeDelete injects a store_id filter into DELETE queries against tenant tables.
@@ -141,7 +143,7 @@ func scopeDelete(db *gorm.DB) {
 		return
 	}
 	tbl := db.Statement.Schema.Table
-	db.Where(tbl+".store_id = ? OR "+tbl+".store_id IS NULL", storeID)
+	db.Where("("+tbl+".store_id = ? OR "+tbl+".store_id IS NULL)", storeID)
 }
 
 // registerStoreScopeCallbacks installs the automatic store_id scoping and

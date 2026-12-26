@@ -78,6 +78,14 @@ func (r *R2) URL(ctx context.Context, key string) (string, error) {
 	return request.URL, nil
 }
 
+// PublicURL returns a stable URL only when a public bucket URL is configured.
+func (r *R2) PublicURL(key string) (string, bool) {
+	if r.publicURL == "" {
+		return "", false
+	}
+	return r.publicURL + "/" + key, true
+}
+
 // PrivateURL always returns a signed URL, even when a public asset URL is configured.
 func (r *R2) PrivateURL(ctx context.Context, key, contentType string) (string, error) {
 	request, err := r.presigner.PresignGetObject(ctx, &s3.GetObjectInput{

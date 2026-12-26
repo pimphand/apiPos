@@ -113,6 +113,7 @@ defineExpose({
               :key="sku.id"
               class="flex h-full flex-col rounded-lg border bg-card p-3 shadow-sm"
             >
+              <img v-if="sku.image_url || p.image_url" :src="sku.image_url || p.image_url" :alt="p.name" class="mb-3 aspect-video w-full rounded-md object-cover" loading="lazy" />
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
                   <div class="truncate font-semibold">{{ p.name }}</div>

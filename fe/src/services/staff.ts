@@ -4,6 +4,7 @@ export interface Employee {
   id: string; store_id: string; user_id: string; employee_no: string; full_name: string;
   position_title: string; status: string; phone: string; email: string; started_at: string; ended_at: string;
 }
+export interface EmployeeInput extends Partial<Employee> { login_username?: string; login_password?: string; login_role?: 'employee' | 'cashier'; }
 export interface Page<T> { total_count: number; page: number; per_page: number; }
 export interface EmployeeDocument { id: string; employee_id: string; document_type: string; file_name: string; content_type: string; size_bytes: number; expires_at: string; download_url: string; }
 export interface Schedule { id: string; employee_id: string; employee_name: string; is_current_employee: boolean; kind: string; title: string; starts_at: string; ends_at: string; break_minutes: number; status: string; }
@@ -20,8 +21,8 @@ export const staffService = {
   async employees(params: { status?: string; search?: string; page?: number; per_page?: number }) {
     const { data } = await http.get<{ employees: Employee[] } & Page<Employee>>('/v1/employees', { params }); return data;
   },
-  async createEmployee(data: Partial<Employee>) { return (await http.post<{ employee: Employee }>('/v1/employees', data)).data.employee; },
-  async updateEmployee(id: string, data: Partial<Employee>) { return (await http.put<{ employee: Employee }>(`/v1/employees/${id}`, data)).data.employee; },
+  async createEmployee(data: EmployeeInput) { return (await http.post<{ employee: Employee }>('/v1/employees', data)).data.employee; },
+  async updateEmployee(id: string, data: EmployeeInput) { return (await http.put<{ employee: Employee }>(`/v1/employees/${id}`, data)).data.employee; },
   async setEmployeeStatus(id: string, status: string, ended_at = '') { return (await http.patch<{ employee: Employee }>(`/v1/employees/${id}/status`, { status, ended_at })).data.employee; },
   async documents(employeeId: string) { return (await http.get<{ documents: EmployeeDocument[] }>(`/v1/employees/${employeeId}/documents`, { params: { page: 1, per_page: 100 } })).data.documents; },
   async uploadDocument(employeeId: string, file: File, documentType: string, expiresAt: string) {

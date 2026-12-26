@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
@@ -14,6 +15,7 @@ import (
 	"gorm.io/gorm/clause"
 
 	"apiPos/internal/apperror"
+	"apiPos/internal/auth"
 	gormdb "apiPos/internal/database/gorm"
 	"apiPos/internal/repository"
 	"apiPos/pkg/validation"
@@ -60,6 +62,7 @@ func (s *Service) EmployeeIDForUser(ctx context.Context, storeID, userID string)
 
 type EmployeeParams struct {
 	UserID, EmployeeNo, FullName, PositionTitle, Phone, Email, StartedAt string
+	LoginUsername, LoginPassword, LoginRole                              string
 }
 
 type ScheduleParams struct {
@@ -181,7 +184,16 @@ func (s *Service) CreateEmployee(ctx context.Context, storeID string, params Emp
 		return nil, err
 	}
 	employee := &gormdb.Employee{StoreID: store, EmployeeNo: params.EmployeeNo, FullName: params.FullName, PositionTitle: params.PositionTitle, Phone: strings.TrimSpace(params.Phone), Email: strings.TrimSpace(params.Email), Status: "ACTIVE", StartedAt: started}
+	loginRequested := strings.TrimSpace(params.LoginUsername) != "" || params.LoginPassword != "" || strings.TrimSpace(params.LoginRole) != ""
+	if loginRequested {
+		if err = s.requireUserCreatePermission(ctx); err != nil {
+			return nil, err
+		}
+	}
 	if params.UserID != "" {
+		if loginRequested {
+			return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Choose an existing login account or create a new one", nil)
+		}
 		userID, parseErr := parseID(params.UserID, "user_id")
 		if parseErr != nil {
 			return nil, parseErr
@@ -191,8 +203,18 @@ func (s *Service) CreateEmployee(ctx context.Context, storeID string, params Emp
 		}
 		employee.UserID = &userID
 	}
-	if err = s.repos.DB().WithContext(ctx).Create(employee).Error; err != nil {
-		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to create employee", err)
+	if loginRequested {
+		err = s.repos.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			if e := createEmployeeLogin(ctx, tx, store, employee, params); e != nil {
+				return e
+			}
+			return tx.Create(employee).Error
+		})
+	} else {
+		err = s.repos.DB().WithContext(ctx).Create(employee).Error
+	}
+	if err != nil {
+		return nil, wrapEmployeeError("Failed to create employee", err)
 	}
 	return employee, nil
 }
@@ -251,6 +273,18 @@ func (s *Service) UpdateEmployee(ctx context.Context, storeID, id string, params
 	if params.StartedAt != "" {
 		employee.StartedAt = started
 	}
+	loginRequested := strings.TrimSpace(params.LoginUsername) != "" || params.LoginPassword != "" || strings.TrimSpace(params.LoginRole) != ""
+	if loginRequested {
+		if err = s.requireUserCreatePermission(ctx); err != nil {
+			return nil, err
+		}
+	}
+	if loginRequested && employee.UserID != nil {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Employee already has a login account", nil)
+	}
+	if loginRequested && params.UserID != "" {
+		return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Choose an existing login account or create a new one", nil)
+	}
 	if params.UserID != "" {
 		userID, parseErr := parseID(params.UserID, "user_id")
 		if parseErr != nil {
@@ -261,10 +295,81 @@ func (s *Service) UpdateEmployee(ctx context.Context, storeID, id string, params
 		}
 		employee.UserID = &userID
 	}
-	if err = s.repos.DB().WithContext(ctx).Save(employee).Error; err != nil {
-		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to update employee", err)
+	if loginRequested {
+		err = s.repos.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			if e := createEmployeeLogin(ctx, tx, employee.StoreID, employee, params); e != nil {
+				return e
+			}
+			return tx.Save(employee).Error
+		})
+	} else {
+		err = s.repos.DB().WithContext(ctx).Save(employee).Error
+	}
+	if err != nil {
+		return nil, wrapEmployeeError("Failed to update employee", err)
 	}
 	return employee, nil
+}
+
+func wrapEmployeeError(message string, err error) error {
+	var appErr *apperror.AppError
+	if errors.As(err, &appErr) {
+		return err
+	}
+	return apperror.Wrap(apperror.ErrInternal, message, err)
+}
+
+func (s *Service) requireUserCreatePermission(ctx context.Context) error {
+	claims, ok := auth.ClaimsFromContext(ctx)
+	if !ok || claims == nil {
+		return apperror.ErrUnauthorized
+	}
+	allowed, err := s.HasPermission(ctx, claims.RoleName, claims.RoleID, "users.create")
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return apperror.ErrForbidden
+	}
+	return nil
+}
+
+func createEmployeeLogin(ctx context.Context, tx *gorm.DB, store uuid.UUID, employee *gormdb.Employee, params EmployeeParams) error {
+	username, password := strings.TrimSpace(params.LoginUsername), params.LoginPassword
+	if username == "" || len(username) > 50 || len(password) < 8 || len(password) > 72 || params.Email == "" || len(params.Email) > 100 || !validation.Email(params.Email) || len(employee.FullName) > 100 {
+		return apperror.Wrap(apperror.ErrInvalidRequest, "A valid email, username, full name, and password are required to create a login account", nil)
+	}
+	hasLetter, hasDigit := false, false
+	for _, character := range password {
+		hasLetter = hasLetter || unicode.IsLetter(character)
+		hasDigit = hasDigit || unicode.IsDigit(character)
+	}
+	if !hasLetter || !hasDigit {
+		return apperror.Wrap(apperror.ErrInvalidRequest, "Password must include a letter and a number", nil)
+	}
+	roleName := strings.ToLower(strings.TrimSpace(params.LoginRole))
+	if roleName == "" {
+		roleName = "employee"
+	}
+	if roleName != "employee" && roleName != "cashier" {
+		return apperror.Wrap(apperror.ErrInvalidRequest, "Login role must be employee or cashier", nil)
+	}
+	passwordHash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return apperror.Wrap(apperror.ErrInternal, "Failed to hash employee login password", err)
+	}
+	var role gormdb.Role
+	if err = tx.WithContext(ctx).Where("name = ? AND store_id IS NULL", roleName).First(&role).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+		return apperror.Wrap(apperror.ErrInvalidRequest, "Employee login role is unavailable", nil)
+	} else if err != nil {
+		return apperror.Wrap(apperror.ErrInternal, "Failed to load employee login role", err)
+	}
+	user := &gormdb.User{Username: username, Email: strings.TrimSpace(params.Email), PasswordHash: string(passwordHash), FullName: employee.FullName, RoleID: role.ID, StoreID: store, IsActive: true}
+	if err = tx.WithContext(ctx).Create(user).Error; err != nil {
+		return err
+	}
+	employee.UserID = &user.ID
+	return nil
 }
 
 func (s *Service) SetEmployeeStatus(ctx context.Context, storeID, id, status, endedAt string) (*gormdb.Employee, error) {

@@ -403,6 +403,7 @@ func toProtoProductFromGORM(p *gormdb.Product) *productv1.Product {
 		KdsStation:   p.KDSStation,
 		Description:  p.Description,
 		CategoryId:   p.CategoryID.String(),
+		ImageUrl:     p.ImageURL,
 		CostPrice:    p.CostPrice,
 		SellingPrice: p.SellingPrice,
 		Stock:        p.Stock,

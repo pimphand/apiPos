@@ -136,6 +136,21 @@ func (s *Service) GetProduct(ctx context.Context, id string) (*gormdb.Product, e
 	return product, nil
 }
 
+// UpdateImageURL stores the public photo URL for a tenant-scoped product.
+func (s *Service) UpdateImageURL(ctx context.Context, id, imageURL string) error {
+	if !isValidUUID(id) || len(imageURL) > 500 {
+		return apperror.Wrap(apperror.ErrInvalidRequest, "Invalid product photo URL", nil)
+	}
+	if err := s.repos.Product.UpdateImageURL(ctx, id, imageURL); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return apperror.ErrProductNotFound
+		}
+		return apperror.Wrap(apperror.ErrInternal, "Failed to save product photo", err)
+	}
+	realtime.PublishFromContext(ctx, realtime.Event{Event: realtime.EventProductUpdated, Resource: "products", ResourceID: id})
+	return nil
+}
+
 // GetProductByBarcode looks up a product by barcode (via product_skus)
 func (s *Service) GetProductByBarcode(ctx context.Context, barcode string) (*gormdb.ProductSKU, error) {
 	if barcode == "" {

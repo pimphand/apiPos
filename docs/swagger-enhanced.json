@@ -791,6 +791,28 @@
         }
       }
     },
+    "/api/v1/products/{id}/photo": {
+      "post": {
+        "tags": ["Products"],
+        "summary": "Upload Product Photo",
+        "description": "Upload a JPEG, PNG, or WebP product photo up to 10 MB. Requires R2_PUBLIC_URL.",
+        "operationId": "product_upload_photo",
+        "security": [{"BearerAuth": []}],
+        "consumes": ["multipart/form-data"],
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "type": "string", "description": "Product UUID"},
+          {"name": "file", "in": "formData", "required": true, "type": "file", "description": "Product photo (max 10 MB)"}
+        ],
+        "responses": {
+          "201": {"description": "Product photo saved", "schema": {"$ref": "#/definitions/ProductPhotoResponse"}},
+          "400": {"description": "Invalid or oversized image", "schema": {"$ref": "#/definitions/ErrorResponse"}},
+          "401": {"description": "Unauthenticated", "schema": {"$ref": "#/definitions/ErrorResponse"}},
+          "403": {"description": "Missing products.update permission", "schema": {"$ref": "#/definitions/ErrorResponse"}},
+          "404": {"description": "Product not found", "schema": {"$ref": "#/definitions/ErrorResponse"}},
+          "503": {"description": "Public product photo storage is not configured"}
+        }
+      }
+    },
     "/api/v1/products/{id}": {
       "get": {
         "tags": [
@@ -1064,7 +1086,7 @@
           "Roles"
         ],
         "summary": "List Roles",
-        "description": "List all roles with pagination.",
+        "description": "List global system roles and custom roles visible to the authenticated store, with pagination. Superadmin sees all roles.",
         "operationId": "role_list",
         "security": [
           {
@@ -1099,7 +1121,7 @@
           "Roles"
         ],
         "summary": "Create Role",
-        "description": "Create a new role.",
+        "description": "Create a custom role for the authenticated store. Superadmin-created roles are global.",
         "operationId": "role_create",
         "security": [
           {
@@ -1199,7 +1221,7 @@
           "Roles"
         ],
         "summary": "Delete Role",
-        "description": "Delete a role. Cannot delete default roles (admin, manager, cashier).",
+        "description": "Delete an accessible non-default role. Store administrators are limited to roles owned by their store.",
         "operationId": "role_delete",
         "security": [
           {
@@ -9729,6 +9751,12 @@
         }
       }
     },
+    "ProductPhotoResponse": {
+      "type": "object",
+      "properties": {
+        "image_url": {"type": "string", "example": "https://images.example.com/stores/store-id/products/product-id/photo"}
+      }
+    },
     "Product": {
       "type": "object",
       "properties": {
@@ -9747,6 +9775,10 @@
         },
         "description": {
           "type": "string"
+        },
+        "image_url": {
+          "type": "string",
+          "description": "Public product photo URL"
         },
         "category_id": {
           "type": "string"
@@ -9857,6 +9889,10 @@
       "properties": {
         "id": {
           "type": "string"
+        },
+        "store_id": {
+          "type": "string",
+          "description": "Owning store for custom roles; empty for global system roles."
         },
         "name": {
           "type": "string"
@@ -13976,6 +14012,15 @@
           },
           "startedAt": {
             "type": "string"
+          },
+          "loginUsername": {
+            "type": "string"
+          },
+          "loginPassword": {
+            "type": "string"
+          },
+          "loginRole": {
+            "type": "string"
           }
         }
       },
@@ -14545,6 +14590,15 @@
             "type": "string"
           },
           "startedAt": {
+            "type": "string"
+          },
+          "loginUsername": {
+            "type": "string"
+          },
+          "loginPassword": {
+            "type": "string"
+          },
+          "loginRole": {
             "type": "string"
           }
         }

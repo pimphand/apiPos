@@ -60,6 +60,7 @@ function normalizeProduct(raw: Record<string, unknown>): Product {
     name: String(raw.name ?? ''),
     kds_station: String(raw.kds_station ?? raw.kdsStation ?? 'KITCHEN') === 'BAR' ? 'BAR' : 'KITCHEN',
     description: String(raw.description ?? ''),
+    image_url: String(raw.image_url ?? raw.imageUrl ?? ''),
     category_id: String(raw.category_id ?? raw.categoryId ?? ''),
     category_name:
       raw.category_name !== undefined
@@ -160,6 +161,15 @@ export const productService = {
   async update(id: string, data: UpdateProductRequest): Promise<Product> {
     const response = await http.put<Record<string, unknown>>(`/v1/products/${id}`, data);
     return normalizeProduct((response.data?.product ?? response.data) as Record<string, unknown>);
+  },
+
+  async uploadPhoto(id: string, file: File): Promise<string> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await http.post<{ image_url: string }>(`/v1/products/${id}/photo`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data.image_url;
   },
 
   async delete(id: string): Promise<void> {

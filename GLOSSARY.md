@@ -10,3 +10,9 @@
 - **Payroll run**: a period snapshot containing compensation and reviewed earnings or deductions. Approval and payment are explicit status changes.
 - **Payslip**: the per-employee view of payroll items and totals from a payroll run.
 - **Performance review**: a manager-entered score and comments with attendance metrics derived from schedules and attendance sessions.
+
+## Access control
+
+- **System role**: a global role shared across stores. Store administrators can view it but cannot change its permissions.
+- **Store role**: a custom role owned by one store. Its users and **Role permission assignment** belong to that store.
+- **Role permission assignment**: the set of permissions granted to one **System role** or **Store role**.

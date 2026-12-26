@@ -25,6 +25,7 @@ type mockProductRepo struct {
 	listFunc         func(ctx context.Context, params repository.ProductListParams) ([]gormdb.Product, int64, error)
 	searchByNameFunc func(ctx context.Context, params repository.ProductSearchParams) ([]gormdb.Product, int64, error)
 	updateFunc       func(ctx context.Context, product *gormdb.Product) error
+	updateImageFunc  func(ctx context.Context, id, imageURL string) error
 	deleteFunc       func(ctx context.Context, id string) error
 	activateFunc     func(ctx context.Context, id string) error
 	deactivateFunc   func(ctx context.Context, id string) error
@@ -132,6 +133,13 @@ func (m *mockProductRepo) SearchByName(ctx context.Context, params repository.Pr
 func (m *mockProductRepo) Update(ctx context.Context, product *gormdb.Product) error {
 	if m.updateFunc != nil {
 		return m.updateFunc(ctx, product)
+	}
+	return nil
+}
+
+func (m *mockProductRepo) UpdateImageURL(ctx context.Context, id, imageURL string) error {
+	if m.updateImageFunc != nil {
+		return m.updateImageFunc(ctx, id, imageURL)
 	}
 	return nil
 }

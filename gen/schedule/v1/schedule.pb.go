@@ -1313,70 +1313,134 @@ func (x *ShiftSwapRequest) GetReviewedBy() string {
 var File_schedule_v1_schedule_proto protoreflect.FileDescriptor
 
 const file_schedule_v1_schedule_proto_rawDesc = "" +
-	"\n\x1aschedule/v1/schedule.proto\x12\vschedule.v1\x1a\x1cgoogle/api/annotation" +
-	"s.proto\"\xd5\x01\n\x15CreateScheduleRequest\x12\x1f\n\vemployee_id\x18\x01 \x01(\tR\nemployee" +
-	"Id\x12\x12\n\x04kind\x18\x02 \x01(\tR\x04kind\x12\x14\n\x05title\x18\x03 \x01(\tR\x05title\x12\x1b\n\tstarts_at\x18\x04 \x01(\tR" +
-	"\bstartsAt\x12\x17\n\aends_at\x18\x05 \x01(\tR\x06endsAt\x12#\n\rbreak_minutes\x18\x06 \x01(\x05R\fbreak" +
-	"Minutes\x12\x16\n\x06status\x18\a \x01(\tR\x06status\"\xe5\x01\n\x15UpdateScheduleRequest\x12\x0e\n\x02id\x18" +
-	"\x01 \x01(\tR\x02id\x12\x1f\n\vemployee_id\x18\x02 \x01(\tR\nemployeeId\x12\x12\n\x04kind\x18\x03 \x01(\tR\x04kind\x12\x14" +
-	"\n\x05title\x18\x04 \x01(\tR\x05title\x12\x1b\n\tstarts_at\x18\x05 \x01(\tR\bstartsAt\x12\x17\n\aends_at\x18\x06 \x01" +
-	"(\tR\x06endsAt\x12#\n\rbreak_minutes\x18\a \x01(\x05R\fbreakMinutes\x12\x16\n\x06status\x18\b \x01(\tR" +
-	"\x06status\"\xb8\x01\n\x14ListSchedulesRequest\x12\x1f\n\vemployee_id\x18\x01 \x01(\tR\nemployeeI" +
-	"d\x12\x1d\n\nstart_date\x18\x02 \x01(\tR\tstartDate\x12\x19\n\bend_date\x18\x03 \x01(\tR\aendDate\x12\x16\n\x06s" +
-	"tatus\x18\x04 \x01(\tR\x06status\x12\x12\n\x04page\x18\x05 \x01(\x05R\x04page\x12\x19\n\bper_page\x18\x06 \x01(\x05R\aperPa" +
-	"ge\"\x86\x01\n\x15RequestTimeOffRequest\x12\x1f\n\vemployee_id\x18\x01 \x01(\tR\nemployeeId\x12\x1b\n" +
-	"\tstarts_at\x18\x02 \x01(\tR\bstartsAt\x12\x17\n\aends_at\x18\x03 \x01(\tR\x06endsAt\x12\x16\n\x06reason\x18\x04 " +
-	"\x01(\tR\x06reason\"|\n\x12ListTimeOffRequest\x12\x1f\n\vemployee_id\x18\x01 \x01(\tR\nemployee" +
-	"Id\x12\x16\n\x06status\x18\x02 \x01(\tR\x06status\x12\x12\n\x04page\x18\x03 \x01(\x05R\x04page\x12\x19\n\bper_page\x18\x04 \x01(\x05" +
-	"R\aperPage\"V\n\x14ReviewTimeOffRequest\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n\bdecision\x18\x02 " +
-	"\x01(\tR\bdecision\x12\x12\n\x04note\x18\x03 \x01(\tR\x04note\"h\n\x17RequestShiftSwapRequest\x12\x1f\n\v" +
-	"schedule_id\x18\x01 \x01(\tR\nscheduleId\x12,\n\x12target_schedule_id\x18\x02 \x01(\tR\x10targe" +
-	"tScheduleId\"^\n\x15ListShiftSwapsRequest\x12\x16\n\x06status\x18\x01 \x01(\tR\x06status\x12\x12\n\x04" +
-	"page\x18\x02 \x01(\x05R\x04page\x12\x19\n\bper_page\x18\x03 \x01(\x05R\aperPage\"X\n\x16ReviewShiftSwapRe" +
-	"quest\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n\bdecision\x18\x02 \x01(\tR\bdecision\x12\x12\n\x04note\x18\x03 \x01(\tR" +
-	"\x04note\"M\n\x10ScheduleResponse\x129\n\bschedule\x18\x01 \x01(\v2\x1d.schedule.v1.Employ" +
-	"eeScheduleR\bschedule\"\xa4\x01\n\x15ListSchedulesResponse\x12;\n\tschedules\x18\x01 \x03(" +
-	"\v2\x1d.schedule.v1.EmployeeScheduleR\tschedules\x12\x1f\n\vtotal_count\x18\x02 \x01(\x03" +
-	"R\ntotalCount\x12\x12\n\x04page\x18\x03 \x01(\x05R\x04page\x12\x19\n\bper_page\x18\x04 \x01(\x05R\aperPage\"H\n\x0fT" +
-	"imeOffResponse\x125\n\arequest\x18\x01 \x01(\v2\x1b.schedule.v1.TimeOffRequestR\are" +
-	"quest\"\x9e\x01\n\x13ListTimeOffResponse\x127\n\brequests\x18\x01 \x03(\v2\x1b.schedule.v1.Ti" +
-	"meOffRequestR\brequests\x12\x1f\n\vtotal_count\x18\x02 \x01(\x03R\ntotalCount\x12\x12\n\x04page\x18" +
-	"\x03 \x01(\x05R\x04page\x12\x19\n\bper_page\x18\x04 \x01(\x05R\aperPage\"L\n\x11ShiftSwapResponse\x127\n\ar" +
-	"equest\x18\x01 \x01(\v2\x1d.schedule.v1.ShiftSwapRequestR\arequest\"\xa3\x01\n\x16ListShi" +
-	"ftSwapsResponse\x129\n\brequests\x18\x01 \x03(\v2\x1d.schedule.v1.ShiftSwapRequest" +
-	"R\brequests\x12\x1f\n\vtotal_count\x18\x02 \x01(\x03R\ntotalCount\x12\x12\n\x04page\x18\x03 \x01(\x05R\x04page\x12" +
-	"\x19\n\bper_page\x18\x04 \x01(\x05R\aperPage\"\xb5\x02\n\x10EmployeeSchedule\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12" +
-	"\x1f\n\vemployee_id\x18\x02 \x01(\tR\nemployeeId\x12\x12\n\x04kind\x18\x03 \x01(\tR\x04kind\x12\x14\n\x05title\x18\x04 " +
-	"\x01(\tR\x05title\x12\x1b\n\tstarts_at\x18\x05 \x01(\tR\bstartsAt\x12\x17\n\aends_at\x18\x06 \x01(\tR\x06endsAt" +
-	"\x12#\n\rbreak_minutes\x18\a \x01(\x05R\fbreakMinutes\x12\x16\n\x06status\x18\b \x01(\tR\x06status\x12#\n" +
-	"\remployee_name\x18\t \x01(\tR\femployeeName\x12.\n\x13is_current_employee\x18\n \x01(\bR" +
-	"\x11isCurrentEmployee\"\xe9\x01\n\x0eTimeOffRequest\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n\vemploye" +
-	"e_id\x18\x02 \x01(\tR\nemployeeId\x12\x1b\n\tstarts_at\x18\x03 \x01(\tR\bstartsAt\x12\x17\n\aends_at\x18\x04" +
-	" \x01(\tR\x06endsAt\x12\x16\n\x06reason\x18\x05 \x01(\tR\x06reason\x12\x16\n\x06status\x18\x06 \x01(\tR\x06status\x12\x1f\n\v" +
-	"review_note\x18\a \x01(\tR\nreviewNote\x12\x1f\n\vreviewed_by\x18\b \x01(\tR\nreviewedBy\"\xee" +
-	"\x01\n\x10ShiftSwapRequest\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n\vschedule_id\x18\x02 \x01(\tR\nschedu" +
-	"leId\x12,\n\x12target_schedule_id\x18\x03 \x01(\tR\x10targetScheduleId\x12!\n\frequested_" +
-	"by\x18\x04 \x01(\tR\vrequestedBy\x12\x16\n\x06status\x18\x05 \x01(\tR\x06status\x12\x1f\n\vreview_note\x18\x06 \x01" +
-	"(\tR\nreviewNote\x12\x1f\n\vreviewed_by\x18\a \x01(\tR\nreviewedBy2\xe9\b\n\x0fScheduleServ" +
-	"ice\x12q\n\x0eCreateSchedule\x12\".schedule.v1.CreateScheduleRequest\x1a\x1d.sche" +
-	"dule.v1.ScheduleResponse\"\x1c\x82\xd3\xe4\x93\x02\x16:\x01*\"\x11/api/v1/schedules\x12v\n\x0eUpdate" +
-	"Schedule\x12\".schedule.v1.UpdateScheduleRequest\x1a\x1d.schedule.v1.Sched" +
-	"uleResponse\"!\x82\xd3\xe4\x93\x02\x1b:\x01*\x1a\x16/api/v1/schedules/{id}\x12q\n\rListSchedules\x12" +
-	"!.schedule.v1.ListSchedulesRequest\x1a\".schedule.v1.ListSchedulesRe" +
-	"sponse\"\x19\x82\xd3\xe4\x93\x02\x13\x12\x11/api/v1/schedules\x12y\n\x0eRequestTimeOff\x12\".schedule.v" +
-	"1.RequestTimeOffRequest\x1a\x1c.schedule.v1.TimeOffResponse\"%\x82\xd3\xe4\x93\x02\x1f:\x01*" +
-	"\"\x1a/api/v1/schedules/time-off\x12t\n\vListTimeOff\x12\x1f.schedule.v1.ListTi" +
-	"meOffRequest\x1a .schedule.v1.ListTimeOffResponse\"\"\x82\xd3\xe4\x93\x02\x1c\x12\x1a/api/v1/" +
-	"schedules/time-off\x12\x83\x01\n\rReviewTimeOff\x12!.schedule.v1.ReviewTimeOff" +
-	"Request\x1a\x1c.schedule.v1.TimeOffResponse\"1\x82\xd3\xe4\x93\x02+:\x01*\"&/api/v1/schedu" +
-	"les/time-off/{id}/review\x12|\n\x10RequestShiftSwap\x12$.schedule.v1.Reque" +
-	"stShiftSwapRequest\x1a\x1e.schedule.v1.ShiftSwapResponse\"\"\x82\xd3\xe4\x93\x02\x1c:\x01*\"\x17/" +
-	"api/v1/schedules/swaps\x12z\n\x0eListShiftSwaps\x12\".schedule.v1.ListShift" +
-	"SwapsRequest\x1a#.schedule.v1.ListShiftSwapsResponse\"\x1f\x82\xd3\xe4\x93\x02\x19\x12\x17/api/" +
-	"v1/schedules/swaps\x12\x86\x01\n\x0fReviewShiftSwap\x12#.schedule.v1.ReviewShift" +
-	"SwapRequest\x1a\x1e.schedule.v1.ShiftSwapResponse\".\x82\xd3\xe4\x93\x02(:\x01*\"#/api/v1/" +
-	"schedules/swaps/{id}/reviewB#Z!apiPos/gen/schedule/v1;schedulev1" +
-	"b\x06proto3"
+	"\n" +
+	"\x1aschedule/v1/schedule.proto\x12\vschedule.v1\x1a\x1cgoogle/api/annotations.proto\"\xd5\x01\n" +
+	"\x15CreateScheduleRequest\x12\x1f\n" +
+	"\vemployee_id\x18\x01 \x01(\tR\n" +
+	"employeeId\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x1b\n" +
+	"\tstarts_at\x18\x04 \x01(\tR\bstartsAt\x12\x17\n" +
+	"\aends_at\x18\x05 \x01(\tR\x06endsAt\x12#\n" +
+	"\rbreak_minutes\x18\x06 \x01(\x05R\fbreakMinutes\x12\x16\n" +
+	"\x06status\x18\a \x01(\tR\x06status\"\xe5\x01\n" +
+	"\x15UpdateScheduleRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
+	"\vemployee_id\x18\x02 \x01(\tR\n" +
+	"employeeId\x12\x12\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\x12\x14\n" +
+	"\x05title\x18\x04 \x01(\tR\x05title\x12\x1b\n" +
+	"\tstarts_at\x18\x05 \x01(\tR\bstartsAt\x12\x17\n" +
+	"\aends_at\x18\x06 \x01(\tR\x06endsAt\x12#\n" +
+	"\rbreak_minutes\x18\a \x01(\x05R\fbreakMinutes\x12\x16\n" +
+	"\x06status\x18\b \x01(\tR\x06status\"\xb8\x01\n" +
+	"\x14ListSchedulesRequest\x12\x1f\n" +
+	"\vemployee_id\x18\x01 \x01(\tR\n" +
+	"employeeId\x12\x1d\n" +
+	"\n" +
+	"start_date\x18\x02 \x01(\tR\tstartDate\x12\x19\n" +
+	"\bend_date\x18\x03 \x01(\tR\aendDate\x12\x16\n" +
+	"\x06status\x18\x04 \x01(\tR\x06status\x12\x12\n" +
+	"\x04page\x18\x05 \x01(\x05R\x04page\x12\x19\n" +
+	"\bper_page\x18\x06 \x01(\x05R\aperPage\"\x86\x01\n" +
+	"\x15RequestTimeOffRequest\x12\x1f\n" +
+	"\vemployee_id\x18\x01 \x01(\tR\n" +
+	"employeeId\x12\x1b\n" +
+	"\tstarts_at\x18\x02 \x01(\tR\bstartsAt\x12\x17\n" +
+	"\aends_at\x18\x03 \x01(\tR\x06endsAt\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\"|\n" +
+	"\x12ListTimeOffRequest\x12\x1f\n" +
+	"\vemployee_id\x18\x01 \x01(\tR\n" +
+	"employeeId\x12\x16\n" +
+	"\x06status\x18\x02 \x01(\tR\x06status\x12\x12\n" +
+	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x19\n" +
+	"\bper_page\x18\x04 \x01(\x05R\aperPage\"V\n" +
+	"\x14ReviewTimeOffRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
+	"\bdecision\x18\x02 \x01(\tR\bdecision\x12\x12\n" +
+	"\x04note\x18\x03 \x01(\tR\x04note\"h\n" +
+	"\x17RequestShiftSwapRequest\x12\x1f\n" +
+	"\vschedule_id\x18\x01 \x01(\tR\n" +
+	"scheduleId\x12,\n" +
+	"\x12target_schedule_id\x18\x02 \x01(\tR\x10targetScheduleId\"^\n" +
+	"\x15ListShiftSwapsRequest\x12\x16\n" +
+	"\x06status\x18\x01 \x01(\tR\x06status\x12\x12\n" +
+	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x19\n" +
+	"\bper_page\x18\x03 \x01(\x05R\aperPage\"X\n" +
+	"\x16ReviewShiftSwapRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
+	"\bdecision\x18\x02 \x01(\tR\bdecision\x12\x12\n" +
+	"\x04note\x18\x03 \x01(\tR\x04note\"M\n" +
+	"\x10ScheduleResponse\x129\n" +
+	"\bschedule\x18\x01 \x01(\v2\x1d.schedule.v1.EmployeeScheduleR\bschedule\"\xa4\x01\n" +
+	"\x15ListSchedulesResponse\x12;\n" +
+	"\tschedules\x18\x01 \x03(\v2\x1d.schedule.v1.EmployeeScheduleR\tschedules\x12\x1f\n" +
+	"\vtotal_count\x18\x02 \x01(\x03R\n" +
+	"totalCount\x12\x12\n" +
+	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x19\n" +
+	"\bper_page\x18\x04 \x01(\x05R\aperPage\"H\n" +
+	"\x0fTimeOffResponse\x125\n" +
+	"\arequest\x18\x01 \x01(\v2\x1b.schedule.v1.TimeOffRequestR\arequest\"\x9e\x01\n" +
+	"\x13ListTimeOffResponse\x127\n" +
+	"\brequests\x18\x01 \x03(\v2\x1b.schedule.v1.TimeOffRequestR\brequests\x12\x1f\n" +
+	"\vtotal_count\x18\x02 \x01(\x03R\n" +
+	"totalCount\x12\x12\n" +
+	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x19\n" +
+	"\bper_page\x18\x04 \x01(\x05R\aperPage\"L\n" +
+	"\x11ShiftSwapResponse\x127\n" +
+	"\arequest\x18\x01 \x01(\v2\x1d.schedule.v1.ShiftSwapRequestR\arequest\"\xa3\x01\n" +
+	"\x16ListShiftSwapsResponse\x129\n" +
+	"\brequests\x18\x01 \x03(\v2\x1d.schedule.v1.ShiftSwapRequestR\brequests\x12\x1f\n" +
+	"\vtotal_count\x18\x02 \x01(\x03R\n" +
+	"totalCount\x12\x12\n" +
+	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x19\n" +
+	"\bper_page\x18\x04 \x01(\x05R\aperPage\"\xb5\x02\n" +
+	"\x10EmployeeSchedule\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
+	"\vemployee_id\x18\x02 \x01(\tR\n" +
+	"employeeId\x12\x12\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\x12\x14\n" +
+	"\x05title\x18\x04 \x01(\tR\x05title\x12\x1b\n" +
+	"\tstarts_at\x18\x05 \x01(\tR\bstartsAt\x12\x17\n" +
+	"\aends_at\x18\x06 \x01(\tR\x06endsAt\x12#\n" +
+	"\rbreak_minutes\x18\a \x01(\x05R\fbreakMinutes\x12\x16\n" +
+	"\x06status\x18\b \x01(\tR\x06status\x12#\n" +
+	"\remployee_name\x18\t \x01(\tR\femployeeName\x12.\n" +
+	"\x13is_current_employee\x18\n" +
+	" \x01(\bR\x11isCurrentEmployee\"\xe9\x01\n" +
+	"\x0eTimeOffRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
+	"\vemployee_id\x18\x02 \x01(\tR\n" +
+	"employeeId\x12\x1b\n" +
+	"\tstarts_at\x18\x03 \x01(\tR\bstartsAt\x12\x17\n" +
+	"\aends_at\x18\x04 \x01(\tR\x06endsAt\x12\x16\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reason\x12\x16\n" +
+	"\x06status\x18\x06 \x01(\tR\x06status\x12\x1f\n" +
+	"\vreview_note\x18\a \x01(\tR\n" +
+	"reviewNote\x12\x1f\n" +
+	"\vreviewed_by\x18\b \x01(\tR\n" +
+	"reviewedBy\"\xee\x01\n" +
+	"\x10ShiftSwapRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
+	"\vschedule_id\x18\x02 \x01(\tR\n" +
+	"scheduleId\x12,\n" +
+	"\x12target_schedule_id\x18\x03 \x01(\tR\x10targetScheduleId\x12!\n" +
+	"\frequested_by\x18\x04 \x01(\tR\vrequestedBy\x12\x16\n" +
+	"\x06status\x18\x05 \x01(\tR\x06status\x12\x1f\n" +
+	"\vreview_note\x18\x06 \x01(\tR\n" +
+	"reviewNote\x12\x1f\n" +
+	"\vreviewed_by\x18\a \x01(\tR\n" +
+	"reviewedBy2\xe9\b\n" +
+	"\x0fScheduleService\x12q\n" +
+	"\x0eCreateSchedule\x12\".schedule.v1.CreateScheduleRequest\x1a\x1d.schedule.v1.ScheduleResponse\"\x1c\x82\xd3\xe4\x93\x02\x16:\x01*\"\x11/api/v1/schedules\x12v\n" +
+	"\x0eUpdateSchedule\x12\".schedule.v1.UpdateScheduleRequest\x1a\x1d.schedule.v1.ScheduleResponse\"!\x82\xd3\xe4\x93\x02\x1b:\x01*\x1a\x16/api/v1/schedules/{id}\x12q\n" +
+	"\rListSchedules\x12!.schedule.v1.ListSchedulesRequest\x1a\".schedule.v1.ListSchedulesResponse\"\x19\x82\xd3\xe4\x93\x02\x13\x12\x11/api/v1/schedules\x12y\n" +
+	"\x0eRequestTimeOff\x12\".schedule.v1.RequestTimeOffRequest\x1a\x1c.schedule.v1.TimeOffResponse\"%\x82\xd3\xe4\x93\x02\x1f:\x01*\"\x1a/api/v1/schedules/time-off\x12t\n" +
+	"\vListTimeOff\x12\x1f.schedule.v1.ListTimeOffRequest\x1a .schedule.v1.ListTimeOffResponse\"\"\x82\xd3\xe4\x93\x02\x1c\x12\x1a/api/v1/schedules/time-off\x12\x83\x01\n" +
+	"\rReviewTimeOff\x12!.schedule.v1.ReviewTimeOffRequest\x1a\x1c.schedule.v1.TimeOffResponse\"1\x82\xd3\xe4\x93\x02+:\x01*\"&/api/v1/schedules/time-off/{id}/review\x12|\n" +
+	"\x10RequestShiftSwap\x12$.schedule.v1.RequestShiftSwapRequest\x1a\x1e.schedule.v1.ShiftSwapResponse\"\"\x82\xd3\xe4\x93\x02\x1c:\x01*\"\x17/api/v1/schedules/swaps\x12z\n" +
+	"\x0eListShiftSwaps\x12\".schedule.v1.ListShiftSwapsRequest\x1a#.schedule.v1.ListShiftSwapsResponse\"\x1f\x82\xd3\xe4\x93\x02\x19\x12\x17/api/v1/schedules/swaps\x12\x86\x01\n" +
+	"\x0fReviewShiftSwap\x12#.schedule.v1.ReviewShiftSwapRequest\x1a\x1e.schedule.v1.ShiftSwapResponse\".\x82\xd3\xe4\x93\x02(:\x01*\"#/api/v1/schedules/swaps/{id}/reviewB#Z!apiPos/gen/schedule/v1;schedulev1b\x06proto3"
 
 var (
 	file_schedule_v1_schedule_proto_rawDescOnce sync.Once

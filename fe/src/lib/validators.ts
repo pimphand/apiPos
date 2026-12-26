@@ -103,6 +103,14 @@ export const employeeSchema = z.object({
   email: z.string().trim().refine((email) => email === '' || z.email().safeParse(email).success, 'Enter a valid email address').max(150),
 });
 
+export const employeeCreateSchema = employeeSchema.extend({
+  full_name: z.string().trim().min(1, 'Name is required').max(100),
+  email: requiredEmail,
+  login_username: z.string().trim().min(3).max(50).regex(/^[a-zA-Z0-9_.-]+$/),
+  login_password: strongPassword,
+  login_role: z.enum(['employee', 'cashier']),
+});
+
 export const roleSchema = z.object({ name: z.string().trim().min(1, 'Name is required').max(50) });
 export const permissionSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(100),

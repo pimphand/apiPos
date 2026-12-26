@@ -230,6 +230,7 @@ message Product {
   int32 sku_count = 13;
   string category_name = 14;
   string kds_station = 15;
+  string image_url = 16;
 }
 
 message ProductSKU {

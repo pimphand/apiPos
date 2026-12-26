@@ -619,8 +619,8 @@ export default {
     roles: {
       title: 'Peran',
       description:
-        'Tentukan peran dan izinnya. Peran bawaan tidak dapat dihapus.',
-      newRole: '+ Peran Baru',
+        'Kelola role kustom toko ini beserta izinnya. Role bawaan sistem tidak dapat dihapus.',
+      newRole: 'Peran Baru',
       noData: 'Tidak ada peran ditemukan',
       view: 'Lihat',
       detailsTitle: 'Detail Peran',
@@ -853,6 +853,10 @@ export default {
       createTitle: 'Buat Produk',
       editTitle: 'Ubah Produk',
       dialogDescription: 'Isi detail produk dan kelola varian (SKU) nya.',
+      productPhoto: 'Foto produk',
+      photoHint: 'JPEG, PNG, atau WebP; maksimal 10 MB.',
+      photoTooLarge: 'Ukuran foto maksimal 10 MB.',
+      photoSaved: 'Foto produk berhasil disimpan.',
       namePlaceholder: 'mis. Kopi',
       descriptionPlaceholder: 'Deskripsi produk',
       minimumStock: 'Stok minimum',

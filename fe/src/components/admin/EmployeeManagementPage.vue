@@ -3,10 +3,10 @@ import { computed, ref, watch } from 'vue';
 import { usePageGuard } from '@/composables/usePageGuard';
 import { useUiStore } from '@/stores/ui';
 import { apiMessage } from '@/lib/apiError';
-import { employeeSchema } from '@/lib/validators';
+import { employeeCreateSchema, employeeSchema } from '@/lib/validators';
 import { recordsWithId } from '@/lib/records';
 import { can } from '@/lib/rbac';
-import { staffService, type Employee, type EmployeeDocument, type Schedule, type TimeOff, type ShiftSwap, type Attendance, type PayrollRun, type PerformanceReview, type Payslip } from '@/services/staff';
+import { staffService, type Employee, type EmployeeInput, type EmployeeDocument, type Schedule, type TimeOff, type ShiftSwap, type Attendance, type PayrollRun, type PerformanceReview, type Payslip } from '@/services/staff';
 import { userService } from '@/services/user';
 import { roleService } from '@/services/role';
 import UsersPage from '@/components/admin/UsersPage.vue';
@@ -51,6 +51,7 @@ const pageCount = computed(() => Math.max(1, Math.ceil(total.value / perPage)));
 const search = ref('');
 const canCreateEmployee = computed(() => can(authStore.currentUser, 'employees.create'));
 const canUpdateEmployee = computed(() => can(authStore.currentUser, 'employees.update'));
+const canManageEmployeeLogin = computed(() => can(authStore.currentUser, 'users.create'));
 const canReadEmployeeProfiles = computed(() => can(authStore.currentUser, 'employees.read'));
 const canDeleteEmployeeDocument = computed(() => can(authStore.currentUser, 'employees.delete'));
 const canManageSchedule = computed(() => can(authStore.currentUser, 'schedules.create'));
@@ -62,9 +63,13 @@ const canCreateReview = computed(() => can(authStore.currentUser, 'evaluations.c
 const canAcknowledgeReview = computed(() => can(authStore.currentUser, 'evaluations.acknowledge'));
 const selfService = computed(() => ['employee', 'cashier'].includes(authStore.currentUser?.role_name ?? ''));
 
-const employeeForm = ref({ user_id: '', employee_no: '', full_name: '', position_title: '', phone: '', email: '', started_at: '' });
-const employeeFormValid = computed(() => employeeSchema.safeParse(employeeForm.value).success);
+const emptyEmployeeForm = () => ({ user_id: '', employee_no: '', full_name: '', position_title: '', phone: '', email: '', started_at: '', login_username: '', login_password: '', login_role: 'employee' as 'employee' | 'cashier' });
+const employeeForm = ref(emptyEmployeeForm());
 const editingEmployee = ref('');
+const employeeLoginRequired = computed(() => canManageEmployeeLogin.value && (!editingEmployee.value || !employeeForm.value.user_id));
+const employeeFormValid = computed(() => (employeeLoginRequired.value
+  ? employeeCreateSchema.safeParse(employeeForm.value).success
+  : employeeSchema.safeParse(employeeForm.value).success));
 const scheduleForm = ref({ employee_id: '', kind: 'WORK', title: '', starts_at: '', ends_at: '', break_minutes: 0 });
 const timeOffForm = ref({ starts_at: '', ends_at: '', reason: '' });
 const swapForm = ref({ schedule_id: '', target_schedule_id: '' });
@@ -90,7 +95,7 @@ async function loadEmployees() {
 async function loadEmployeeOptions() {
   employeeOptions.value = recordsWithId<Employee>((await staffService.employees({ page: 1, per_page: 100 })).employees);
 }
-async function loadLoginUsers(currentUserId = '') {
+async function loadLoginUsers() {
   try {
     const [roles, linkedEmployees] = await Promise.all([
       roleService.list({ page: 1, per_page: 100 }),
@@ -99,7 +104,7 @@ async function loadLoginUsers(currentUserId = '') {
     const roleIds = recordsWithId<{ id: string; name: string }>(roles.roles).filter((role) => role.name === 'employee' || role.name === 'cashier').map((role) => role.id);
     const users = recordsWithId<User>((await Promise.all(roleIds.map((role_id) => userService.list({ role_id, is_active: 'true', page: 1, per_page: 100 })))).flatMap((result) => result.users ?? []));
     const linkedIds = new Set(recordsWithId<Employee>(linkedEmployees.employees).map((employee) => employee.user_id).filter(Boolean));
-    loginUsers.value = users.filter((user) => !linkedIds.has(user.id) || user.id === currentUserId);
+    loginUsers.value = users.filter((user) => !linkedIds.has(user.id));
   } catch (error) { notifyError(error); }
 }
 const futureWorkSchedules = computed(() => schedules.value.filter((item) => item.status === 'PUBLISHED' && item.kind === 'WORK' && new Date(item.starts_at).getTime() > Date.now()));
@@ -112,7 +117,6 @@ async function loadTab() {
   try {
     if (tab.value === 'employees') {
       await loadEmployees();
-      if (canCreateEmployee.value || canUpdateEmployee.value) await loadLoginUsers(employeeForm.value.user_id);
     }
     if (tab.value === 'schedule') {
       if (canManageSchedule.value) await loadEmployeeOptions();
@@ -148,15 +152,21 @@ watch(tab, () => { if (isReady.value) void loadTab(); });
 
 function editEmployee(employee: Employee) {
   editingEmployee.value = employee.id;
-  employeeForm.value = { user_id: employee.user_id || '', employee_no: employee.employee_no, full_name: employee.full_name, position_title: employee.position_title, phone: employee.phone, email: employee.email, started_at: employee.started_at };
-  void loadLoginUsers(employee.user_id);
+  employeeForm.value = { ...emptyEmployeeForm(), user_id: employee.user_id || '', employee_no: employee.employee_no, full_name: employee.full_name, position_title: employee.position_title, phone: employee.phone, email: employee.email, started_at: employee.started_at };
+  if (!employee.user_id) void loadLoginUsers();
 }
-function clearEmployeeForm() { editingEmployee.value = ''; employeeForm.value = { user_id: '', employee_no: '', full_name: '', position_title: '', phone: '', email: '', started_at: '' }; }
+function clearEmployeeForm() { editingEmployee.value = ''; employeeForm.value = emptyEmployeeForm(); }
 async function saveEmployee() {
   if (!employeeFormValid.value) return;
   try {
-    if (editingEmployee.value) await staffService.updateEmployee(editingEmployee.value, employeeForm.value);
-    else await staffService.createEmployee(employeeForm.value);
+    const data: EmployeeInput = { ...employeeForm.value };
+    if (!employeeLoginRequired.value) {
+      delete data.login_username;
+      delete data.login_password;
+      delete data.login_role;
+    }
+    if (editingEmployee.value) await staffService.updateEmployee(editingEmployee.value, data);
+    else await staffService.createEmployee(data);
     clearEmployeeForm(); await loadEmployees(); ui.addToast('success', 'Data karyawan tersimpan');
   } catch (error) { notifyError(error); }
 }
@@ -243,7 +253,7 @@ async function removeDocument(document: EmployeeDocument) {
     </section>
     <UsersPage v-else-if="tab === 'users'" embedded />
     <div v-else class="space-y-5">
-      <header><h1 class="text-2xl font-bold">Manajemen Karyawan</h1><p class="mt-1 text-muted-foreground">Data karyawan, jadwal, absensi, payroll, dan evaluasi.</p></header>
+      <header><h1 class="text-2xl font-bold">Manajemen Karyawan</h1><p class="mt-1 text-muted-foreground">Data karyawan, jadwal, absensi, payroll, dan evaluasi. Akun login bisa dibuat langsung bersama data karyawan.</p></header>
       <nav class="flex flex-wrap gap-2" aria-label="Bagian manajemen karyawan">
         <Button v-for="item in visibleTabs()" :key="item.id" size="sm" :variant="tab === item.id ? 'default' : 'outline'" @click="tab = item.id">{{ item.label }}</Button>
       </nav>
@@ -251,13 +261,33 @@ async function removeDocument(document: EmployeeDocument) {
       <div v-if="tab === 'employees'" class="grid gap-4 xl:grid-cols-[1.1fr_.9fr]">
         <Card><CardContent class="space-y-4 pt-5">
           <div class="flex flex-wrap items-end gap-2"><div class="min-w-56 flex-1 space-y-1"><Label>Cari karyawan</Label><Input v-model="search" placeholder="Nama, nomor, jabatan" @keyup.enter="searchEmployees" /></div><Button variant="outline" @click="searchEmployees">Cari</Button><Button v-if="editingEmployee" variant="outline" @click="clearEmployeeForm">Batal edit</Button></div>
-          <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="border-b text-left"><th class="p-2">No.</th><th class="p-2">Nama</th><th class="p-2">Jabatan</th><th class="p-2">Status</th><th class="p-2">Aksi</th></tr></thead><tbody><tr v-for="employee in visibleEmployees" :key="employee.id" class="border-b"><td class="p-2">{{ employee.employee_no }}</td><td class="p-2">{{ employee.full_name }}</td><td class="p-2">{{ employee.position_title }}</td><td class="p-2"><Badge>{{ employee.status }}</Badge></td><td class="space-x-2 p-2"><Button v-if="canUpdateEmployee" size="sm" variant="outline" @click="editEmployee(employee)">Edit</Button><Button size="sm" variant="outline" @click="loadDocuments(employee.id)">Dokumen</Button><Button v-if="canUpdateEmployee" size="sm" variant="outline" @click="changeStatus(employee)">{{ employee.status === 'ACTIVE' ? 'Nonaktifkan' : 'Aktifkan' }}</Button></td></tr></tbody></table></div>
+          <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="border-b text-left"><th class="p-2">No.</th><th class="p-2">Nama</th><th class="p-2">Jabatan</th><th class="p-2">Status</th><th class="p-2">Akun login</th><th class="p-2">Aksi</th></tr></thead><tbody><tr v-for="employee in visibleEmployees" :key="employee.id" class="border-b"><td class="p-2">{{ employee.employee_no }}</td><td class="p-2">{{ employee.full_name }}</td><td class="p-2">{{ employee.position_title }}</td><td class="p-2"><Badge>{{ employee.status }}</Badge></td><td class="p-2"><Badge v-if="employee.user_id" variant="outline">Terhubung</Badge><span v-else class="text-muted-foreground">Belum ada</span></td><td class="space-x-2 p-2"><Button v-if="canUpdateEmployee" size="sm" variant="outline" @click="editEmployee(employee)">Edit</Button><Button size="sm" variant="outline" @click="loadDocuments(employee.id)">Dokumen</Button><Button v-if="canUpdateEmployee" size="sm" variant="outline" @click="changeStatus(employee)">{{ employee.status === 'ACTIVE' ? 'Nonaktifkan' : 'Aktifkan' }}</Button></td></tr></tbody></table></div>
           <p v-if="loading" class="text-sm text-muted-foreground">Memuat…</p><div class="flex items-center justify-between gap-3"><p class="text-xs text-muted-foreground">Total: {{ total }}</p><div v-if="pageCount > 1" class="flex items-center gap-2"><Button size="sm" variant="outline" :disabled="page <= 1" @click="changeEmployeePage(-1)">Sebelumnya</Button><span class="text-xs">{{ page }} / {{ pageCount }}</span><Button size="sm" variant="outline" :disabled="page >= pageCount" @click="changeEmployeePage(1)">Berikutnya</Button></div></div>
         </CardContent></Card>
         <Card v-if="canCreateEmployee || editingEmployee"><CardContent class="space-y-3 pt-5">
-          <h2 class="font-semibold">{{ editingEmployee ? 'Ubah profil' : 'Tambah karyawan' }}</h2>
-          <div class="grid gap-3 sm:grid-cols-2"><div class="space-y-1"><Label>Nomor karyawan</Label><Input v-model="employeeForm.employee_no" /></div><div class="space-y-1"><Label>Nama lengkap</Label><Input v-model="employeeForm.full_name" /></div><div class="space-y-1"><Label>Jabatan</Label><Input v-model="employeeForm.position_title" /></div><div class="space-y-1"><Label>Tanggal mulai</Label><Input v-model="employeeForm.started_at" type="date" /></div><div class="space-y-1"><Label>Telepon</Label><Input v-model="employeeForm.phone" /></div><div class="space-y-1"><Label>Email</Label><Input v-model="employeeForm.email" type="email" /></div><div class="space-y-1"><Label>Akun login (buat akun di menu Pengguna, role employee)</Label><select v-model="employeeForm.user_id" class="h-10 w-full rounded-md border bg-background px-3"><option v-if="!editingEmployee || !employeeForm.user_id" value="">Tanpa akun login</option><option v-for="user in loginUsers" :key="user.id" :value="user.id">{{ user.full_name }} · {{ user.username }} ({{ user.role_name }})</option></select></div></div>
-          <Button :disabled="!employeeFormValid" @click="saveEmployee">Simpan karyawan</Button>
+          <h2 class="font-semibold">{{ editingEmployee ? 'Ubah profil karyawan' : (canManageEmployeeLogin ? 'Tambah karyawan dan akun login' : 'Tambah karyawan') }}</h2>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div class="space-y-1"><Label>Nomor karyawan</Label><Input v-model="employeeForm.employee_no" /></div>
+            <div class="space-y-1"><Label>Nama lengkap</Label><Input v-model="employeeForm.full_name" /></div>
+            <div class="space-y-1"><Label>Jabatan</Label><Input v-model="employeeForm.position_title" /></div>
+            <div class="space-y-1"><Label>Tanggal mulai</Label><Input v-model="employeeForm.started_at" type="date" /></div>
+            <div class="space-y-1"><Label>Telepon</Label><Input v-model="employeeForm.phone" /></div>
+            <div class="space-y-1"><Label>Email</Label><Input v-model="employeeForm.email" type="email" /></div>
+            <div v-if="editingEmployee && canManageEmployeeLogin && !employeeForm.user_id" class="col-span-full space-y-1">
+              <Label>Gunakan akun login yang sudah ada</Label>
+              <select v-model="employeeForm.user_id" class="h-10 w-full rounded-md border bg-background px-3"><option value="">Buat akun login baru</option><option v-for="user in loginUsers" :key="user.id" :value="user.id">{{ user.full_name }} · {{ user.username }} ({{ user.role_name }})</option></select>
+            </div>
+            <div v-if="employeeLoginRequired" class="col-span-full space-y-3 rounded-lg border p-3">
+              <div><h3 class="text-sm font-medium">Akun login</h3><p class="text-xs text-muted-foreground">Akun dibuat otomatis bersama data karyawan. Kata sandi minimal 8 karakter dan harus memuat huruf serta angka.</p></div>
+              <div class="grid gap-3 sm:grid-cols-2">
+                <div class="space-y-1"><Label>Username</Label><Input v-model="employeeForm.login_username" autocomplete="username" /></div>
+                <div class="space-y-1"><Label>Kata sandi awal</Label><Input v-model="employeeForm.login_password" type="password" autocomplete="new-password" /></div>
+                <div class="space-y-1"><Label>Hak akses</Label><select v-model="employeeForm.login_role" class="h-10 w-full rounded-md border bg-background px-3"><option value="employee">Karyawan</option><option value="cashier">Kasir</option></select></div>
+              </div>
+            </div>
+            <p v-else-if="employeeForm.user_id" class="col-span-full rounded-lg border p-3 text-sm text-muted-foreground">Akun login sudah terhubung dengan karyawan ini. Ubah atau nonaktifkan akun melalui menu Akun login.</p>
+          </div>
+          <Button :disabled="!employeeFormValid" @click="saveEmployee">{{ editingEmployee ? 'Simpan perubahan' : (employeeLoginRequired ? 'Simpan karyawan & akun' : 'Simpan karyawan') }}</Button>
         </CardContent></Card>
         <Card v-if="selectedEmployee"><CardContent class="space-y-3 pt-5"><h2 class="font-semibold">Dokumen karyawan</h2><Input v-if="canUpdateEmployee" type="file" accept="application/pdf,image/jpeg,image/png" @change="uploadDocument" /><div v-for="doc in documents" :key="doc.id" class="flex items-center justify-between gap-2 border-b py-2 text-sm"><span>{{ doc.file_name }} · {{ doc.document_type }}</span><span class="flex gap-2"><Button size="sm" variant="outline" :disabled="!doc.download_url" @click="staffService.downloadDocument(doc)">Unduh</Button><Button v-if="canDeleteEmployeeDocument" size="sm" variant="destructive" @click="removeDocument(doc)">Hapus</Button></span></div></CardContent></Card>
       </div>

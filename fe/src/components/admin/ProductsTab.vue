@@ -41,6 +41,28 @@ const categories = ref<Category[]>([]);
 const formOpen = ref(false);
 const editing = ref<Product | null>(null);
 const saving = ref(false);
+const productPhoto = ref<File | null>(null);
+const productPhotoPreview = ref('');
+
+function clearProductPhoto() {
+  if (productPhotoPreview.value.startsWith('blob:')) URL.revokeObjectURL(productPhotoPreview.value);
+  productPhoto.value = null;
+  productPhotoPreview.value = '';
+}
+
+function selectProductPhoto(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  if (file.size > 10 * 1024 * 1024) {
+    ui.addToast('error', t('admin.products.photoTooLarge'));
+    input.value = '';
+    return;
+  }
+  clearProductPhoto();
+  productPhoto.value = file;
+  productPhotoPreview.value = URL.createObjectURL(file);
+}
 
 const baseForm = reactive({
   name: '',
@@ -107,6 +129,7 @@ function searchSubmit() {
 }
 
 function resetForm() {
+  clearProductPhoto();
   baseForm.name = '';
   baseForm.kds_station = 'KITCHEN';
   baseForm.description = '';
@@ -152,7 +175,9 @@ async function openCreate() {
 }
 
 async function openEdit(p: Product) {
+  clearProductPhoto();
   editing.value = p;
+  productPhotoPreview.value = p.image_url || '';
   baseForm.name = p.name;
   baseForm.kds_station = p.kds_station || 'KITCHEN';
   baseForm.description = p.description || '';
@@ -242,8 +267,9 @@ async function save() {
     const skuIdsToDelete = skuRows.value.filter((r) => r._deleted).map((r) => r.id);
     const firstSku = skuRows.value.find((r) => !r._deleted) ?? skuRows.value[0];
 
+    let savedProduct: Product;
     if (editing.value) {
-      await productService.update(editing.value.id, {
+      savedProduct = await productService.update(editing.value.id, {
         name: baseForm.name,
         kds_station: baseForm.kds_station,
         description: baseForm.description || undefined,
@@ -258,7 +284,7 @@ async function save() {
       ui.addToast('success', t('admin.products.toastUpdated'));
     } else {
       const first = skuRows.value.find((r) => !r._deleted) ?? skuRows.value[0];
-      await productService.create({
+      savedProduct = await productService.create({
         name: baseForm.name,
         kds_station: baseForm.kds_station,
         description: baseForm.description || undefined,
@@ -269,7 +295,17 @@ async function save() {
         minimum_stock: baseForm.minimum_stock,
         sku_updates: skuUpdates,
       });
+      editing.value = savedProduct;
       ui.addToast('success', t('admin.products.toastCreated'));
+    }
+    if (productPhoto.value) {
+      try {
+        savedProduct.image_url = await productService.uploadPhoto(savedProduct.id, productPhoto.value);
+        ui.addToast('success', t('admin.products.photoSaved'));
+      } catch (err) {
+        ui.addToast('error', apiMessage(err));
+        return;
+      }
     }
     formOpen.value = false;
     load();
@@ -349,6 +385,10 @@ watch(isReady, (r) => {
     load();
   }
 }, { immediate: true });
+
+watch(formOpen, (open) => {
+  if (!open) clearProductPhoto();
+});
 
 // Reload after import dialog closes (import done)
 watch(importOpen, (v, old) => {
@@ -436,7 +476,8 @@ onUnmounted(() => {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>{{ t('admin.shared.name') }}</TableHead>
+                <TableHead>{{ t('admin.products.productPhoto') }}</TableHead>
+                <TableHead>{{ t('admin.shared.name') }}</TableHead>
               <TableHead>{{ t('admin.products.category') }}</TableHead>
               <TableHead class="text-right">{{ t('admin.products.sellingPrice') }}</TableHead>
               <!-- <TableHead class="text-right">{{ t('admin.products.stock') }}</TableHead> -->
@@ -454,6 +495,10 @@ onUnmounted(() => {
                 <TableCell :colspan="showActions ? 7 : 6" class="text-center py-8 text-muted-foreground">{{ t('admin.products.noData') }}</TableCell>
               </TableRow>
               <TableRow v-for="p in products" :key="p.id">
+                <TableCell>
+                  <img v-if="p.image_url" :src="p.image_url" :alt="p.name" class="size-10 rounded-md object-cover" loading="lazy" />
+                  <span v-else class="text-muted-foreground">—</span>
+                </TableCell>
                 <TableCell class="font-medium">{{ p.name }}</TableCell>
                 <TableCell class="text-muted-foreground">{{ p.category_name || '—' }}</TableCell>
                 <TableCell class="text-right font-medium tabular-nums">{{ formatPriceRange(p) }}</TableCell>
@@ -550,6 +595,12 @@ onUnmounted(() => {
           <div class="space-y-2">
             <Label>{{ t('admin.shared.name') }} <span class="text-destructive" aria-hidden="true">*</span></Label>
             <Input v-model="baseForm.name" :placeholder="t('admin.products.namePlaceholder')" autocomplete="off" required />
+          </div>
+          <div v-if="canUpdate" class="space-y-2">
+            <Label for="product-photo">{{ t('admin.products.productPhoto') }}</Label>
+            <img v-if="productPhotoPreview" :src="productPhotoPreview" :alt="baseForm.name || t('admin.products.productPhoto')" class="size-28 rounded-lg border object-cover" />
+            <input id="product-photo" type="file" accept="image/jpeg,image/png,image/webp" class="block w-full text-sm" @change="selectProductPhoto" />
+            <p class="text-xs text-muted-foreground">{{ t('admin.products.photoHint') }}</p>
           </div>
           <div class="space-y-2">
             <Label>{{ t('admin.shared.description') }}</Label>

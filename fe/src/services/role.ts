@@ -12,28 +12,36 @@ interface RolePermissionsResponse {
   permissions: Permission[];
 }
 
+function normalizeRole(raw: unknown): Role {
+  const role = raw as Record<string, unknown>;
+  return {
+    ...(role as unknown as Role),
+    store_id: String(role.store_id ?? role.storeId ?? ''),
+  };
+}
+
 export const roleService = {
   async list(params: {
     page?: number;
     per_page?: number;
   }): Promise<ListRolesResponse> {
     const response = await http.get<ListRolesResponse>('/v1/roles', { params });
-    return response.data;
+    return { ...response.data, roles: (response.data.roles ?? []).map(normalizeRole) };
   },
 
   async get(id: string): Promise<Role> {
     const response = await http.get<{ role: Role }>(`/v1/roles/${id}`);
-    return response.data.role;
+    return normalizeRole(response.data.role);
   },
 
   async create(data: { name: string; description?: string }): Promise<Role> {
     const response = await http.post<{ role: Role }>('/v1/roles', data);
-    return response.data.role;
+    return normalizeRole(response.data.role);
   },
 
   async update(id: string, data: { name?: string; description?: string }): Promise<Role> {
     const response = await http.put<{ role: Role }>(`/v1/roles/${id}`, data);
-    return response.data.role;
+    return normalizeRole(response.data.role);
   },
 
   async delete(id: string): Promise<void> {

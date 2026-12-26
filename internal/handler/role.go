@@ -176,7 +176,15 @@ func toProtoRoleFromGORM(r *gormdb.Role) *rolev1.Role {
 		Description: r.Description,
 		CreatedAt:   r.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
 		UpdatedAt:   r.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"),
+		StoreId:     roleStoreID(r),
 	}
+}
+
+func roleStoreID(r *gormdb.Role) string {
+	if r.StoreID == nil {
+		return ""
+	}
+	return r.StoreID.String()
 }
 
 // toProtoPermissionFromGORM converts a GORM Permission model to proto Permission

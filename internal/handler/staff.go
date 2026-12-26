@@ -57,11 +57,14 @@ func (h *StaffHandler) CreateEmployee(ctx context.Context, req *employeev1.Creat
 	if err != nil {
 		return nil, staffError(err)
 	}
-	item, err := h.service.CreateEmployee(ctx, store, staff.EmployeeParams{UserID: req.UserId, EmployeeNo: req.EmployeeNo, FullName: req.FullName, PositionTitle: req.PositionTitle, Phone: req.Phone, Email: req.Email, StartedAt: req.StartedAt})
+	item, err := h.service.CreateEmployee(ctx, store, staff.EmployeeParams{UserID: req.UserId, EmployeeNo: req.EmployeeNo, FullName: req.FullName, PositionTitle: req.PositionTitle, Phone: req.Phone, Email: req.Email, StartedAt: req.StartedAt, LoginUsername: req.LoginUsername, LoginPassword: req.LoginPassword, LoginRole: req.LoginRole})
 	if err != nil {
 		return nil, staffError(err)
 	}
 	h.logs.Log(ctx, "CREATE", "employees", item.ID.String(), `{"employee_no":"`+item.EmployeeNo+`"}`)
+	if req.LoginUsername != "" && item.UserID != nil {
+		h.logs.Log(ctx, "CREATE", "users", item.UserID.String(), `{"source":"employee_management"}`)
+	}
 	return &employeev1.EmployeeResponse{Employee: employeeProto(item)}, nil
 }
 
@@ -98,11 +101,14 @@ func (h *StaffHandler) UpdateEmployee(ctx context.Context, req *employeev1.Updat
 	if err != nil {
 		return nil, staffError(err)
 	}
-	item, err := h.service.UpdateEmployee(ctx, store, req.Id, staff.EmployeeParams{UserID: req.UserId, EmployeeNo: req.EmployeeNo, FullName: req.FullName, PositionTitle: req.PositionTitle, Phone: req.Phone, Email: req.Email, StartedAt: req.StartedAt})
+	item, err := h.service.UpdateEmployee(ctx, store, req.Id, staff.EmployeeParams{UserID: req.UserId, EmployeeNo: req.EmployeeNo, FullName: req.FullName, PositionTitle: req.PositionTitle, Phone: req.Phone, Email: req.Email, StartedAt: req.StartedAt, LoginUsername: req.LoginUsername, LoginPassword: req.LoginPassword, LoginRole: req.LoginRole})
 	if err != nil {
 		return nil, staffError(err)
 	}
 	h.logs.Log(ctx, "UPDATE", "employees", item.ID.String(), `{}`)
+	if req.LoginUsername != "" && item.UserID != nil {
+		h.logs.Log(ctx, "CREATE", "users", item.UserID.String(), `{"source":"employee_management"}`)
+	}
 	return &employeev1.EmployeeResponse{Employee: employeeProto(item)}, nil
 }
 

@@ -205,3 +205,9 @@ func (r *RoleRepo) Update(ctx context.Context, role *gormdb.Role) error {
 func (r *RoleRepo) Delete(ctx context.Context, id string) error {
 	return r.WithContext(ctx).Where("id = ?", id).Delete(&gormdb.Role{}).Error
 }
+
+func (r *RoleRepo) CountUsers(ctx context.Context, id string) (int64, error) {
+	var count int64
+	err := r.WithContext(ctx).Model(&gormdb.User{}).Where("role_id = ?", id).Count(&count).Error
+	return count, err
+}

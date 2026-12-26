@@ -145,6 +145,7 @@ func (h *SelfOrderHandler) GetPublicMenu(ctx context.Context, req *selforderv1.G
 			Description:  p.Product.Description,
 			CategoryId:   p.Product.CategoryID.String(),
 			CategoryName: p.CategoryName,
+			ImageUrl:     p.Product.ImageURL,
 			Available:    p.Product.Stock > 0,
 			SellingPrice: p.Product.SellingPrice,
 		}

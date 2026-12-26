@@ -92,6 +92,7 @@ export interface Product {
   name: string;
   kds_station: 'BAR' | 'KITCHEN';
   description: string;
+  image_url: string;
   category_id: string;
   category_name?: string;
   cost_price: number;
@@ -804,6 +805,7 @@ export interface AccountingValidateResponse {
 // Role types
 export interface Role {
   id: string;
+  store_id: string;
   name: string;
   description: string;
   created_at: string;

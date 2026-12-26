@@ -32,6 +32,9 @@ type CreateEmployeeRequest struct {
 	Phone         string                 `protobuf:"bytes,6,opt,name=phone,proto3" json:"phone,omitempty"`
 	Email         string                 `protobuf:"bytes,7,opt,name=email,proto3" json:"email,omitempty"`
 	StartedAt     string                 `protobuf:"bytes,8,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	LoginUsername string                 `protobuf:"bytes,9,opt,name=login_username,json=loginUsername,proto3" json:"login_username,omitempty"`
+	LoginPassword string                 `protobuf:"bytes,10,opt,name=login_password,json=loginPassword,proto3" json:"login_password,omitempty"`
+	LoginRole     string                 `protobuf:"bytes,11,opt,name=login_role,json=loginRole,proto3" json:"login_role,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -118,6 +121,27 @@ func (x *CreateEmployeeRequest) GetEmail() string {
 func (x *CreateEmployeeRequest) GetStartedAt() string {
 	if x != nil {
 		return x.StartedAt
+	}
+	return ""
+}
+
+func (x *CreateEmployeeRequest) GetLoginUsername() string {
+	if x != nil {
+		return x.LoginUsername
+	}
+	return ""
+}
+
+func (x *CreateEmployeeRequest) GetLoginPassword() string {
+	if x != nil {
+		return x.LoginPassword
+	}
+	return ""
+}
+
+func (x *CreateEmployeeRequest) GetLoginRole() string {
+	if x != nil {
+		return x.LoginRole
 	}
 	return ""
 }
@@ -244,6 +268,9 @@ type UpdateEmployeeRequest struct {
 	Phone         string                 `protobuf:"bytes,6,opt,name=phone,proto3" json:"phone,omitempty"`
 	Email         string                 `protobuf:"bytes,7,opt,name=email,proto3" json:"email,omitempty"`
 	StartedAt     string                 `protobuf:"bytes,8,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	LoginUsername string                 `protobuf:"bytes,9,opt,name=login_username,json=loginUsername,proto3" json:"login_username,omitempty"`
+	LoginPassword string                 `protobuf:"bytes,10,opt,name=login_password,json=loginPassword,proto3" json:"login_password,omitempty"`
+	LoginRole     string                 `protobuf:"bytes,11,opt,name=login_role,json=loginRole,proto3" json:"login_role,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -330,6 +357,27 @@ func (x *UpdateEmployeeRequest) GetEmail() string {
 func (x *UpdateEmployeeRequest) GetStartedAt() string {
 	if x != nil {
 		return x.StartedAt
+	}
+	return ""
+}
+
+func (x *UpdateEmployeeRequest) GetLoginUsername() string {
+	if x != nil {
+		return x.LoginUsername
+	}
+	return ""
+}
+
+func (x *UpdateEmployeeRequest) GetLoginPassword() string {
+	if x != nil {
+		return x.LoginPassword
+	}
+	return ""
+}
+
+func (x *UpdateEmployeeRequest) GetLoginRole() string {
+	if x != nil {
+		return x.LoginRole
 	}
 	return ""
 }
@@ -974,7 +1022,7 @@ var File_employee_v1_employee_proto protoreflect.FileDescriptor
 
 const file_employee_v1_employee_proto_rawDesc = "" +
 	"\n" +
-	"\x1aemployee/v1/employee.proto\x12\vemployee.v1\x1a\x1cgoogle/api/annotations.proto\"\xfb\x01\n" +
+	"\x1aemployee/v1/employee.proto\x12\vemployee.v1\x1a\x1cgoogle/api/annotations.proto\"\xe8\x02\n" +
 	"\x15CreateEmployeeRequest\x12\x19\n" +
 	"\bstore_id\x18\x01 \x01(\tR\astoreId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x1f\n" +
@@ -985,14 +1033,19 @@ const file_employee_v1_employee_proto_rawDesc = "" +
 	"\x05phone\x18\x06 \x01(\tR\x05phone\x12\x14\n" +
 	"\x05email\x18\a \x01(\tR\x05email\x12\x1d\n" +
 	"\n" +
-	"started_at\x18\b \x01(\tR\tstartedAt\"$\n" +
+	"started_at\x18\b \x01(\tR\tstartedAt\x12%\n" +
+	"\x0elogin_username\x18\t \x01(\tR\rloginUsername\x12%\n" +
+	"\x0elogin_password\x18\n" +
+	" \x01(\tR\rloginPassword\x12\x1d\n" +
+	"\n" +
+	"login_role\x18\v \x01(\tR\tloginRole\"$\n" +
 	"\x12GetEmployeeRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"u\n" +
 	"\x14ListEmployeesRequest\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x12\x16\n" +
 	"\x06search\x18\x02 \x01(\tR\x06search\x12\x12\n" +
 	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x19\n" +
-	"\bper_page\x18\x04 \x01(\x05R\aperPage\"\xf0\x01\n" +
+	"\bper_page\x18\x04 \x01(\x05R\aperPage\"\xdd\x02\n" +
 	"\x15UpdateEmployeeRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x1f\n" +
@@ -1003,7 +1056,12 @@ const file_employee_v1_employee_proto_rawDesc = "" +
 	"\x05phone\x18\x06 \x01(\tR\x05phone\x12\x14\n" +
 	"\x05email\x18\a \x01(\tR\x05email\x12\x1d\n" +
 	"\n" +
-	"started_at\x18\b \x01(\tR\tstartedAt\"^\n" +
+	"started_at\x18\b \x01(\tR\tstartedAt\x12%\n" +
+	"\x0elogin_username\x18\t \x01(\tR\rloginUsername\x12%\n" +
+	"\x0elogin_password\x18\n" +
+	" \x01(\tR\rloginPassword\x12\x1d\n" +
+	"\n" +
+	"login_role\x18\v \x01(\tR\tloginRole\"^\n" +
 	"\x19DeactivateEmployeeRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x19\n" +

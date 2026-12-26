@@ -411,6 +411,7 @@ func (s *Server) startHTTP() error {
 	}
 
 	importHandler := handler.NewProductImportHandler(s.productService, s.categoryService, s.repositories, s.authService, handler.NewActivityLogger(s.activityLogService))
+	productPhotoHandler := handler.NewProductPhotoHandler(s.productService, s.repositories, s.authService, handler.NewActivityLogger(s.activityLogService), s.purchasingPhotoStore)
 	attachmentHandler := handler.NewPurchasingAttachmentHandler(s.purchasingService, s.repositories, s.authService, handler.NewActivityLogger(s.activityLogService), s.purchasingPhotoStore)
 	containerLogsHandler := handler.NewContainerLogsHandler(s.authService, handler.NewActivityLogger(s.activityLogService))
 
@@ -422,6 +423,7 @@ func (s *Server) startHTTP() error {
 	httpMux.Handle("GET /ws", realtimeGateway)
 	httpMux.HandleFunc("POST /api/v1/realtime/ticket", realtimeGateway.IssueTicket)
 	httpMux.Handle("/api/v1/products/import", enableCORS(http.HandlerFunc(importHandler.ServeHTTP)))
+	httpMux.Handle("/api/v1/products/{id}/photo", enableCORS(productPhotoHandler))
 	httpMux.Handle("/api/v1/products/import/preview", enableCORS(http.HandlerFunc(importHandler.ServePreviewHTTP)))
 	if s.staffDocumentStore != nil {
 		documents := handler.NewEmployeeDocumentHandler(s.staffService, s.authService, s.activityLogService, s.staffDocumentStore)

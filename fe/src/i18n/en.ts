@@ -609,7 +609,7 @@ export default {
     roles: {
       title: 'Roles',
       description:
-        'Define roles and their permissions. Default roles cannot be deleted.',
+        'Manage custom roles for this store and their permissions. System default roles cannot be deleted.',
       newRole: 'New Role',
       noData: 'No roles found',
       view: 'View',
@@ -844,6 +844,10 @@ export default {
       createTitle: 'Create Product',
       editTitle: 'Edit Product',
       dialogDescription: 'Fill in the product details and manage its variants (SKUs).',
+      productPhoto: 'Product photo',
+      photoHint: 'JPEG, PNG, or WebP; up to 10 MB.',
+      photoTooLarge: 'The photo must be 10 MB or smaller.',
+      photoSaved: 'Product photo saved.',
       namePlaceholder: 'e.g. Coffee',
       descriptionPlaceholder: 'Product description',
       minimumStock: 'Minimum stock',

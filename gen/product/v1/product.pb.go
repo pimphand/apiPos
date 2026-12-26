@@ -1205,6 +1205,7 @@ type Product struct {
 	SkuCount      int32                  `protobuf:"varint,13,opt,name=sku_count,json=skuCount,proto3" json:"sku_count,omitempty"`
 	CategoryName  string                 `protobuf:"bytes,14,opt,name=category_name,json=categoryName,proto3" json:"category_name,omitempty"`
 	KdsStation    string                 `protobuf:"bytes,15,opt,name=kds_station,json=kdsStation,proto3" json:"kds_station,omitempty"`
+	ImageUrl      string                 `protobuf:"bytes,16,opt,name=image_url,json=imageUrl,proto3" json:"image_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1340,6 +1341,13 @@ func (x *Product) GetCategoryName() string {
 func (x *Product) GetKdsStation() string {
 	if x != nil {
 		return x.KdsStation
+	}
+	return ""
+}
+
+func (x *Product) GetImageUrl() string {
+	if x != nil {
+		return x.ImageUrl
 	}
 	return ""
 }
@@ -1692,7 +1700,7 @@ const file_product_v1_product_proto_rawDesc = "" +
 	"\bper_page\x18\x02 \x01(\x05R\aperPage\x12\x17\n" +
 	"\aget_sku\x18\x03 \x01(\bR\x06getSku\"@\n" +
 	"\x0fProductResponse\x12-\n" +
-	"\aproduct\x18\x01 \x01(\v2\x13.product.v1.ProductR\aproduct\"\xd9\x03\n" +
+	"\aproduct\x18\x01 \x01(\v2\x13.product.v1.ProductR\aproduct\"\xf6\x03\n" +
 	"\aProduct\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -1714,7 +1722,8 @@ const file_product_v1_product_proto_rawDesc = "" +
 	"\tsku_count\x18\r \x01(\x05R\bskuCount\x12#\n" +
 	"\rcategory_name\x18\x0e \x01(\tR\fcategoryName\x12\x1f\n" +
 	"\vkds_station\x18\x0f \x01(\tR\n" +
-	"kdsStation\"\xb6\x06\n" +
+	"kdsStation\x12\x1b\n" +
+	"\timage_url\x18\x10 \x01(\tR\bimageUrl\"\xb6\x06\n" +
 	"\n" +
 	"ProductSKU\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +

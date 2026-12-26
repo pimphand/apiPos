@@ -66,12 +66,11 @@ func (s *Service) CreateUser(ctx context.Context, username, email, password, ful
 		return nil, apperror.Wrap(apperror.ErrInternal, "Failed to hash password", err)
 	}
 
-	if err := s.authorizeRoleAssignment(ctx, roleUUID); err != nil {
-		return nil, err
-	}
-
 	// Parse store_id - optional
 	storeUUID := parseUUID(storeIDStr)
+	if err := s.authorizeRoleAssignment(ctx, roleUUID, storeUUID); err != nil {
+		return nil, err
+	}
 
 	// Create user
 	user := &gormdb.User{
@@ -90,8 +89,19 @@ func (s *Service) CreateUser(ctx context.Context, username, email, password, ful
 	return user, nil
 }
 
-// authorizeRoleAssignment keeps system privileges out of tenant user management.
-func (s *Service) authorizeRoleAssignment(ctx context.Context, roleID string) error {
+// authorizeRoleAssignment allows tenant users to assign system defaults or
+// roles belonging to the target store, never a role from another store.
+func (s *Service) authorizeRoleAssignment(ctx context.Context, roleID, targetStoreID string) error {
+	claims, ok := auth.ClaimsFromContext(ctx)
+	if !ok || claims == nil {
+		return apperror.ErrUnauthorized
+	}
+	if claims.RoleName != "superadmin" {
+		if claims.StoreID == "" || targetStoreID != claims.StoreID {
+			return apperror.ErrForbidden
+		}
+	}
+
 	role, err := s.repos.Role.GetByID(ctx, roleID)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return apperror.Wrap(apperror.ErrInvalidRequest, "Invalid role reference", nil)
@@ -99,10 +109,25 @@ func (s *Service) authorizeRoleAssignment(ctx context.Context, roleID string) er
 	if err != nil {
 		return apperror.Wrap(apperror.ErrInternal, "Failed to load role", err)
 	}
-	if role.Name == "superadmin" {
+	if role.Name == "superadmin" && claims.RoleName != "superadmin" {
 		return auth.RequireSuperadmin(ctx)
 	}
+	if role.StoreID != nil && role.StoreID.String() != targetStoreID {
+		return apperror.ErrForbidden
+	}
+	if claims.RoleName != "superadmin" && role.StoreID == nil && !isSystemRole(role.Name) {
+		return apperror.ErrForbidden
+	}
 	return nil
+}
+
+func isSystemRole(name string) bool {
+	switch strings.ToLower(name) {
+	case "admin", "manager", "cashier", "kitchen", "employee":
+		return true
+	default:
+		return false
+	}
 }
 
 func authorizeUserChange(ctx context.Context, target *gormdb.User) error {
@@ -222,7 +247,7 @@ func (s *Service) UpdateUser(ctx context.Context, idStr, email, fullName, roleID
 		if roleID == "" {
 			return nil, apperror.Wrap(apperror.ErrInvalidRequest, "Invalid role reference", nil)
 		}
-		if err := s.authorizeRoleAssignment(ctx, roleID); err != nil {
+		if err := s.authorizeRoleAssignment(ctx, roleID, storeIDStr); err != nil {
 			return nil, err
 		}
 	}
@@ -347,7 +372,7 @@ func (s *Service) UpdateUserRole(ctx context.Context, idStr, roleIDStr, storeID 
 		return nil, err
 	}
 
-	if err := s.authorizeRoleAssignment(ctx, roleIDStr); err != nil {
+	if err := s.authorizeRoleAssignment(ctx, roleIDStr, storeID); err != nil {
 		return nil, err
 	}
 

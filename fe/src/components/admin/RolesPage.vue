@@ -149,6 +149,13 @@ async function openPermissions(r: Role) {
   }
 }
 
+function manageRolePermissions() {
+  if (!detailRole.value) return;
+  const role = detailRole.value;
+  detailOpen.value = false;
+  void openPermissions(role);
+}
+
 function togglePerm(id: string, checked: boolean) {
   if (checked) selectedPerms.value.add(id);
   else selectedPerms.value.delete(id);
@@ -173,7 +180,12 @@ async function savePermissions() {
 const canCreate = computed(() => can(authStore.currentUser, 'roles.create'));
 const canUpdate = computed(() => can(authStore.currentUser, 'roles.update'));
 const canDelete = computed(() => can(authStore.currentUser, 'roles.delete'));
-const canAssign = computed(() => can(authStore.currentUser, 'permissions.assign'));
+const canAssign = computed(() => can(authStore.currentUser, 'roles.assign'));
+function canManageRole(role: Role | null) {
+  if (!role) return false;
+  const currentUser = authStore.currentUser;
+  return currentUser?.role_name === 'superadmin' || (!!currentUser?.store_id && role.store_id === currentUser.store_id);
+}
 watch(isReady, (r) => { if (r) load(); }, { immediate: true });
 </script>
 
@@ -200,17 +212,16 @@ watch(isReady, (r) => { if (r) load(); }, { immediate: true });
             <TableRow>
               <TableHead>{{ t('admin.shared.name') }}</TableHead>
               <TableHead>{{ t('admin.shared.description') }}</TableHead>
-              <TableHead>{{ t('admin.roles.permissions') }}</TableHead>
               <TableHead class="text-right">{{ t('admin.shared.actions') }}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             <TableRow v-if="loading">
-              <TableCell colspan="4" class="text-center py-8 text-muted-foreground">{{ t('admin.shared.loading') }}</TableCell>
+              <TableCell colspan="3" class="text-center py-8 text-muted-foreground">{{ t('admin.shared.loading') }}</TableCell>
             </TableRow>
             <template v-else>
               <TableRow v-if="roles.length === 0">
-                <TableCell colspan="4" class="text-center py-8 text-muted-foreground">{{ t('admin.roles.noData') }}</TableCell>
+                <TableCell colspan="3" class="text-center py-8 text-muted-foreground">{{ t('admin.roles.noData') }}</TableCell>
               </TableRow>
               <TableRow v-for="r in roles" :key="r.id">
                 <TableCell>
@@ -220,14 +231,11 @@ watch(isReady, (r) => { if (r) load(); }, { immediate: true });
                   </div>
                 </TableCell>
                 <TableCell class="text-muted-foreground">{{ r.description || '—' }}</TableCell>
-                <TableCell>
-                  <Button v-if="canAssign" variant="outline" size="sm" @click="openPermissions(r)">{{ t('admin.roles.assignPermissions') }}</Button>
-                </TableCell>
                 <TableCell class="text-right">
                   <div class="flex justify-end gap-2">
                     <Button variant="outline" size="sm" @click="openDetails(r)">{{ t('admin.roles.view') }}</Button>
-                    <Button v-if="canUpdate" variant="outline" size="sm" @click="openEdit(r)">{{ t('admin.shared.edit') }}</Button>
-                    <AlertDialog v-if="canDelete && !DEFAULT_ROLES.has(r.name)">
+                    <Button v-if="canUpdate && canManageRole(r)" variant="outline" size="sm" @click="openEdit(r)">{{ t('admin.shared.edit') }}</Button>
+                    <AlertDialog v-if="canDelete && canManageRole(r) && !DEFAULT_ROLES.has(r.name)">
                       <AlertDialogTrigger as-child>
                         <Button variant="destructive" size="sm">{{ t('admin.shared.delete') }}</Button>
                       </AlertDialogTrigger>
@@ -277,6 +285,7 @@ watch(isReady, (r) => { if (r) load(); }, { immediate: true });
             <dd class="mt-1 break-all font-mono text-xs text-muted-foreground">{{ detailRole.id }}</dd>
           </div>
         </dl>
+        <Button v-if="canAssign && canManageRole(detailRole)" variant="outline" @click="manageRolePermissions">{{ t('admin.roles.assignPermissions') }}</Button>
         <DialogFooter>
           <Button variant="outline" @click="detailOpen = false">{{ t('admin.shared.cancel') }}</Button>
         </DialogFooter>

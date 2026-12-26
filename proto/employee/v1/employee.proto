@@ -16,10 +16,10 @@ service EmployeeService {
   rpc DeleteEmployeeDocument(DeleteEmployeeDocumentRequest) returns (DeleteEmployeeDocumentResponse) { option (google.api.http) = { delete: "/api/v1/employees/{employee_id}/documents/{id}" }; }
 }
 
-message CreateEmployeeRequest { string store_id = 1; string user_id = 2; string employee_no = 3; string full_name = 4; string position_title = 5; string phone = 6; string email = 7; string started_at = 8; }
+message CreateEmployeeRequest { string store_id = 1; string user_id = 2; string employee_no = 3; string full_name = 4; string position_title = 5; string phone = 6; string email = 7; string started_at = 8; string login_username = 9; string login_password = 10; string login_role = 11; }
 message GetEmployeeRequest { string id = 1; }
 message ListEmployeesRequest { string status = 1; string search = 2; int32 page = 3; int32 per_page = 4; }
-message UpdateEmployeeRequest { string id = 1; string user_id = 2; string employee_no = 3; string full_name = 4; string position_title = 5; string phone = 6; string email = 7; string started_at = 8; }
+message UpdateEmployeeRequest { string id = 1; string user_id = 2; string employee_no = 3; string full_name = 4; string position_title = 5; string phone = 6; string email = 7; string started_at = 8; string login_username = 9; string login_password = 10; string login_role = 11; }
 message DeactivateEmployeeRequest { string id = 1; string status = 2; string ended_at = 3; }
 message ListEmployeeDocumentsRequest { string employee_id = 1; int32 page = 2; int32 per_page = 3; }
 message DeleteEmployeeDocumentRequest { string employee_id = 1; string id = 2; }

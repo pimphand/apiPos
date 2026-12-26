@@ -9,11 +9,12 @@ import (
 
 // Role represents the roles table
 type Role struct {
-	ID          uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	Name        string    `gorm:"type:varchar(50);uniqueIndex;not null" json:"name"`
-	Description string    `gorm:"type:text" json:"description"`
-	CreatedAt   time.Time `gorm:"autoCreateTime" json:"created_at"`
-	UpdatedAt   time.Time `gorm:"autoUpdateTime" json:"updated_at"`
+	ID          uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	StoreID     *uuid.UUID `gorm:"type:uuid;index:idx_roles_store_id" json:"store_id,omitempty"`
+	Name        string     `gorm:"type:varchar(50);not null" json:"name"`
+	Description string     `gorm:"type:text" json:"description"`
+	CreatedAt   time.Time  `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt   time.Time  `gorm:"autoUpdateTime" json:"updated_at"`
 }
 
 // TableName returns the table name for Role
@@ -113,6 +114,7 @@ type Product struct {
 	Name         string    `gorm:"type:varchar(200);not null" json:"name"`
 	KDSStation   string    `gorm:"type:varchar(16);not null;default:KITCHEN" json:"kds_station"`
 	Description  string    `gorm:"type:text" json:"description"`
+	ImageURL     string    `gorm:"type:varchar(500)" json:"image_url"`
 	CategoryID   uuid.UUID `gorm:"type:uuid" json:"category_id"`
 	CostPrice    float64   `gorm:"type:numeric(15,2);default:0" json:"cost_price"`
 	SellingPrice float64   `gorm:"type:numeric(15,2);default:0" json:"selling_price"`

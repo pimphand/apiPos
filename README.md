@@ -88,6 +88,10 @@ Without `R2_PUBLIC_URL`, the API returns short-lived signed URLs instead.
 Cloudflare limits `r2.dev` to development traffic; use a custom domain for
 production workloads.
 
+Product photo uploads use the same R2 bucket and require `R2_PUBLIC_URL` so the
+saved product image URL does not expire. Upload a JPEG, PNG, or WebP image of
+up to 10 MB from the product editor.
+
 ### Running with Docker
 
 Start all services (FE + API + PostgreSQL + Adminer):
