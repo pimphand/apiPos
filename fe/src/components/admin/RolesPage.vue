@@ -33,6 +33,9 @@ const loading = ref(false);
 const page = ref(1);
 const perPage = 20;
 const total = ref(0);
+const detailOpen = ref(false);
+const detailRole = ref<Role | null>(null);
+const detailLoading = ref(false);
 
 // Role form dialog
 const formOpen = ref(false);
@@ -65,8 +68,23 @@ async function load() {
     const res = await roleService.list({ page: page.value, per_page: perPage });
     roles.value = res.roles;
     total.value = res.total_count;
+  } catch (err) {
+    ui.addToast('error', apiMessage(err));
   } finally {
     loading.value = false;
+  }
+}
+
+async function openDetails(r: Role) {
+  detailRole.value = r;
+  detailOpen.value = true;
+  detailLoading.value = true;
+  try {
+    detailRole.value = await roleService.get(r.id);
+  } catch (err) {
+    ui.addToast('error', apiMessage(err));
+  } finally {
+    detailLoading.value = false;
   }
 }
 
@@ -94,7 +112,7 @@ async function save() {
       ui.addToast('success', t('admin.roles.toastCreated'));
     }
     formOpen.value = false;
-    load();
+    await load();
   } catch (err) {
     ui.addToast('error', apiMessage(err));
   } finally {
@@ -106,7 +124,7 @@ async function removeRole(r: Role) {
   try {
     await roleService.delete(r.id);
     ui.addToast('success', t('admin.roles.toastDeleted'));
-    load();
+    await load();
   } catch (err) {
     ui.addToast('error', apiMessage(err));
   }
@@ -156,9 +174,6 @@ const canCreate = computed(() => can(authStore.currentUser, 'roles.create'));
 const canUpdate = computed(() => can(authStore.currentUser, 'roles.update'));
 const canDelete = computed(() => can(authStore.currentUser, 'roles.delete'));
 const canAssign = computed(() => can(authStore.currentUser, 'permissions.assign'));
-// Hide the Actions column entirely when the user has no mutating permissions.
-const showActions = computed(() => canCreate.value || canUpdate.value || canDelete.value || canAssign.value);
-
 watch(isReady, (r) => { if (r) load(); }, { immediate: true });
 </script>
 
@@ -186,16 +201,16 @@ watch(isReady, (r) => { if (r) load(); }, { immediate: true });
               <TableHead>{{ t('admin.shared.name') }}</TableHead>
               <TableHead>{{ t('admin.shared.description') }}</TableHead>
               <TableHead>{{ t('admin.roles.permissions') }}</TableHead>
-              <TableHead v-if="showActions" class="text-right">{{ t('admin.shared.actions') }}</TableHead>
+              <TableHead class="text-right">{{ t('admin.shared.actions') }}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             <TableRow v-if="loading">
-              <TableCell :colspan="showActions ? 4 : 3" class="text-center py-8 text-muted-foreground">{{ t('admin.shared.loading') }}</TableCell>
+              <TableCell colspan="4" class="text-center py-8 text-muted-foreground">{{ t('admin.shared.loading') }}</TableCell>
             </TableRow>
             <template v-else>
               <TableRow v-if="roles.length === 0">
-                <TableCell :colspan="showActions ? 4 : 3" class="text-center py-8 text-muted-foreground">{{ t('admin.roles.noData') }}</TableCell>
+                <TableCell colspan="4" class="text-center py-8 text-muted-foreground">{{ t('admin.roles.noData') }}</TableCell>
               </TableRow>
               <TableRow v-for="r in roles" :key="r.id">
                 <TableCell>
@@ -208,8 +223,9 @@ watch(isReady, (r) => { if (r) load(); }, { immediate: true });
                 <TableCell>
                   <Button v-if="canAssign" variant="outline" size="sm" @click="openPermissions(r)">{{ t('admin.roles.assignPermissions') }}</Button>
                 </TableCell>
-                <TableCell v-if="showActions" class="text-right">
+                <TableCell class="text-right">
                   <div class="flex justify-end gap-2">
+                    <Button variant="outline" size="sm" @click="openDetails(r)">{{ t('admin.roles.view') }}</Button>
                     <Button v-if="canUpdate" variant="outline" size="sm" @click="openEdit(r)">{{ t('admin.shared.edit') }}</Button>
                     <AlertDialog v-if="canDelete && !DEFAULT_ROLES.has(r.name)">
                       <AlertDialogTrigger as-child>
@@ -239,6 +255,33 @@ watch(isReady, (r) => { if (r) load(); }, { immediate: true });
         </div>
       </CardContent>
     </Card>
+
+    <Dialog v-model:open="detailOpen">
+      <DialogContent class="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{{ t('admin.roles.detailsTitle') }}</DialogTitle>
+          <DialogDescription>{{ t('admin.roles.detailsDescription') }}</DialogDescription>
+        </DialogHeader>
+        <div v-if="detailLoading" class="py-6 text-center text-muted-foreground">{{ t('admin.shared.loading') }}</div>
+        <dl v-else-if="detailRole" class="grid gap-4 text-sm">
+          <div>
+            <dt class="font-medium">{{ t('admin.shared.name') }}</dt>
+            <dd class="mt-1 text-muted-foreground">{{ detailRole.name }}</dd>
+          </div>
+          <div>
+            <dt class="font-medium">{{ t('admin.shared.description') }}</dt>
+            <dd class="mt-1 text-muted-foreground">{{ detailRole.description || '—' }}</dd>
+          </div>
+          <div>
+            <dt class="font-medium">{{ t('admin.roles.roleId') }}</dt>
+            <dd class="mt-1 break-all font-mono text-xs text-muted-foreground">{{ detailRole.id }}</dd>
+          </div>
+        </dl>
+        <DialogFooter>
+          <Button variant="outline" @click="detailOpen = false">{{ t('admin.shared.cancel') }}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
 
     <!-- Role create/edit dialog -->
     <Dialog v-model:open="formOpen">

@@ -23,6 +23,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 const { isReady } = usePageGuard();
 const ui = useUiStore();
 const t = useLocaleStore().t;
+const htmlEntities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
 const tables = ref<Table[]>([]);
 const totalCount = ref(0);
@@ -30,6 +31,7 @@ const page = ref(1);
 const perPage = 20;
 const loading = ref(false);
 const saving = ref(false);
+const exporting = ref(false);
 
 const dialogOpen = ref(false);
 const editing = ref<Table | null>(null);
@@ -134,16 +136,64 @@ async function openQr(tbl: Table) {
 function printQr() {
   const w = window.open('', '_blank', 'width=400,height=520');
   if (!w) return;
-  w.document.write(`<html><head><title>${qrTable.value?.code ?? ''}</title></head>`);
+  const code = qrTable.value?.code ?? '';
+  w.document.write(`<html><head><title>${escapeHtml(code)}</title></head>`);
   w.document.write('<body style="font-family:sans-serif;text-align:center;padding:24px;">');
-  w.document.write(`<h2>${t('selfOrder.tableLabel', { code: qrTable.value?.code ?? '' })}</h2>`);
-  w.document.write(`<p>${t('admin.tables.printQrDesc')}</p>`);
+  w.document.write(`<h2>${escapeHtml(t('selfOrder.tableLabel', { code }))}</h2>`);
+  w.document.write(`<p>${escapeHtml(t('admin.tables.printQrDesc'))}</p>`);
   if (qrDataUrl.value) w.document.write(`<img src="${qrDataUrl.value}" style="width:280px;height:280px;" />`);
-  w.document.write('<p style="color:#666;">' + t('sidebar.appName') + '</p>');
+  w.document.write(`<p style="color:#666;">${escapeHtml(t('sidebar.appName'))}</p>`);
   w.document.write('</body></html>');
   w.document.close();
   w.focus();
   w.print();
+}
+
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (char) => htmlEntities[char]);
+}
+
+async function exportQr() {
+  const w = window.open('', '_blank', 'width=900,height=700');
+  if (!w) {
+    ui.addToast('error', t('admin.tables.exportQrPopupBlocked'));
+    return;
+  }
+
+  exporting.value = true;
+  try {
+    const perPage = 100;
+    const firstPage = await tableService.list({ page: 1, per_page: perPage });
+    const allTables = [...firstPage.tables];
+    const totalPages = Math.ceil(firstPage.total_count / perPage);
+    for (let page = 2; page <= totalPages; page++) {
+      const result = await tableService.list({ page, per_page: perPage });
+      allTables.push(...result.tables);
+    }
+    if (!allTables.length) {
+      w.close();
+      ui.addToast('error', t('admin.tables.exportQrEmpty'));
+      return;
+    }
+
+    const cards = await Promise.all(allTables.map(async (table) => {
+      const url = `${window.location.origin}${table.qr_url}`;
+      const qr = await QRCode.toDataURL(url, { width: 320, margin: 1, errorCorrectionLevel: 'M' });
+      return `<article><h2>${escapeHtml(t('selfOrder.tableLabel', { code: table.code }))}</h2><img src="${qr}" alt="QR ${escapeHtml(table.code)}"><p>${escapeHtml(table.name)}</p></article>`;
+    }));
+
+    w.document.open();
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(t('admin.tables.exportQrTitle'))}</title><style>@page{size:A4;margin:12mm}body{font-family:Arial,sans-serif;color:#111}.sheet{display:grid;grid-template-columns:repeat(2,1fr);gap:8mm}article{break-inside:avoid;text-align:center;border:1px solid #ddd;border-radius:8px;padding:8mm}h2{font-size:18px;margin:0 0 4mm}img{width:48mm;height:48mm}p{margin:3mm 0 0;font-size:14px}@media screen{body{max-width:190mm;margin:12mm auto}}</style></head><body><main class="sheet">${cards.join('')}</main></body></html>`);
+    w.document.close();
+    await Promise.all(Array.from(w.document.images, (image) => image.decode()));
+    w.focus();
+    w.print();
+  } catch {
+    w.close();
+    ui.addToast('error', t('admin.tables.exportQrFailed'));
+  } finally {
+    exporting.value = false;
+  }
 }
 
 watch(isReady, (r) => { if (r) void load(); }, { immediate: true });
@@ -158,7 +208,10 @@ onMounted(() => { void load(); });
           <h2 class="text-2xl font-bold">{{ t('admin.tables.title') }}</h2>
           <p class="text-muted-foreground mt-1">{{ t('admin.tables.description') }}</p>
         </div>
-        <Button @click="openCreate">{{ t('admin.tables.newTable') }}</Button>
+        <div class="flex gap-2">
+          <Button variant="outline" :disabled="exporting" @click="exportQr">{{ exporting ? t('admin.shared.loading') : t('admin.tables.exportQr') }}</Button>
+          <Button @click="openCreate">{{ t('admin.tables.newTable') }}</Button>
+        </div>
       </div>
 
       <Card>
